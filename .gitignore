@@ -1,0 +1,9 @@
+node_modules/
+dist/
+build/
+web-ext-artifacts/
+*.log
+.DS_Store
+*.har
+.env
+.env.local
