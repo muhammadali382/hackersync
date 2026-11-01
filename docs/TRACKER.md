@@ -7,11 +7,11 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 | Field | Value |
 |-------|-------|
 | Current phase | P0 — Discovery & spikes |
-| Current task | P0-T1 & P0-T3 (awaiting remaining recordings) |
-| Last updated | 2026-10-31 |
+| Current task | P0-S1..P0-S4 (Spikes S1–S4 verification) |
+| Last updated | 2026-11-01 |
 | Overall | 0 / 9 phases complete (P0 in progress) |
 | Blockers | none |
-| Needs from owner | Remaining HAR recordings per `docs/hackerrank-api-notes.md` §7 |
+| Needs from owner | none |
 
 ## Phase overview
 | Phase | Name | Status | Gate verified |
@@ -32,9 +32,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 ## P0 — Discovery & spikes
 **Goal:** replace every assumption with evidence. **Gate:** `hackerrank-api-notes.md` complete, sanitized fixtures saved, spikes S1–S4 each concluded with an ADR.
 
-- [ ] P0-T1 Owner records HackerRank traffic (HAR) for: submit, poll, fetch submission, fetch challenge, submissions history (accepted, wrong answer, compile error) on practice problems *(in progress: initial recording captured for py-hello-world; remaining recordings in notes §7 pending)*
-- [x] P0-T2 Write `scripts/sanitize-fixtures` and produce sanitized fixtures (no cookies/tokens/ids/emails) *(evidence: `scripts/test-fixture-equivalence.ts` verified 0 key diffs, 0 type mismatches, regex audit passed)*
-- [ ] P0-T3 Write `docs/hackerrank-api-notes.md` (endpoints, headers, CSRF, shapes, pagination, language ids, practice vs contest vs assessment URL patterns) *(in progress: evidence-based notes drafted for observed endpoints, pending remaining recordings)*
+- [x] P0-T1 Owner records HackerRank traffic (HAR) for: submit, poll, fetch submission, fetch challenge, submissions history (accepted, wrong answer, compile error) on practice problems *(evidence: 7 HAR recordings captured in `private/` covering submit, polling, challenge HTML initial state, global history, compile error, timeout, runtime error, partial score, and multiple languages)*
+- [x] P0-T2 Write `scripts/sanitize-fixtures` and produce sanitized fixtures (no cookies/tokens/ids/emails) *(evidence: 11 fixtures generated in `tests/fixtures/hackerrank/`; `scripts/test-fixture-equivalence.ts` verified 0 key diffs across 574 keys; `scripts/test-identity-leak.ts` and `scripts/test-fixture-security.ts` passed with 0 leaks)*
+- [x] P0-T3 Write `docs/hackerrank-api-notes.md` (endpoints, headers, CSRF, shapes, pagination, language ids, practice vs contest vs assessment URL patterns) *(evidence: `docs/hackerrank-api-notes.md` complete based on all 7 HARs, with verdict matrix, embedded HTML parsing mandate, and section 8 Still UNKNOWN boundaries)*
 - [ ] P0-S1 Spike: can `filterResponseData` read the submit response in the owner's Firefox? Fallback polling viable? → [`docs/adr/0001-submission-detection-filter-response-data.md`](file:///home/aiml/Documents/hackersync/docs/adr/0001-submission-detection-filter-response-data.md) *(status: proposed, unverified)*
 - [ ] P0-S2 Spike: GitHub Device Flow from background page works with host permission; compare OAuth App scopes vs GitHub App → [`docs/adr/0002-github-device-flow-auth.md`](file:///home/aiml/Documents/hackersync/docs/adr/0002-github-device-flow-auth.md) *(status: proposed, unverified)*
 - [ ] P0-S3 Spike: non-persistent MV2 background survives a 60 s poll using alarms; listener registration pattern → [`docs/adr/0003-mv2-event-page-alarms-lifecycle.md`](file:///home/aiml/Documents/hackersync/docs/adr/0003-mv2-event-page-alarms-lifecycle.md) *(status: proposed, unverified)*
@@ -161,6 +161,7 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 | 2026-10-31 | D11 | Flat folder layout default: `<name_dir>/<slug>/` | Cleanest directory structure per problem | Owner |
 | 2026-10-31 | D12 | Extension ID: `hackersync@muhammadali.dev` | Unique Gecko WebExtension ID for developer | Owner |
 | 2026-10-31 | D13 | Bulk import of past solutions remains in v1 | Full backfill capability from first release | Owner |
+| 2026-11-01 | D14 | Reject tsx external package dependency for repository scripts; use Node 22 native `--experimental-strip-types` | Zero extra runtime dependencies or unapproved package downloads | Agent / Owner |
 
 ## Risk log
 | ID | Risk | Status | Notes |
@@ -181,6 +182,24 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 
 ## Session log
 Add one entry per session (newest first).
+
+### 2026-11-01 — session 3
+Worked on: P0-T1, P0-T2, P0-T3 completion, sanitizer extension, identity leak test, CI security test
+Done:
+- Analyzed all 7 recorded HARs in `private/` covering submission verdicts (Accepted, Wrong Answer, Compilation error, Timeout, Runtime Error, Partial score), challenge details HTML, global submissions history, and multiple languages (`pypy3`, `cpp`, `cpp14`, `cpp20`).
+- Extended `scripts/sanitize-fixtures.ts` to generate all 11 fixtures across all HAR files preserving 100% of key sets and value types (0 missing keys, 0 extra keys) with neutral solution code and neutral statement placeholders.
+- Created `scripts/test-identity-leak.ts` to extract raw identity attributes from local HARs (display name, first/last name, email, avatar/profile URLs, rank, points, username/user ID matches, tokens) and assert zero leaks across `tests/fixtures/` and `docs/`, printing hashes/counts only and skipping cleanly when `private/` is absent.
+- Created `scripts/test-fixture-security.ts` for CI-safe secret pattern audits over committed files.
+- Documented challenge details delivery mechanism (embedded in page HTML script index 8, content-based parsing mandate) and Section 8 "Still UNKNOWN" fail-closed boundaries in `docs/hackerrank-api-notes.md`.
+- Recorded Decision D14 rejecting external `tsx` download in favor of Node 22 native `--experimental-strip-types`.
+Verified:
+- `scripts/test-fixture-equivalence.ts` passed: 11 fixtures, 574 keys, 0 diffs.
+- `scripts/test-identity-leak.ts` passed: 0 leaks detected.
+- `scripts/test-fixture-security.ts` passed: 23 files scanned, 0 violations.
+- `git status` confirmed `private/` and `*.har` are strictly untracked.
+Decisions:
+- D14 recorded. P0-T1, P0-T2, and P0-T3 marked done with evidence. Spikes S1–S4 remain open.
+Next: Execute Phase 0 spikes S1–S4 / proceed to Phase 1 scaffold.
 
 ### 2026-10-31 — session 2
 Worked on: .gitignore hardening, P0-T1, P0-T2, P0-T3, P0-T4

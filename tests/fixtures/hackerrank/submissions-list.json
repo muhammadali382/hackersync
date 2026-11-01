@@ -1,12 +1,14 @@
 {
   "_meta": {
+    "sourceHar": "raw-traffic.har",
     "sourceEndpoint": "https://www.hackerrank.com/rest/contests/master/challenges/py-hello-world/submissions/?offset=0&limit=10",
+    "sourceType": "rest_api",
     "harEntryIndex": 41,
     "method": "GET",
     "status": 200,
     "dateRecorded": "2026-10-31",
     "schemaVersion": 1,
-    "description": "Submissions history list for challenge from HAR entry 41"
+    "description": "Submissions history list for challenge from raw-traffic.har entry 41"
   },
   "request": {
     "method": "GET",

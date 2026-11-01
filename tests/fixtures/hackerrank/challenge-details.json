@@ -1,0 +1,288 @@
+{
+  "_meta": {
+    "sourceHar": "problem_page.har",
+    "sourceEndpoint": "https://www.hackerrank.com/challenges/cpp-hello-world/problem?isFullScreen=true",
+    "sourceType": "embedded_html_initial_state",
+    "harEntryIndex": 73,
+    "method": "GET",
+    "status": 200,
+    "dateRecorded": "2026-10-31",
+    "schemaVersion": 1,
+    "description": "Challenge detail object extracted directly from embedded initial-state script #9 (community.challenges.challenge['master/cpp-hello-world'].detail) in problem_page.har entry #73. Masked values only, zero synthetic wrapping."
+  },
+  "request": {
+    "method": "GET",
+    "url": "https://www.hackerrank.com/challenges/cpp-hello-world/problem?isFullScreen=true",
+    "headers": [
+      {
+        "name": "Host",
+        "value": "www.hackerrank.com"
+      },
+      {
+        "name": "User-Agent",
+        "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+      },
+      {
+        "name": "Accept",
+        "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+      },
+      {
+        "name": "Accept-Language",
+        "value": "en-GB,en;q=0.9"
+      },
+      {
+        "name": "Accept-Encoding",
+        "value": "gzip, deflate, br, zstd"
+      },
+      {
+        "name": "Referer",
+        "value": "https://www.hackerrank.com/dashboard"
+      },
+      {
+        "name": "Sec-GPC",
+        "value": "1"
+      },
+      {
+        "name": "Connection",
+        "value": "keep-alive"
+      },
+      {
+        "name": "Cookie",
+        "value": "REDACTED_COOKIE"
+      },
+      {
+        "name": "Upgrade-Insecure-Requests",
+        "value": "1"
+      },
+      {
+        "name": "Sec-Fetch-Dest",
+        "value": "document"
+      },
+      {
+        "name": "Sec-Fetch-Mode",
+        "value": "navigate"
+      },
+      {
+        "name": "Sec-Fetch-Site",
+        "value": "same-origin"
+      },
+      {
+        "name": "Sec-Fetch-User",
+        "value": "?1"
+      },
+      {
+        "name": "Priority",
+        "value": "u=0, i"
+      },
+      {
+        "name": "TE",
+        "value": "trailers"
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "statusText": "OK",
+    "headers": [
+      {
+        "name": "content-type",
+        "value": "text/html; charset=utf-8"
+      },
+      {
+        "name": "server",
+        "value": "nginx"
+      },
+      {
+        "name": "x-dns-prefetch-control",
+        "value": "off"
+      },
+      {
+        "name": "x-frame-options",
+        "value": "SAMEORIGIN"
+      },
+      {
+        "name": "x-download-options",
+        "value": "noopen"
+      },
+      {
+        "name": "x-content-type-options",
+        "value": "nosniff"
+      },
+      {
+        "name": "x-xss-protection",
+        "value": "1; mode=block"
+      },
+      {
+        "name": "cache-control",
+        "value": "no-cache, no-store, must-revalidate"
+      },
+      {
+        "name": "pragma",
+        "value": "no-cache"
+      },
+      {
+        "name": "expires",
+        "value": "0"
+      },
+      {
+        "name": "etag",
+        "value": "W/\"91b88-7mDocJL8svO7D2jQiw7Y6dkDKls\""
+      },
+      {
+        "name": "vary",
+        "value": "Accept-Encoding"
+      },
+      {
+        "name": "x-akamai-transformed",
+        "value": "9 - 0 pmb=mRUM,1"
+      },
+      {
+        "name": "content-encoding",
+        "value": "gzip"
+      },
+      {
+        "name": "date",
+        "value": "Sun, 01 Nov 2026 03:20:12 GMT"
+      },
+      {
+        "name": "akamai-cache-status",
+        "value": "NotCacheable from child"
+      },
+      {
+        "name": "content-security-policy-report-only",
+        "value": "default-src * data: blob: 'unsafe-inline' 'unsafe-eval'; base-uri 'self' *.hackerrank.com; connect-src * data: blob: 'unsafe-inline' 'unsafe-eval'; frame-src 'unsafe-inline' *; img-src * data: blob: 'unsafe-inline'; script-src 'self' data: 'unsafe-inline' 'unsafe-eval' *.chatlio.com *.ads.linkedin.com *.demandbase.com *.firebaseio.com *.hackerrank.com *.hackerrank.io *.linkedin.com *.twitter.com *.wsp.hackerrank.com *.wss.hackerrank.com *.zopim.com api.filepicker.io api.olark.com app-sji.marketo.com bam.nr-data.net cdn.amplitude.com cdn.auryc.com cdn.bizible.com cdn.heapanalytics.com cdn.mxpnl.com cdn.optimizely.com cdn.raygun.io cdn.userty.com cdn.walkme.com cdnjs.cloudflare.com connect.facebook.net d1ka33fs6lvw5x.cloudfront.net d1ncy0v3du7k5q.cloudfront.net ds-aksb-a.akamaihd.net googleads.g.doubleclick.net www.gstatic.com hrcdn.net js-agent.newrelic.com js.stripe.com munchkin.marketo.net script.hotjar.com snap.licdn.com ssl.google-analytics.com static.ads-twitter.com static.hotjar.com static.olark.com static.zdassets.com stats.pusher.com use.typekit.net www.google-analytics.com www.google.com www.googleadservices.com www.googletagmanager.com s3.amazonaws.com cdn.pendo.io edge.fullstory.com media.twiliocdn.com *.pendo.hackerrank.com *.private.hackerrank.link download-cdn.perfext.hackerrank.link d2a3h6e71jcifd.cloudfront.net marketo.clearbit.com assets.churnkey.co rs.fullstory.com app.runrehearsals.com data.pendo.io www.vscode-web.hrcdn.net cdn.cookielaw.org hackerrank.chilipiper.com unpkg.com accounts.google.com d2i34c80a0ftze.cloudfront.net; style-src * data: blob: 'unsafe-inline'; worker-src 'self' data: blob:; report-uri https://hackerrank.report-uri.com/r/d/csp/reportOnly"
+      },
+      {
+        "name": "referrer-policy",
+        "value": "strict-origin-when-cross-origin"
+      },
+      {
+        "name": "strict-transport-security",
+        "value": "max-age=31536000 ; includeSubDomains ; preload"
+      },
+      {
+        "name": "X-Firefox-Spdy",
+        "value": "h2"
+      }
+    ],
+    "body": {
+      "solved": false,
+      "attempted": false,
+      "can_be_viewed": true,
+      "can_edit": null,
+      "dynamic": true,
+      "has_started": true,
+      "has_ended": false,
+      "countdown_time": 0,
+      "requirements_description": null,
+      "max_score": 5,
+      "active": true,
+      "epoch_starttime": null,
+      "epoch_endtime": null,
+      "time_left": null,
+      "factor": 5,
+      "expert_solution_status": false,
+      "custom_tabs": null,
+      "total_count": 1631958,
+      "solved_count": 1609251,
+      "success_ratio": 0.9860860389789443,
+      "is_editorial_available": true,
+      "is_solution_unlocked": false,
+      "contest_slug": "master",
+      "topics": [],
+      "user_score": 0,
+      "id": 8038,
+      "slug": "cpp-hello-world",
+      "name": "Say \"Hello, World!\" With C++",
+      "status": null,
+      "created_at": "2015-04-27T21:08:07.000Z",
+      "updated_at": "2021-06-25T05:53:41.000Z",
+      "kind": "code",
+      "preview": "Practice printing to stdout.",
+      "codechecker_handle": null,
+      "category": "ai",
+      "deleted": false,
+      "company_id": null,
+      "difficulty_score": "0.0",
+      "migrated_resource": null,
+      "level": 1,
+      "is_custom": false,
+      "player_count": 2,
+      "custom_checker_language": "",
+      "checker_program": null,
+      "judgebot_language": null,
+      "judgebot": null,
+      "onboarding": null,
+      "compile_and_test": true,
+      "languages": [
+        "cpp",
+        "cpp14",
+        "cpp20"
+      ],
+      "is_text": false,
+      "custom": false,
+      "track": {
+        "id": 77,
+        "name": "Introduction",
+        "slug": "cpp-introduction",
+        "track_id": 13,
+        "track_name": "C++",
+        "track_slug": "cpp",
+        "domain_score": 0
+      },
+      "custom_case": true,
+      "submit_disabled": false,
+      "public_test_cases": true,
+      "public_solutions": true,
+      "can_solve": true,
+      "company": null,
+      "difficulty": 0.9,
+      "color": null,
+      "primary_contest": null,
+      "solved_score": 0.5,
+      "available_translations": [],
+      "leaderboard_out_of_sync": null,
+      "leaderboard_out_of_sync_message": null,
+      "require_unlock": true,
+      "show_skeliton": null,
+      "difficulty_name": "Easy",
+      "default_language": null,
+      "c_template": "#include <stdlib.h>\n#include <stdio.h>\n\nint main() {\n\n    printf(\"Hello, World!\");\n    return 0;\n}\n",
+      "cpp_template": "#include <iostream>\n#include <cstdio>\nusing namespace std;\n\nint main() {\n    printf(\"Hello, World!\");\n    return 0;\n}\n",
+      "java_template": "import java.io.*;\nimport java.util.*;\nimport java.text.*;\nimport java.math.*;\nimport java.util.regex.*;\n\npublic class Solution {\n    public static void main(String args[] ) throws Exception {\n        /* Enter your code here. Read input from STDIN. Print output to STDOUT */\n    }\n}",
+      "java_template_head": "",
+      "java_template_tail": "",
+      "cobol_template": "/* This is the text editor interface. \\n/* Anything you type or change here will be seen by the other person in real time.",
+      "cobol_template_head": "",
+      "cobol_template_tail": "",
+      "java8_template": "import java.io.*;\nimport java.util.*;\nimport java.text.*;\nimport java.math.*;\nimport java.util.regex.*;\n\npublic class Solution {\n    public static void main(String args[] ) throws Exception {\n        /* Enter your code here. Read input from STDIN. Print output to STDOUT */\n    }\n}",
+      "java8_template_head": "",
+      "java8_template_tail": "",
+      "cpp14_template": "#include <iostream>\n#include <cstdio>\nusing namespace std;\n\nint main() {\n    printf(\"Hello, World!\");\n    return 0;\n}\n",
+      "kotlin_template": "import java.io.*;\nimport java.util.*\nimport java.text.*\nimport java.math.*\nimport java.util.regex.*\n\n  fun main(args: Array<String>) {\n      /* Enter your code here. Read input from STDIN. Print output to STDOUT */\n  }",
+      "kotlin_template_head": "",
+      "kotlin_template_tail": "",
+      "hacker": {
+        "id": 15055,
+        "username": "test_hacker",
+        "avatar": "https://hrcdn.net/fcore/assets/avatar-placeholder.png",
+        "is_admin": false
+      },
+      "body_html": "<p>Neutral problem statement placeholder for testing.</p>",
+      "author_name": "test_author",
+      "author_avatar": "https://hrcdn.net/fcore/assets/avatar-placeholder.png",
+      "version_ids": [],
+      "bookmarked": false,
+      "is_preview_contest": false,
+      "visual_output_flag": false,
+      "real_dynamic": false,
+      "submitted_hackers_count": 1631958,
+      "has_all_test_cases_public": false,
+      "moderator_or_support": null,
+      "input_format": " ",
+      "output_format": "Neutral output format placeholder.",
+      "problem_statement": "Neutral problem statement markdown placeholder for testing.",
+      "constraints": " "
+    }
+  }
+}

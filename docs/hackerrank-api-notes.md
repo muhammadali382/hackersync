@@ -1,59 +1,139 @@
 # HackerRank API notes (evidence-based)
 
-Source: one HAR recorded 2026-10-31/11-01 by the owner, Firefox, practice challenge `py-hello-world`, 3 submissions (2 Wrong Answer, 1 Accepted). Values below are shapes only; no ids, cookies or tokens are recorded here.
-Status legend: **OBSERVED** = seen in the HAR · **UNKNOWN** = not yet captured, do not implement from guesses.
+Source: 7 HAR recordings captured by owner (Firefox, 2026-10-31 / 2026-11-01): `raw-traffic.har`, `problem_page.har`, `problem_page_C++.har`, `history.har`, `errors.har`, `partial.har`, `other_language.har`.
+Values below reflect empirical payload shapes. No user passwords, session cookies, CSRF tokens, or real user emails are recorded.
+Status legend: **OBSERVED** = verified in HAR recordings · **UNKNOWN** = not yet observed in raw traffic (strict fail-closed boundary).
 
-All endpoints are on `https://www.hackerrank.com`, return `application/json; charset=utf-8`, and the browser sent an `x-csrf-token` header on both POST and GET. Calls rely on the session cookie.
+All endpoints are on `https://www.hackerrank.com`, return `application/json; charset=utf-8`, and send `x-csrf-token` header on API requests with session cookie credentials.
+
+---
 
 ## 1. Submit (OBSERVED)
 `POST /rest/contests/master/challenges/{slug}/submissions` → 200
-Request body (JSON): `{ code: string, language: string, contest_slug: "master", playlist_slug: "" }`
-Response `{ model, status: true }`. `model` is returned **immediately**, before judging, and already contains:
-- `id` (number, the submission id), `challenge_id`, `contest_id`, `hacker_id`
-- `language` (id string, e.g. `"pypy3"`), `code` (the submitted source), `kind: "code"`
-- `status: "Processing"`, `status_code: 3`, `score: "0.0"`
-- `name` (display title), `slug` and `challenge_slug` (e.g. `py-hello-world`), `contest_slug: "master"`
-- `track { name, slug, track_name, track_slug }` → subdomain and domain, e.g. `Introduction/py-introduction` and `Python/python`
-- `company: null`, `custom: false`, `is_custom: false`
-- `created_at` (ISO string), `created_at_epoch` (string)
+- Request body (JSON): `{ code: string, language: string, contest_slug: "master", playlist_slug: "" }`
+- Response `{ model, status: true }`. `model` is returned **immediately**, before judging, and contains:
+  - `id` (number, submission id), `challenge_id`, `contest_id`, `hacker_id`
+  - `language` (id string, e.g. `"pypy3"`, `"cpp"`, `"cpp20"`), `code` (submitted source code), `kind: "code"`
+  - `status: "Processing"`, `status_code: 3`, `score: "0.0"`
+  - `name` (challenge display title), `slug` and `challenge_slug` (e.g. `py-hello-world`, `cpp-hello-world`), `contest_slug: "master"`
+  - `track { name, slug, track_name, track_slug }` → subdomain and domain (e.g. `Introduction/py-introduction` and `Python/python`)
+  - `company: null`, `custom: false`, `is_custom: false`
+  - `created_at` (ISO string), `created_at_epoch` (string)
 
-**Consequence:** reading this one response (via `filterResponseData`) gives submission id, slug, title, language, code and domain. No DOM scraping is needed.
+**Consequence:** Reading this response via `filterResponseData` gives submission id, slug, title, language, code, and domain with zero DOM scraping.
+
+---
 
 ## 2. Poll / fetch one submission (OBSERVED)
-`GET /rest/contests/master/challenges/{slug}/submissions/{id}` → `{ model }` (same fields as above plus results)
-Fields seen: `status` (string verdict), `status_code`, `solved` (0/1), `score` (fraction string), `display_score` (points string), `progress`, `progress_states`, `compile_status`, `compile_message`, `testcase_status[]`, `testcase_message[]`, `live_status{live_message,…}`, `code`, `track{…}`, `next_challenge`.
+`GET /rest/contests/master/challenges/{slug}/submissions/{id}` → `{ model }`
+Response fields: `id`, `status` (string verdict), `status_code`, `solved` (0/1), `score` (fraction string/number), `display_score` (points string/number), `progress`, `progress_states`, `compile_status`, `compile_message`, `testcase_status[]`, `testcase_message[]`, `live_status{live_message,…}`, `code`, `track{…}`, `next_challenge`.
 
-Verdict observations:
-| status | solved | score | display_score |
-|---|---|---|---|
-| `Wrong Answer` | 0 | `"0.0"` | `"0.0"` |
-| `Accepted` | 1 | `"1.0"` | `"5.0"` |
-| `Processing` (POST response) | 0 | `"0.0"` | `"0.0"` |
+### Verdict observations across all HAR recordings:
+| Verdict (`status`) | `solved` | `score` | `compile_status` | `compile_message` | `testcase_message[]` sample |
+|---|---|---|---|---|---|
+| `Accepted` | 1 | `"1.0"` | 0 | `""` | `["Success", "Success", ...]` |
+| `Wrong Answer` | 0 | `"0.0"` or `0.25` (partial) | 0 | `""` | `["Wrong Answer", "Success", ...]` |
+| `Compilation error` | 0 | `"0.0"` | 1 | `"Solution.cpp:... error: ..."` | `[]` |
+| `Terminated due to timeout`| 0 | `"0.0"` | 0 | `""` | `["Terminated due to timeout"]` |
+| `Runtime Error` | 0 | `"0.0"` | 0 | `""` | `["Runtime Error"]` |
+| `Processing` (in flight) | 0 | `"0.0"` | 0 | `""` | `[]` |
 
-Rules to follow until more samples exist:
-- Verdict = the `status` **string**. Do **not** use `status_code` as the verdict: both the Wrong Answer and the Accepted submission showed `status_code` 2 at times, and one Wrong Answer showed 1. Its meaning is **UNKNOWN**.
-- Treat as accepted only when `status === "Accepted"` **and** `solved === 1`. Keep polling while `status === "Processing"`.
-- Types are inconsistent between endpoints (`created_at` is an ISO string here, an epoch number in the list). Use zod coercion per endpoint.
-- Other verdict strings (compile error, runtime error, timeout, partial score) are **UNKNOWN**.
+### Rules for Sync Pipeline:
+- **Accepted gate:** Sync ONLY when `status === "Accepted"` **and** `solved === 1`.
+- **Status code:** Do **not** rely on `status_code` as verdict (observed `status_code: 2` on both Accepted and Wrong Answer; `status_code: 1` on timeout and runtime error). The `status` string + `solved === 1` is authoritative.
+- **In-flight polling:** Keep polling with exponential backoff while `status === "Processing"`.
 
-## 3. List submissions for one challenge (OBSERVED)
+---
+
+## 3. Challenge details & problem statement (OBSERVED from page HTML)
+- **Source HAR & Entry:** `problem_page.har` Entry #73 / `problem_page_C++.har`.
+- **Method & URL:** `GET https://www.hackerrank.com/challenges/cpp-hello-world/problem?isFullScreen=true` → HTTP 200 (HTML document).
+- **Delivery mechanism:** Embedded in page HTML (script index 8, URL-encoded JSON). Located at:
+  `community.challenges.challenge['master/cpp-hello-world'].detail`.
+- **Parsing mandate:** Extension / adapter parsing MUST find the script by content (e.g. matching `%22community%22` and `%22challenges%22`), NOT by position or index, because script tag ordering shifts across deployments and page builds.
+- **Nature of Response:** This is **not a standalone REST response**. In the recorded session, HackerRank server-rendered the challenge initial state directly into the HTML document.
+- **Fixture representation:** [`tests/fixtures/hackerrank/challenge-details.json`](file:///home/aiml/Documents/hackersync/tests/fixtures/hackerrank/challenge-details.json) preserves the exact 100-key `detail` object directly with zero synthetic wrapping (`sourceType: "embedded_html_initial_state"`).
+- **Problem Statement Placeholder:** To avoid committing copyrighted HackerRank problem text to git, `body_html` and `problem_statement` are masked with short neutral placeholders (`<p>Neutral problem statement placeholder for testing.</p>`), preserving string types and key structure.
+- **Key fields in `detail`:**
+  - `id` (number), `name` (string, e.g. `"Say \"Hello, World!\" With C++"`), `slug` (string, e.g. `"cpp-hello-world"`)
+  - `difficulty` (number, e.g. `0.9`), `difficulty_name` (string, e.g. `"Easy"`, `"Medium"`, `"Hard"`)
+  - `track`: `{ id, name: "Introduction", slug: "cpp-introduction", track_id: 13, track_name: "C++", track_slug: "cpp", domain_score: 0 }`
+  - `body_html` (string, HTML), `problem_statement` (string, Markdown)
+  - `languages` (string array of allowed language ids, e.g. `["cpp", "cpp14", "cpp20"]`)
+  - `is_custom`: `false`, `company`: `null`, `contest_slug`: `"master"`
+
+---
+
+## 4. Submissions history lists (OBSERVED)
+
+### 4.1 Per-challenge history
 `GET /rest/contests/master/challenges/{slug}/submissions/?offset=0&limit=10` → `{ models: [...], total }`
-Item fields: `id`, `status`, `language`, `score`, `created_at` (epoch number), `status_code`, `time_ago`, `challenge { name, slug }`, `hacker_id`, `inserttime`. The list does **not** include code (fetch by id).
-Use: fallback detection if the submit response cannot be read, and per-problem history. Paging via `offset`/`limit`.
+Used for: fallback detection when submit response cannot be read, and per-problem sync checks.
 
-## 4. Other traffic seen
-`/rest/contests/master/testcases/{id}/…` (test data, not needed). `/appgateway/unified/clickstream/…`, `metrics.hackerrank.com`, Google/Facebook/Twitter calls are analytics; ignore and never intercept.
+### 4.2 Global submissions history (Bulk Import)
+`GET /rest/contests/master/submissions?offset=0&limit=10` → `{ models: [...], total }`
+Observed in `history.har` entry 265.
+Item fields:
+- `id` (number, submission id)
+- `challenge`: `{ name: string, slug: string }`
+- `language`: string id
+- `status`: string verdict (`"Accepted"`, etc.)
+- `score`: string/number points
+- `status_code`: number
+- `created_at`: epoch timestamp number (e.g. `1793502270`)
+- `hacker_id`, `time_ago`, `inserttime`
+- *Note:* Does not contain code; bulk import must fetch each accepted submission by id (`/rest/contests/master/challenges/{slug}/submissions/{id}`) with rate limiting.
 
-## 5. Assessment guard evidence
-Practice context observed: URL contains `/contests/master/`, body `contest_slug: "master"`, `company: null`, `custom: false`.
-Rule for v1 (fail closed): sync only when `contest_slug === "master"` **and** `company` is null/absent **and** `custom` is false. Anything else (including missing fields) is skipped. The shape of a company test or private contest submission is **UNKNOWN**; capture one if the owner has access, otherwise rely on the strict rule above.
+---
 
-## 6. Language ids
-Observed only `pypy3` (display "PyPy3") → extension `.py`. The full list is **UNKNOWN**. Seed the map conservatively, send unknown ids to `.txt` plus a diagnostics warning, and capture the languages endpoint or the language dropdown request to complete it.
+## 5. Assessment guard evidence (OBSERVED)
+Practice context observed:
+- `contest_slug === "master"`
+- `company: null`
+- `custom: false` / `is_custom: false`
+Rule for v1 (fail closed): sync only when `contest_slug === "master"`, `company` is null/absent, and `custom` / `is_custom` is false. Anything else (interviews, tests, private contests) is skipped (`SKIPPED_ASSESSMENT`).
 
-## 7. Still to capture (blocking items)
-1. **Challenge details**: difficulty and problem statement HTML. Reload `/challenges/py-hello-world/problem` with the Network tab already open and record the requests. UNKNOWN endpoint.
-2. **Global submissions history** (needed for bulk import): open `https://www.hackerrank.com/submissions/all/` and record the request(s) and pagination. UNKNOWN.
-3. **More verdicts**: one compile error, one runtime error, one timeout, and one partial-score problem (a harder problem where you get partial points).
-4. **CSRF token source**: where the page gets `x-csrf-token` (cookie, `<meta>`, or an earlier response). Spike: test whether a background `fetch` with only the cookie succeeds; if not, capture the token by observing the user's own request headers with `webRequest.onBeforeSendHeaders` (never persist it beyond the session).
-5. A **second language** submission (e.g. C++ or Java) to confirm ids and extensions.
+---
+
+## 6. Language IDs and File Extensions
+Empirically observed in recordings:
+| HackerRank Language ID | Observed In | Extension | Label |
+|---|---|---|---|
+| `pypy3` | `raw-traffic.har`, `history.har` | `.py` | PyPy3 / Python 3 |
+| `cpp` | `errors.har`, `partial.har`, `problem_page.har` | `.cpp` | C++ |
+| `cpp14` | `problem_page.har` (`detail.languages`) | `.cpp` | C++14 |
+| `cpp20` | `other_language.har`, `problem_page.har` | `.cpp` | C++20 |
+
+Any unknown language ID falls back to `.txt` with a diagnostic warning.
+
+---
+
+## 7. CSRF token source (OBSERVED)
+Observed in `problem_page.har` initial state payload (`metadata.csrfToken`).
+The browser includes this token in the `x-csrf-token` request header on all `/rest/` requests.
+
+---
+
+## 8. Still UNKNOWN (Gaps & Strict Fail-Closed Boundaries)
+The following behaviors were **not** captured in any recorded traffic and must NOT be guessed or assumed:
+
+1. **Company & Private Assessment Payload Shapes (UNKNOWN):**
+   - The exact URL structure, request headers, and response payload of a company assessment test, interview room, or private contest are unrecorded.
+   - *Design mandate:* Fail closed. If `contest_slug !== "master"` or `company !== null` or `is_custom !== false`, immediately classify as `SKIPPED_ASSESSMENT`.
+2. **Global Submissions Scope (UNKNOWN):**
+   - Does `GET /rest/contests/master/submissions` return only practice challenges or does it mix in private contest submissions if a user took an assessment?
+   - *Design mandate:* Bulk import must inspect `contest_slug` and `company` on every item, filtering out anything that fails the assessment guard.
+3. **Full Language Map (UNKNOWN):**
+   - Only 4 language IDs have been observed (`pypy3`, `cpp`, `cpp14`, `cpp20`). IDs for Python 2/3 (non-pypy), Java, C#, Go, Rust, Kotlin, Swift, Ruby, SQL dialects, etc., have not been recorded.
+   - *Design mandate:* Unrecognized language IDs must map to `.txt` and emit a diagnostics log warning.
+4. **CSRF Token Requirement for Background Fetch (UNKNOWN):**
+   - Is `x-csrf-token` strictly enforced by the server on background `GET` requests (e.g. fetching submissions or challenges), or does the session cookie alone authenticate read calls? Is it required only on mutating `POST` calls?
+   - *Design mandate:* Spike needed. If required, background script listens via `webRequest.onBeforeSendHeaders` to cache the active `x-csrf-token` in memory.
+5. **Standalone REST Challenge Details Endpoint (UNKNOWN):**
+   - Does a REST call `GET /rest/contests/master/challenges/{slug}` exist that returns `{ model: detail }`? (In the recording, details were only delivered inside HTML initial state).
+   - *Design mandate:* The adapter must support parsing challenge details from HTML initial state as a primary or fallback mechanism if the REST endpoint is unavailable.
+6. **Rate Limits & Throttling (UNKNOWN):**
+   - HackerRank rate limits, HTTP status codes on throttle (429 vs 403), and retry headers (`Retry-After`) have not been observed.
+   - *Design mandate:* Conservative polling intervals with exponential backoff and jitter.
+7. **Editorial & Solution Unlock Endpoints (UNKNOWN):**
+   - `is_editorial_available` and `is_solution_unlocked` are present in `detail`, but editorial REST payload shapes remain unrecorded.

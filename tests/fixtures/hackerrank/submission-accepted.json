@@ -1,12 +1,14 @@
 {
   "_meta": {
+    "sourceHar": "raw-traffic.har",
     "sourceEndpoint": "https://www.hackerrank.com/rest/contests/master/challenges/py-hello-world/submissions/486422465",
+    "sourceType": "rest_api",
     "harEntryIndex": 35,
     "method": "GET",
     "status": 200,
     "dateRecorded": "2026-10-31",
     "schemaVersion": 1,
-    "description": "Evaluated submission verdict from HAR entry 35 (status: Accepted, status_code: 2, solved: 1)"
+    "description": "Evaluated submission verdict from raw-traffic.har entry 35 (status: Accepted, status_code: 2, solved: 1)"
   },
   "request": {
     "method": "GET",

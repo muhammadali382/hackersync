@@ -1,0 +1,241 @@
+/// <reference path="./types.d.ts" />
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import * as crypto from 'node:crypto';
+
+/**
+ * Broadened list of keys treated as identity attributes when auditing raw HARs.
+ */
+export const IDENTITY_KEYS: string[] = [
+  'hacker_id',
+  'user_id',
+  'hackerid',
+  'userid',
+  'hacker_username',
+  'username',
+  'hacker',
+  'email',
+  'first_name',
+  'last_name',
+  'display_name',
+  'country',
+  'country_from_ip',
+  'avatar',
+  'author_avatar',
+  'author_name',
+  'profile_url',
+  'rank',
+  'leaderboard_rank',
+  'user_score',
+  'points',
+  'csrftoken',
+  'x-csrf-token',
+  'cookie',
+  'set-cookie',
+  '_hrank_session',
+];
+
+const GENERIC_EXCLUSIONS = new Set([
+  '0', '0.0', '1', '1.0', '2', '3', '4', '5', 'true', 'false', 'null', 'undefined',
+  'code', 'master', 'default', 'none', 'easy', 'medium', 'hard', 'success', 'accepted'
+]);
+
+export interface IdentityDescriptor {
+  sourceKey: string;
+  sourceHar: string;
+  length: number;
+  sha256Hash: string;
+}
+
+function hashValue(value: string): string {
+  return crypto.createHash('sha256').update(value).digest('hex').slice(0, 8);
+}
+
+export function extractIdentityEntries(privateDir: string): {
+  values: string[];
+  descriptors: IdentityDescriptor[];
+} {
+  const valueMap = new Map<string, IdentityDescriptor>();
+
+  const harFiles = fs.readdirSync(privateDir).filter((f) => f.endsWith('.har'));
+  const knownIdentifiers = new Set<string>();
+
+  // Pass 1: Collect known usernames and hacker IDs
+  for (const harFile of harFiles) {
+    const filePath = path.join(privateDir, harFile);
+    const content = fs.readFileSync(filePath, 'utf-8');
+    const data = JSON.parse(content);
+    const entries = data.log?.entries || [];
+
+    for (const entry of entries) {
+      const url = entry.request?.url || '';
+      const mUser = url.match(/\/rest\/hackers\/([a-zA-Z0-9_-]+)/);
+      if (mUser && mUser[1] && mUser[1] !== 'undefined') {
+        knownIdentifiers.add(mUser[1]);
+      }
+      const mParam = url.match(/[?&]username=([a-zA-Z0-9_-]+)/);
+      if (mParam && mParam[1]) {
+        knownIdentifiers.add(mParam[1]);
+      }
+    }
+  }
+
+  // Pass 2: Comprehensive extraction of all identity values
+  for (const harFile of harFiles) {
+    const filePath = path.join(privateDir, harFile);
+    const content = fs.readFileSync(filePath, 'utf-8');
+    const data = JSON.parse(content);
+    const entries = data.log?.entries || [];
+
+    // Search for all raw email addresses in the file
+    const rawEmails = content.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || [];
+    for (const em of rawEmails) {
+      const l = em.toLowerCase();
+      if (!l.includes('example.com') && !l.includes('w3.org') && !l.endsWith('.png') && !l.endsWith('.js') && !l.endsWith('.svg')) {
+        valueMap.set(em, {
+          sourceKey: 'email_address',
+          sourceHar: harFile,
+          length: em.length,
+          sha256Hash: hashValue(em),
+        });
+      }
+    }
+
+    for (const entry of entries) {
+      // Headers
+      const headers = (entry.request?.headers || []).concat(entry.response?.headers || []);
+      for (const h of headers) {
+        const lower = h.name.toLowerCase();
+        if (lower === 'cookie' || lower === 'set-cookie') {
+          const m = h.value.match(/_hrank_session=([a-zA-Z0-9%_-]+)/);
+          if (m && m[1] && m[1].length > 10) {
+            valueMap.set(m[1], {
+              sourceKey: '_hrank_session',
+              sourceHar: harFile,
+              length: m[1].length,
+              sha256Hash: hashValue(m[1]),
+            });
+          }
+        }
+        if (lower === 'x-csrf-token') {
+          if (h.value && h.value.length > 5) {
+            valueMap.set(h.value, {
+              sourceKey: 'x-csrf-token',
+              sourceHar: harFile,
+              length: h.value.length,
+              sha256Hash: hashValue(h.value),
+            });
+          }
+        }
+      }
+
+      // JSON body inspection
+      const inspectObj = (obj: unknown, parentKey = '') => {
+        if (!obj || typeof obj !== 'object') return;
+        for (const [k, v] of Object.entries(obj)) {
+          const lk = k.toLowerCase();
+          if (v !== null && v !== undefined && v !== false && v !== true) {
+            const strVal = String(v).trim();
+            const lowerStr = strVal.toLowerCase();
+            const isIdentityKey = IDENTITY_KEYS.includes(lk);
+            const isKnownIdentifier = knownIdentifiers.has(strVal);
+
+            if ((isIdentityKey || isKnownIdentifier) && strVal.length > 2 && !GENERIC_EXCLUSIONS.has(lowerStr)) {
+              valueMap.set(strVal, {
+                sourceKey: isKnownIdentifier ? `match_known_id(${k})` : k,
+                sourceHar: harFile,
+                length: strVal.length,
+                sha256Hash: hashValue(strVal),
+              });
+            }
+          }
+          if (typeof v === 'object') {
+            inspectObj(v, k);
+          }
+        }
+      };
+
+      if (entry.request?.postData?.text) {
+        try { inspectObj(JSON.parse(entry.request.postData.text)); } catch {}
+      }
+      if (entry.response?.content?.text) {
+        try { inspectObj(JSON.parse(entry.response.content.text)); } catch {}
+      }
+    }
+  }
+
+  return {
+    values: Array.from(valueMap.keys()),
+    descriptors: Array.from(valueMap.values()),
+  };
+}
+
+export function scanFilesForLeaks(
+  targetDirs: string[],
+  identityValues: string[],
+  descriptors: IdentityDescriptor[]
+): Array<{ file: string; descriptor: IdentityDescriptor }> {
+  const leaks: Array<{ file: string; descriptor: IdentityDescriptor }> = [];
+
+  const walk = (targetPath: string) => {
+    if (!fs.existsSync(targetPath)) return;
+    const stat = fs.statSync(targetPath);
+    if (stat.isDirectory()) {
+      for (const child of fs.readdirSync(targetPath)) {
+        walk(path.join(targetPath, child));
+      }
+    } else if (stat.isFile()) {
+      const fileContent = fs.readFileSync(targetPath, 'utf-8');
+      for (let i = 0; i < identityValues.length; i++) {
+        if (fileContent.includes(identityValues[i])) {
+          leaks.push({ file: targetPath, descriptor: descriptors[i] });
+        }
+      }
+    }
+  };
+
+  for (const dir of targetDirs) {
+    walk(dir);
+  }
+
+  return leaks;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const privateDir = path.join(process.cwd(), 'private');
+
+  if (!fs.existsSync(privateDir)) {
+    console.log('NOTICE: private/ directory is not present; skipping local HAR identity extraction.');
+    process.exit(0);
+  }
+
+  console.log('Auditing identity privacy against local private/*.har recordings...');
+  console.log('Identity keys checked:');
+  console.log(IDENTITY_KEYS.join(', '));
+
+  const { values, descriptors } = extractIdentityEntries(privateDir);
+  console.log(`\nIdentified ${descriptors.length} identity values in raw HARs (printing descriptors only):`);
+  for (const d of descriptors) {
+    console.log(`  - Key: ${d.sourceKey} | HAR: ${d.sourceHar} | Length: ${d.length} | SHA256: ${d.sha256Hash}`);
+  }
+
+  const targetDirs = [
+    path.join(process.cwd(), 'tests', 'fixtures'),
+    path.join(process.cwd(), 'docs'),
+  ];
+
+  console.log('\nScanning tests/fixtures/ and docs/ for real identity leaks...');
+  const leaks = scanFilesForLeaks(targetDirs, values, descriptors);
+
+  if (leaks.length > 0) {
+    console.error(`\nFAILED: Found ${leaks.length} identity leak(s)!`);
+    for (const l of leaks) {
+      console.error(`  - Leak in file: ${l.file}`);
+      console.error(`    Key: ${l.descriptor.sourceKey} (HAR: ${l.descriptor.sourceHar}, SHA256: ${l.descriptor.sha256Hash})`);
+    }
+    process.exit(1);
+  } else {
+    console.log('\nPASSED: 0 identity leaks detected across all target directories.');
+    process.exit(0);
+  }
+}
