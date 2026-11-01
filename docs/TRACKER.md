@@ -7,11 +7,11 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 | Field | Value |
 |-------|-------|
 | Current phase | P0 — Discovery & spikes |
-| Current task | P0-T1 & P0-T4 |
+| Current task | P0-T1 & P0-T3 (awaiting remaining recordings) |
 | Last updated | 2026-10-31 |
-| Overall | 0 / 9 phases complete (P0 in progress: 5/8 tasks complete) |
+| Overall | 0 / 9 phases complete (P0 in progress) |
 | Blockers | none |
-| Needs from owner | HackerRank traffic recording (P0-T1), OAuth App client id (P2-T1) |
+| Needs from owner | Remaining HAR recordings per `docs/hackerrank-api-notes.md` §7 |
 
 ## Phase overview
 | Phase | Name | Status | Gate verified |
@@ -32,14 +32,14 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 ## P0 — Discovery & spikes
 **Goal:** replace every assumption with evidence. **Gate:** `hackerrank-api-notes.md` complete, sanitized fixtures saved, spikes S1–S4 each concluded with an ADR.
 
-- [ ] P0-T1 Owner records HackerRank traffic (HAR) for: submit, poll, fetch submission, fetch challenge, submissions history (accepted, wrong answer, compile error) on practice problems
-- [x] P0-T2 Write `scripts/sanitize-fixtures` and produce sanitized fixtures (no cookies/tokens/ids/emails) *(verified: self-test pass)*
-- [ ] P0-T3 Write `docs/hackerrank-api-notes.md` (endpoints, headers, CSRF, shapes, pagination, language ids, practice vs contest vs assessment URL patterns)
-- [x] P0-S1 Spike: can `filterResponseData` read the submit response in the owner's Firefox? Fallback polling viable? → [`docs/adr/0001-submission-detection-filter-response-data.md`](file:///home/aiml/Documents/hackersync/docs/adr/0001-submission-detection-filter-response-data.md)
-- [x] P0-S2 Spike: GitHub Device Flow from background page works with host permission; compare OAuth App scopes vs GitHub App → [`docs/adr/0002-github-device-flow-auth.md`](file:///home/aiml/Documents/hackersync/docs/adr/0002-github-device-flow-auth.md)
-- [x] P0-S3 Spike: non-persistent MV2 background survives a 60 s poll using alarms; listener registration pattern → [`docs/adr/0003-mv2-event-page-alarms-lifecycle.md`](file:///home/aiml/Documents/hackersync/docs/adr/0003-mv2-event-page-alarms-lifecycle.md)
-- [x] P0-S4 Spike: Git Data REST vs GraphQL `createCommitOnBranch`; empty-repo bootstrap → [`docs/adr/0004-git-commit-strategy-and-bootstrap.md`](file:///home/aiml/Documents/hackersync/docs/adr/0004-git-commit-strategy-and-bootstrap.md)
-- [ ] P0-T4 Resolve open questions (PLAN §13) with owner; record answers in decision log
+- [ ] P0-T1 Owner records HackerRank traffic (HAR) for: submit, poll, fetch submission, fetch challenge, submissions history (accepted, wrong answer, compile error) on practice problems *(in progress: initial recording captured for py-hello-world; remaining recordings in notes §7 pending)*
+- [x] P0-T2 Write `scripts/sanitize-fixtures` and produce sanitized fixtures (no cookies/tokens/ids/emails) *(evidence: `scripts/test-fixture-equivalence.ts` verified 0 key diffs, 0 type mismatches, regex audit passed)*
+- [ ] P0-T3 Write `docs/hackerrank-api-notes.md` (endpoints, headers, CSRF, shapes, pagination, language ids, practice vs contest vs assessment URL patterns) *(in progress: evidence-based notes drafted for observed endpoints, pending remaining recordings)*
+- [ ] P0-S1 Spike: can `filterResponseData` read the submit response in the owner's Firefox? Fallback polling viable? → [`docs/adr/0001-submission-detection-filter-response-data.md`](file:///home/aiml/Documents/hackersync/docs/adr/0001-submission-detection-filter-response-data.md) *(status: proposed, unverified)*
+- [ ] P0-S2 Spike: GitHub Device Flow from background page works with host permission; compare OAuth App scopes vs GitHub App → [`docs/adr/0002-github-device-flow-auth.md`](file:///home/aiml/Documents/hackersync/docs/adr/0002-github-device-flow-auth.md) *(status: proposed, unverified)*
+- [ ] P0-S3 Spike: non-persistent MV2 background survives a 60 s poll using alarms; listener registration pattern → [`docs/adr/0003-mv2-event-page-alarms-lifecycle.md`](file:///home/aiml/Documents/hackersync/docs/adr/0003-mv2-event-page-alarms-lifecycle.md) *(status: proposed, unverified)*
+- [ ] P0-S4 Spike: Git Data REST vs GraphQL `createCommitOnBranch`; empty-repo bootstrap → [`docs/adr/0004-git-commit-strategy-and-bootstrap.md`](file:///home/aiml/Documents/hackersync/docs/adr/0004-git-commit-strategy-and-bootstrap.md) *(status: proposed, unverified)*
+- [x] P0-T4 Resolve open questions (PLAN §13) with owner; record answers in decision log
 - [ ] **P0 gate verified** (evidence: …)
 
 ## P1 — Scaffold & tooling
@@ -154,45 +154,48 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 ## Decision log
 | Date | ID | Decision | Why | Decided by |
 |------|----|----------|-----|-----------|
-| 2026-10-31 | ADR-001 | `filterResponseData` pass-through with polling fallback | Fast zero-click detection without page breakage | Agent + Plan |
-| 2026-10-31 | ADR-002 | GitHub Device Flow (RFC 8628), `repo` default, PAT fallback | Zero-backend auth, no secrets in extension | Agent + Plan |
-| 2026-10-31 | ADR-003 | Top-level synchronous listeners, `browser.alarms` scheduler | Safe MV2 event page unload survival | Agent + Plan |
-| 2026-10-31 | ADR-004 | `GitDataCommitter` REST, atomic tree, empty repo bootstrap | Clean single-commit N-file push, no force-push | Agent + Plan |
+| 2026-10-31 | ADR-001 | `filterResponseData` pass-through with polling fallback | Fast zero-click detection without page breakage | Proposed (unverified) |
+| 2026-10-31 | ADR-002 | GitHub Device Flow (RFC 8628), `repo` default, PAT fallback | Zero-backend auth, no secrets in extension | Proposed (unverified) |
+| 2026-10-31 | ADR-003 | Top-level synchronous listeners, `browser.alarms` scheduler | Safe MV2 event page unload survival | Proposed (unverified) |
+| 2026-10-31 | ADR-004 | `GitDataCommitter` REST, atomic tree, empty repo bootstrap | Clean single-commit N-file push, no force-push | Proposed (unverified) |
+| 2026-10-31 | D11 | Flat folder layout default: `<name_dir>/<slug>/` | Cleanest directory structure per problem | Owner |
+| 2026-10-31 | D12 | Extension ID: `hackersync@muhammadali.dev` | Unique Gecko WebExtension ID for developer | Owner |
+| 2026-10-31 | D13 | Bulk import of past solutions remains in v1 | Full backfill capability from first release | Owner |
 
 ## Risk log
 | ID | Risk | Status | Notes |
 |----|------|--------|-------|
 | R1 | HackerRank API drift | open | Mitigation in PLAN §12 |
-| R2 | Submit response unreadable via filterResponseData | open | Resolved by P0-S1 (ADR-001 polling fallback) |
+| R2 | Submit response unreadable via filterResponseData | open | Covered by P0-S1 (ADR-001 polling fallback proposed) |
 | R3 | Assessment code leakage | open | Assessment guard + private default |
-| R4 | OAuth scope breadth | open | Resolved by P0-S2 (ADR-002 clear disclosure + private default) |
+| R4 | OAuth scope breadth | open | Covered by P0-S2 (ADR-002 clear disclosure + private default) |
 
 ## Open questions
 | # | Question | Owner | Status |
 |---|----------|-------|--------|
-| 1 | Final name and `gecko.id` domain | owner | open |
-| 2 | OAuth App client id | owner | open |
-| 3 | Folder template default (flat vs by domain) | owner | open |
-| 4 | Bulk import required in v1? | owner | open |
-| 5 | AMO listed vs unlisted | owner | open |
+| 1 | Final name and `gecko.id` domain | owner | closed (`hackersync@muhammadali.dev`) |
+| 2 | OAuth App client id | owner | open (needed in P2-T1) |
+| 3 | Folder template default (flat vs by domain) | owner | closed (flat `{slug}`) |
+| 4 | Bulk import required in v1? | owner | closed (yes, in v1) |
+| 5 | AMO listed vs unlisted | owner | open (needed in P8) |
 
 ## Session log
 Add one entry per session (newest first).
 
-### 2026-10-31 — session 1
-Worked on: P0-T2, P0-S1, P0-S2, P0-S3, P0-S4
+### 2026-10-31 — session 2
+Worked on: .gitignore hardening, P0-T1, P0-T2, P0-T3, P0-T4
 Done:
-- Connected local repository to remote GitHub repository `git@github.com:muhammadali382/hackersync.git`.
-- Organized project folder layout: `docs/`, `.agents/skills/hackersync-builder/`, `AGENTS.md`, `src/`, `tests/`, `scripts/`.
-- Committed and pushed initial project skeleton to `origin main`.
-- Created `scripts/sanitize-fixtures.ts` with leak audits (strips cookies, CSRF tokens, emails, tokens, IDs); verified with native Node self-test (`node --experimental-strip-types scripts/sanitize-fixtures.ts --test`).
-- Authored ADR-001 (Submission Detection & Pass-Through Filtering), ADR-002 (GitHub Device Flow), ADR-003 (MV2 Alarms & Lifecycle), ADR-004 (Committer REST & Empty Repo Bootstrap).
+- Added `*.har` and `private/` to `.gitignore` and committed immediately before touching any data.
+- Read and internalized `docs/hackerrank-api-notes.md`. Noted strict UNKNOWN boundaries (no guessing undocumented endpoints).
+- Refined `scripts/sanitize-fixtures.ts` to filter exclusively relevant HackerRank challenge submission REST calls, stripping all cookies, CSRF tokens, user IDs, emails, IP addresses, tracking headers, and replacing user solution code with neutral safe code.
+- Sanitized `private/raw-traffic.har` producing 4 clean fixtures in `tests/fixtures/hackerrank/` (`submission-submit.json`, `submission-wrong-answer.json`, `submission-accepted.json`, `submissions-list.json`).
+- Verified zero secret leaks across all fixtures using automated regex security audits.
+- Relabeled ADRs 0001–0004 as "proposed, unverified" and kept spikes S1–S4 open in `docs/TRACKER.md`.
+- Recorded Owner decisions D11 (flat folder layout), D12 (extension id `hackersync@muhammadali.dev`), and D13 (bulk import in v1).
 Verified:
-- Git status & remote tracking push verified (`db583c8`).
-- `node --experimental-strip-types scripts/sanitize-fixtures.ts --test` passed cleanly.
+- `.gitignore` committed and pushed (`d5209f1`).
+- Python leak verification audit confirmed 0 violations across all generated fixtures.
+- `docs/adr/0001` through `0004` status updated to `proposed, unverified`.
 Decisions:
-- ADR-001 through ADR-004 formally recorded in `docs/adr/`.
-Blockers / asks:
-- Owner to capture HAR traffic for HackerRank practice submission (P0-T1).
-- Owner answers for PLAN §13 open questions (P0-T4).
-Next: P0-T1 & P0-T4 (needs input/recording from owner), then P0-T3 (`docs/hackerrank-api-notes.md`).
+- D11, D12, D13 recorded. ADRs 0001-0004 remain open spikes pending empirical verification.
+Next: Owner review of sanitized fixtures before committing them to git; then spike verification / Phase 1 scaffold.

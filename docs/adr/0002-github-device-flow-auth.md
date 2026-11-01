@@ -1,6 +1,6 @@
 # ADR-002: GitHub Device Flow Authentication & Scope Strategy
 
-- **Status:** Accepted
+- **Status:** proposed, unverified
 - **Date:** 2026-10-31
 - **Task:** P0-S2
 

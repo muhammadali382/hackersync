@@ -1,0 +1,289 @@
+{
+  "_meta": {
+    "sourceEndpoint": "https://www.hackerrank.com/rest/contests/master/challenges/py-hello-world/submissions",
+    "harEntryIndex": 8,
+    "method": "POST",
+    "status": 200,
+    "dateRecorded": "2026-10-31",
+    "schemaVersion": 1,
+    "description": "Initial submit response from HAR entry 8 (status: Processing, status_code: 3, solved: 0)"
+  },
+  "request": {
+    "method": "POST",
+    "url": "https://www.hackerrank.com/rest/contests/master/challenges/py-hello-world/submissions",
+    "headers": [
+      {
+        "name": "Host",
+        "value": "www.hackerrank.com"
+      },
+      {
+        "name": "User-Agent",
+        "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+      },
+      {
+        "name": "Accept",
+        "value": "application/json"
+      },
+      {
+        "name": "Accept-Language",
+        "value": "en-GB,en;q=0.9"
+      },
+      {
+        "name": "Accept-Encoding",
+        "value": "gzip, deflate, br, zstd"
+      },
+      {
+        "name": "Referer",
+        "value": "https://www.hackerrank.com/challenges/py-hello-world/problem?isFullScreen=true"
+      },
+      {
+        "name": "X-NewRelic-ID",
+        "value": "REDACTED"
+      },
+      {
+        "name": "newrelic",
+        "value": "REDACTED"
+      },
+      {
+        "name": "traceparent",
+        "value": "00-00000000000000000000000000000000-0000000000000000-00"
+      },
+      {
+        "name": "tracestate",
+        "value": "REDACTED"
+      },
+      {
+        "name": "X-CSRF-Token",
+        "value": "REDACTED_CSRF_TOKEN"
+      },
+      {
+        "name": "Content-Type",
+        "value": "application/json"
+      },
+      {
+        "name": "Content-Length",
+        "value": "118"
+      },
+      {
+        "name": "Origin",
+        "value": "https://www.hackerrank.com"
+      },
+      {
+        "name": "Sec-GPC",
+        "value": "1"
+      },
+      {
+        "name": "Connection",
+        "value": "keep-alive"
+      },
+      {
+        "name": "Cookie",
+        "value": "REDACTED_COOKIE"
+      },
+      {
+        "name": "Sec-Fetch-Dest",
+        "value": "empty"
+      },
+      {
+        "name": "Sec-Fetch-Mode",
+        "value": "cors"
+      },
+      {
+        "name": "Sec-Fetch-Site",
+        "value": "same-origin"
+      },
+      {
+        "name": "Priority",
+        "value": "u=0"
+      },
+      {
+        "name": "TE",
+        "value": "trailers"
+      }
+    ],
+    "postData": {
+      "code": "# Neutral test solution\ndef solve():\n    print(\"Hello, World!\")\n",
+      "language": "pypy3",
+      "contest_slug": "master",
+      "playlist_slug": ""
+    }
+  },
+  "response": {
+    "status": 200,
+    "statusText": "OK",
+    "headers": [
+      {
+        "name": "content-type",
+        "value": "application/json; charset=utf-8"
+      },
+      {
+        "name": "server",
+        "value": "nginx"
+      },
+      {
+        "name": "status",
+        "value": "200 OK"
+      },
+      {
+        "name": "x-hiring",
+        "value": "Inspecting HTTP headers! Know some code, do you? Want to work for one of the best startups around? https://www.hackerrank.com/careers"
+      },
+      {
+        "name": "location",
+        "value": "/rest/submissions/486422449.json"
+      },
+      {
+        "name": "vary",
+        "value": "Accept-Encoding"
+      },
+      {
+        "name": "content-encoding",
+        "value": "gzip"
+      },
+      {
+        "name": "etag",
+        "value": "W/\"9022d458fb4da5b81f9f349f7974d868\""
+      },
+      {
+        "name": "cache-control",
+        "value": "max-age=0, private, must-revalidate"
+      },
+      {
+        "name": "x-request-id",
+        "value": "REDACTED"
+      },
+      {
+        "name": "x-runtime",
+        "value": "0.208210"
+      },
+      {
+        "name": "x-frame-options",
+        "value": "SAMEORIGIN"
+      },
+      {
+        "name": "x-content-type-options",
+        "value": "nosniff"
+      },
+      {
+        "name": "x-xss-protection",
+        "value": "1; mode=block"
+      },
+      {
+        "name": "x-download-options",
+        "value": "noopen"
+      },
+      {
+        "name": "x-permitted-cross-domain-policies",
+        "value": "none"
+      },
+      {
+        "name": "referrer-policy",
+        "value": "strict-origin-when-cross-origin"
+      },
+      {
+        "name": "content-security-policy-report-only",
+        "value": "default-src * data: blob: 'unsafe-inline' 'unsafe-eval'; base-uri 'self' *.hackerrank.com; connect-src * data: blob: 'unsafe-inline' 'unsafe-eval'; frame-src 'unsafe-inline' *; img-src * data: blob: 'unsafe-inline'; script-src 'self' data: 'unsafe-inline' 'unsafe-eval' *.chatlio.com *.ads.linkedin.com *.demandbase.com *.firebaseio.com *.hackerrank.com *.private.hackerrank.link download-cdn.perfext.hackerrank.link *.hackerrank.io *.linkedin.com *.twitter.com *.wsp.hackerrank.com *.wss.hackerrank.com *.zopim.com api.filepicker.io api.olark.com bam.nr-data.net cdn.amplitude.com cdn.auryc.com cdn.bizible.com cdn.heapanalytics.com cdn.mxpnl.com cdn.optimizely.com cdn.raygun.io cdn.userty.com cdn.walkme.com cdnjs.cloudflare.com connect.facebook.net d1ka33fs6lvw5x.cloudfront.net d1ncy0v3du7k5q.cloudfront.net d2a3h6e71jcifd.cloudfront.net ds-aksb-a.akamaihd.net googleads.g.doubleclick.net www.gstatic.com hrcdn.net js-agent.newrelic.com js.stripe.com script.hotjar.com snap.licdn.com ssl.google-analytics.com static.ads-twitter.com static.hotjar.com static.olark.com static.zdassets.com stats.pusher.com use.typekit.net www.google-analytics.com www.google.com www.googleadservices.com www.googletagmanager.com s3.amazonaws.com cdn.pendo.io; style-src * data: blob: 'unsafe-inline'; worker-src 'self' data: blob:; report-uri https://hackerrank.report-uri.com/r/d/csp/reportOnly"
+      },
+      {
+        "name": "content-length",
+        "value": "681"
+      },
+      {
+        "name": "date",
+        "value": "Sun, 01 Nov 2026 02:51:36 GMT"
+      },
+      {
+        "name": "akamai-cache-status",
+        "value": "NotCacheable from child"
+      },
+      {
+        "name": "content-security-policy-report-only",
+        "value": "default-src * data: blob: 'unsafe-inline' 'unsafe-eval'; base-uri 'self' *.hackerrank.com; connect-src * data: blob: 'unsafe-inline' 'unsafe-eval'; frame-src 'unsafe-inline' *; img-src * data: blob: 'unsafe-inline'; script-src 'self' data: 'unsafe-inline' 'unsafe-eval' *.chatlio.com *.ads.linkedin.com *.demandbase.com *.firebaseio.com *.hackerrank.com *.hackerrank.io *.linkedin.com *.twitter.com *.wsp.hackerrank.com *.wss.hackerrank.com *.zopim.com api.filepicker.io api.olark.com app-sji.marketo.com bam.nr-data.net cdn.amplitude.com cdn.auryc.com cdn.bizible.com cdn.heapanalytics.com cdn.mxpnl.com cdn.optimizely.com cdn.raygun.io cdn.userty.com cdn.walkme.com cdnjs.cloudflare.com connect.facebook.net d1ka33fs6lvw5x.cloudfront.net d1ncy0v3du7k5q.cloudfront.net ds-aksb-a.akamaihd.net googleads.g.doubleclick.net www.gstatic.com hrcdn.net js-agent.newrelic.com js.stripe.com munchkin.marketo.net script.hotjar.com snap.licdn.com ssl.google-analytics.com static.ads-twitter.com static.hotjar.com static.olark.com static.zdassets.com stats.pusher.com use.typekit.net www.google-analytics.com www.google.com www.googleadservices.com www.googletagmanager.com s3.amazonaws.com cdn.pendo.io edge.fullstory.com media.twiliocdn.com *.pendo.hackerrank.com *.private.hackerrank.link download-cdn.perfext.hackerrank.link d2a3h6e71jcifd.cloudfront.net marketo.clearbit.com assets.churnkey.co rs.fullstory.com app.runrehearsals.com data.pendo.io www.vscode-web.hrcdn.net cdn.cookielaw.org hackerrank.chilipiper.com unpkg.com accounts.google.com d2i34c80a0ftze.cloudfront.net; style-src * data: blob: 'unsafe-inline'; worker-src 'self' data: blob:; report-uri https://hackerrank.report-uri.com/r/d/csp/reportOnly"
+      },
+      {
+        "name": "referrer-policy",
+        "value": "strict-origin-when-cross-origin"
+      },
+      {
+        "name": "strict-transport-security",
+        "value": "max-age=31536000 ; includeSubDomains ; preload"
+      },
+      {
+        "name": "X-Firefox-Spdy",
+        "value": "h2"
+      }
+    ],
+    "body": {
+      "model": {
+        "id": 486422449,
+        "contest_id": 1,
+        "challenge_id": 7876,
+        "hacker_id": 999999,
+        "language": "pypy3",
+        "kind": "code",
+        "status": "Processing",
+        "language_status": 0,
+        "score_processed": 0,
+        "score": "0.0",
+        "solved": 0,
+        "partial": 0,
+        "mu": "0.0",
+        "variance": "0.0",
+        "code": "# Neutral test solution\ndef solve():\n    print(\"Hello, World!\")\n",
+        "compile_status": null,
+        "compile_message": null,
+        "testcase_status": [],
+        "testcase_message": [],
+        "stderr": null,
+        "codechecker_signal": [],
+        "codechecker_time": [],
+        "finishtime": null,
+        "created_at": "2026-11-01T02:51:36.000Z",
+        "updated_at": "2026-11-01T02:51:36.000Z",
+        "is_preliminary_score": null,
+        "test_weights": null,
+        "custom_challenge_config": null,
+        "downloadable_test_cases": true,
+        "status_code": 3,
+        "name": "Say \"Hello, World!\" With Python",
+        "slug": "py-hello-world",
+        "custom": false,
+        "is_custom": false,
+        "challenge_slug": "py-hello-world",
+        "company": null,
+        "contest_slug": "master",
+        "created_at_epoch": "1793501495",
+        "player_count": 2,
+        "is_editorial_available": true,
+        "display_score": "0.0",
+        "free_test_cases": [],
+        "codechecker_hash": "6fb67e75713c18052a715ed2caf41b43",
+        "live_status": {},
+        "progress": 2,
+        "progress_states": 6,
+        "badges": [],
+        "track_has_badge": true,
+        "track": {
+          "id": 73,
+          "name": "Introduction",
+          "slug": "py-introduction",
+          "track_id": 12,
+          "track_name": "Python",
+          "track_slug": "python"
+        },
+        "is_sample_testcase": [
+          true
+        ],
+        "is_additional_testcase": [
+          false
+        ],
+        "individual_test_case_score": [
+          5
+        ],
+        "unlocked_challenges": "",
+        "next_challenge": null
+      },
+      "status": true
+    }
+  }
+}

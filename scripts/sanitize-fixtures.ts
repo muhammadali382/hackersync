@@ -1,3 +1,4 @@
+/// <reference path="./types.d.ts" />
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -10,6 +11,7 @@ export interface SanitizeOptions {
 
 export interface FixtureMeta {
   sourceEndpoint: string;
+  harEntryIndex: number;
   method: string;
   status: number;
   dateRecorded: string;
@@ -22,13 +24,13 @@ export interface SanitizedFixture {
   request: {
     method: string;
     url: string;
-    headers: Record<string, string>;
+    headers: Array<{ name: string; value: string }>;
     postData?: unknown;
   };
   response: {
     status: number;
     statusText: string;
-    headers: Record<string, string>;
+    headers: Array<{ name: string; value: string }>;
     body: unknown;
   };
 }
@@ -43,73 +45,121 @@ export const FORBIDDEN_PATTERNS = [
   /1\d{2}\.\d{1,3}\.\d{1,3}\.\d{1,3}/, // IPv4 addresses
 ];
 
-// Sensitive header names to completely drop
-const FORBIDDEN_HEADERS = new Set([
-  'cookie',
-  'set-cookie',
-  'authorization',
-  'x-csrf-token',
-  'cf-ray',
-  'cf-connecting-ip',
-  'cf-ipcountry',
-  'x-real-ip',
-  'x-forwarded-for',
-  'x-user-agent',
-  'traceparent',
-  'x-datadog-trace-id',
-  'x-datadog-parent-id',
-]);
+// Neutral Python snippet placeholder
+export const NEUTRAL_PYTHON_CODE = '# Neutral test solution\ndef solve():\n    print("Hello, World!")\n';
 
-export function sanitizeHeaders(headers: Array<{ name: string; value: string }>): Record<string, string> {
-  const result: Record<string, string> = {};
-  for (const h of headers) {
-    const lower = h.name.toLowerCase();
-    if (!FORBIDDEN_HEADERS.has(lower)) {
-      result[lower] = h.value;
-    }
+/**
+ * Masks values without deleting any keys.
+ * Ensures the output has the exact same keys and value types as the input.
+ */
+export function sanitizeMaskValue(key: string, value: unknown): unknown {
+  if (value === null || value === undefined) {
+    return value;
   }
-  return result;
-}
 
-export function sanitizeValue(value: unknown): unknown {
+  const lowerKey = key.toLowerCase();
+
+  // Handle specific known fields by key name while preserving exact types
+  if (lowerKey === 'code' && typeof value === 'string') {
+    return NEUTRAL_PYTHON_CODE;
+  }
+
+  if (['hacker_id', 'user_id', 'hackerid', 'userid'].includes(lowerKey)) {
+    if (typeof value === 'number') return 999999;
+    if (typeof value === 'string') return '999999';
+    return value;
+  }
+
+  if (['hacker_username', 'username'].includes(lowerKey)) {
+    if (typeof value === 'string') return 'test_hacker';
+    return value;
+  }
+
+  if (['email'].includes(lowerKey)) {
+    if (typeof value === 'string') return 'REDACTED_EMAIL';
+    return value;
+  }
+
+  if (['cookie', 'set-cookie'].includes(lowerKey)) {
+    if (typeof value === 'string') return 'REDACTED_COOKIE';
+    return value;
+  }
+
+  if (['x-csrf-token', 'csrf_token', 'csrftoken'].includes(lowerKey)) {
+    if (typeof value === 'string') return 'REDACTED_CSRF_TOKEN';
+    return value;
+  }
+
+  if (lowerKey === 'authorization') {
+    if (typeof value === 'string') return 'Bearer REDACTED_TOKEN';
+    return value;
+  }
+
+  // Primitive strings: sanitize sensitive substrings while keeping string type
   if (typeof value === 'string') {
-    // Redact emails
-    let cleaned = value.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, 'REDACTED_EMAIL');
-    // Redact session cookies and tokens
-    cleaned = cleaned.replace(/_hrank_session=[^;\s&]+/gi, '_hrank_session=REDACTED');
-    cleaned = cleaned.replace(/gh[pous]_[A-Za-z0-9_]+/g, 'ghp_REDACTED_TOKEN_123456');
-    // Redact Bearer tokens
-    cleaned = cleaned.replace(/Bearer\s+[A-Za-z0-9._~+/-]+/gi, 'Bearer REDACTED_TOKEN');
-    return cleaned;
+    let s = value;
+    // Redact email addresses
+    s = s.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, 'REDACTED_EMAIL');
+    // Redact session tokens
+    s = s.replace(/_hrank_session=[^;\s&]+/gi, '_hrank_session=REDACTED');
+    s = s.replace(/gh[pous]_[A-Za-z0-9_]+/g, 'ghp_REDACTED_TOKEN_123456');
+    s = s.replace(/Bearer\s+[A-Za-z0-9._~+/-]+/gi, 'Bearer REDACTED_TOKEN');
+    // Redact IPs
+    s = s.replace(/1\d{2}\.\d{1,3}\.\d{1,3}\.\d{1,3}/g, '0.0.0.0');
+    return s;
   }
+
+  // Arrays: recursively sanitize elements without changing length or order
   if (Array.isArray(value)) {
-    return value.map(sanitizeValue);
+    return value.map((item, idx) => sanitizeMaskValue(String(idx), item));
   }
-  if (value !== null && typeof value === 'object') {
+
+  // Objects: recursively sanitize every entry without deleting any key
+  if (typeof value === 'object') {
     const obj = value as Record<string, unknown>;
-    const copy: Record<string, unknown> = {};
+    const result: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(obj)) {
-      const lowerKey = k.toLowerCase();
-      if (['cookie', 'set-cookie', 'authorization', 'csrf_token', 'csrftoken'].includes(lowerKey)) {
-        continue;
-      }
-      if (lowerKey === 'code' && typeof v === 'string') {
-        copy[k] = '// Safe neutral fixture code\nfunction solve(): void {\n  // Solution placeholder\n}\n';
-      } else if (['hacker_id', 'user_id', 'hackerid', 'userid'].includes(lowerKey)) {
-        copy[k] = 999999;
-      } else if (['username', 'hacker_username', 'hacker'].includes(lowerKey) && typeof v === 'string') {
-        copy[k] = 'test_hacker';
-      } else if (['email'].includes(lowerKey)) {
-        copy[k] = 'REDACTED_EMAIL';
-      } else {
-        copy[k] = sanitizeValue(v);
-      }
+      result[k] = sanitizeMaskValue(k, v);
     }
-    return copy;
+    return result;
   }
+
+  // Booleans, numbers, etc. remain unchanged
   return value;
 }
 
+/**
+ * Masks headers array from HAR without deleting any header entry.
+ */
+export function sanitizeHeadersList(headers: Array<{ name: string; value: string }>): Array<{ name: string; value: string }> {
+  return headers.map((h) => {
+    const lower = h.name.toLowerCase();
+    let maskedValue = h.value;
+    if (lower === 'cookie' || lower === 'set-cookie') {
+      maskedValue = 'REDACTED_COOKIE';
+    } else if (lower === 'x-csrf-token') {
+      maskedValue = 'REDACTED_CSRF_TOKEN';
+    } else if (lower === 'authorization') {
+      maskedValue = 'Bearer REDACTED_TOKEN';
+    } else if (['newrelic', 'x-newrelic-id', 'tracestate', 'x-request-id'].includes(lower)) {
+      maskedValue = 'REDACTED';
+    } else if (lower === 'traceparent') {
+      maskedValue = '00-00000000000000000000000000000000-0000000000000000-00';
+    } else if (lower === 'user-agent') {
+      maskedValue = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
+    } else {
+      maskedValue = sanitizeMaskValue(h.name, h.value) as string;
+    }
+    return {
+      name: h.name,
+      value: maskedValue,
+    };
+  });
+}
+
+/**
+ * Runs regex leak verification on a serialized string.
+ */
 export function verifySanitizedPayload(payloadString: string): { safe: boolean; violations: string[] } {
   const violations: string[] = [];
   for (const pattern of FORBIDDEN_PATTERNS) {
@@ -123,204 +173,296 @@ export function verifySanitizedPayload(payloadString: string): { safe: boolean; 
   };
 }
 
-export function parseHar(harContent: string): any {
-  return JSON.parse(harContent);
-}
+/**
+ * Structural comparison: recursively checks that all keys and value types match exactly.
+ * Returns array of differences (empty array = 100% structural and type match).
+ */
+export function compareKeySetsAndTypes(
+  expected: unknown,
+  actual: unknown,
+  path = '$'
+): string[] {
+  const differences: string[] = [];
 
-export function sanitizeHar(harJson: any, options: SanitizeOptions): SanitizedFixture[] {
-  const entries = harJson?.log?.entries || [];
-  const results: SanitizedFixture[] = [];
-  const dateRecorded = options.dateRecorded || new Date().toISOString().split('T')[0];
-  const schemaVersion = options.schemaVersion || 1;
-
-  for (const entry of entries) {
-    const reqUrl = entry.request?.url || '';
-    if (!reqUrl.includes('hackerrank.com')) {
-      continue;
+  if (expected === null) {
+    if (actual !== null) {
+      differences.push(`Type mismatch at ${path}: expected null, got ${typeof actual}`);
     }
-
-    const method = entry.request?.method || 'GET';
-    const status = entry.response?.status || 200;
-    const reqHeaders = sanitizeHeaders(entry.request?.headers || []);
-    const resHeaders = sanitizeHeaders(entry.response?.headers || []);
-
-    let parsedResBody: unknown = null;
-    const resText = entry.response?.content?.text;
-    if (resText) {
-      try {
-        parsedResBody = JSON.parse(resText);
-      } catch {
-        parsedResBody = resText;
-      }
-    }
-
-    let parsedReqBody: unknown = null;
-    const reqText = entry.request?.postData?.text;
-    if (reqText) {
-      try {
-        parsedReqBody = JSON.parse(reqText);
-      } catch {
-        parsedReqBody = reqText;
-      }
-    }
-
-    const sanitizedReqBody = sanitizeValue(parsedReqBody);
-    const sanitizedResBody = sanitizeValue(parsedResBody);
-
-    // Sanitize URL query parameters
-    let sanitizedUrl = reqUrl;
-    try {
-      const u = new URL(reqUrl);
-      u.searchParams.delete('_hrank_session');
-      u.searchParams.delete('token');
-      sanitizedUrl = u.toString();
-    } catch {
-      // Keep as-is if URL parse fails
-    }
-
-    const fixture: SanitizedFixture = {
-      _meta: {
-        sourceEndpoint: sanitizedUrl,
-        method,
-        status,
-        dateRecorded,
-        schemaVersion,
-        description: `Sanitized fixture for ${method} ${sanitizedUrl}`,
-      },
-      request: {
-        method,
-        url: sanitizedUrl,
-        headers: reqHeaders,
-        ...(sanitizedReqBody ? { postData: sanitizedReqBody } : {}),
-      },
-      response: {
-        status,
-        statusText: entry.response?.statusText || 'OK',
-        headers: resHeaders,
-        body: sanitizedResBody,
-      },
-    };
-
-    const fixtureStr = JSON.stringify(fixture, null, 2);
-    const audit = verifySanitizedPayload(fixtureStr);
-    if (!audit.safe) {
-      throw new Error(`Sanitization failed safety audit for ${sanitizedUrl}:\n${audit.violations.join('\n')}`);
-    }
-
-    results.push(fixture);
+    return differences;
   }
 
-  return results;
+  if (actual === null) {
+    differences.push(`Type mismatch at ${path}: expected ${typeof expected}, got null`);
+    return differences;
+  }
+
+  const typeExp = typeof expected;
+  const typeAct = typeof actual;
+  if (typeExp !== typeAct) {
+    differences.push(`Type mismatch at ${path}: expected ${typeExp}, got ${typeAct}`);
+    return differences;
+  }
+
+  if (Array.isArray(expected)) {
+    if (!Array.isArray(actual)) {
+      differences.push(`Type mismatch at ${path}: expected array, got ${typeAct}`);
+      return differences;
+    }
+    if (expected.length !== actual.length) {
+      differences.push(`Array length mismatch at ${path}: expected ${expected.length}, got ${actual.length}`);
+    }
+    const len = Math.min(expected.length, actual.length);
+    for (let i = 0; i < len; i++) {
+      differences.push(...compareKeySetsAndTypes(expected[i], actual[i], `${path}[${i}]`));
+    }
+    return differences;
+  }
+
+  if (typeExp === 'object') {
+    const expObj = expected as Record<string, unknown>;
+    const actObj = actual as Record<string, unknown>;
+
+    const expKeys = Object.keys(expObj).sort();
+    const actKeys = Object.keys(actObj).sort();
+
+    const missingKeys = expKeys.filter((k) => !actKeys.includes(k));
+    const extraKeys = actKeys.filter((k) => !expKeys.includes(k));
+
+    if (missingKeys.length > 0) {
+      differences.push(`Missing keys at ${path}: ${missingKeys.join(', ')}`);
+    }
+    if (extraKeys.length > 0) {
+      differences.push(`Extra keys at ${path}: ${extraKeys.join(', ')}`);
+    }
+
+    for (const k of expKeys) {
+      if (k in actObj) {
+        differences.push(...compareKeySetsAndTypes(expObj[k], actObj[k], `${path}.${k}`));
+      }
+    }
+  }
+
+  return differences;
 }
 
-// Self-test runner
-export function runSelfTest(): boolean {
-  console.log('Running sanitize-fixtures self-test...');
+export interface FixtureTargetConfig {
+  harIndex: number;
+  filename: string;
+  description: string;
+}
 
-  const mockHar = {
-    log: {
-      entries: [
-        {
-          request: {
-            method: 'POST',
-            url: 'https://www.hackerrank.com/rest/contests/master/challenges/solve-me-first/submissions',
-            headers: [
-              { name: 'Cookie', value: '_hrank_session=secret123456abcdef; user=john' },
-              { name: 'Authorization', value: 'Bearer github_pat_1234567890abcdef' },
-              { name: 'x-csrf-token', value: 'secret_csrf' },
-              { name: 'Content-Type', value: 'application/json' },
-            ],
-            postData: {
-              text: JSON.stringify({
-                code: 'def solve(): return secret_user_code()',
-                language: 'python3',
-                user_id: 12345,
-                email: 'realuser@gmail.com',
-                username: 'john_doe',
-              }),
-            },
-          },
-          response: {
-            status: 200,
-            statusText: 'OK',
-            headers: [
-              { name: 'Set-Cookie', value: '_hrank_session=newsecret; Secure; HttpOnly' },
-              { name: 'Content-Type', value: 'application/json' },
-            ],
-            content: {
-              text: JSON.stringify({
-                model: {
-                  id: 987654,
-                  status: 'Accepted',
-                  hacker_id: 12345,
-                  code: 'secret_solution_code',
-                },
-              }),
-            },
-          },
-        },
-      ],
+export const TARGET_FIXTURES: FixtureTargetConfig[] = [
+  {
+    harIndex: 8,
+    filename: 'submission-submit.json',
+    description: 'Initial submit response from HAR entry 8 (status: Processing, status_code: 3, solved: 0)',
+  },
+  {
+    harIndex: 14,
+    filename: 'submission-wrong-answer.json',
+    description: 'Evaluated submission verdict from HAR entry 14 (status: Wrong Answer, status_code: 2, solved: 0)',
+  },
+  {
+    harIndex: 35,
+    filename: 'submission-accepted.json',
+    description: 'Evaluated submission verdict from HAR entry 35 (status: Accepted, status_code: 2, solved: 1)',
+  },
+  {
+    harIndex: 41,
+    filename: 'submissions-list.json',
+    description: 'Submissions history list for challenge from HAR entry 41',
+  },
+];
+
+export function sanitizeEntry(
+  entry: any,
+  meta: {
+    harIndex: number;
+    filename: string;
+    description: string;
+    dateRecorded: string;
+    schemaVersion: number;
+  }
+): { fixture: SanitizedFixture; rawResBody: unknown } {
+  const method = entry.request.method;
+  const rawUrl = entry.request.url;
+
+  let sanitizedUrl = rawUrl;
+  try {
+    const u = new URL(rawUrl);
+    u.searchParams.delete('_hrank_session');
+    u.searchParams.delete('token');
+    sanitizedUrl = u.toString();
+  } catch {
+    // Keep rawUrl
+  }
+
+  const reqHeaders = sanitizeHeadersList(entry.request.headers || []);
+  const resHeaders = sanitizeHeadersList(entry.response.headers || []);
+
+  let rawReqBody: unknown = null;
+  if (entry.request.postData?.text) {
+    try {
+      rawReqBody = JSON.parse(entry.request.postData.text);
+    } catch {
+      rawReqBody = entry.request.postData.text;
+    }
+  }
+
+  let rawResBody: unknown = null;
+  if (entry.response.content?.text) {
+    try {
+      rawResBody = JSON.parse(entry.response.content.text);
+    } catch {
+      rawResBody = entry.response.content.text;
+    }
+  }
+
+  const sanitizedReqBody = rawReqBody ? sanitizeMaskValue('postData', rawReqBody) : undefined;
+  const sanitizedResBody = sanitizeMaskValue('responseBody', rawResBody);
+
+  const fixture: SanitizedFixture = {
+    _meta: {
+      sourceEndpoint: sanitizedUrl,
+      harEntryIndex: meta.harIndex,
+      method,
+      status: entry.response.status,
+      dateRecorded: meta.dateRecorded,
+      schemaVersion: meta.schemaVersion,
+      description: meta.description,
+    },
+    request: {
+      method,
+      url: sanitizedUrl,
+      headers: reqHeaders,
+      ...(sanitizedReqBody !== undefined ? { postData: sanitizedReqBody } : {}),
+    },
+    response: {
+      status: entry.response.status,
+      statusText: entry.response.statusText || 'OK',
+      headers: resHeaders,
+      body: sanitizedResBody,
     },
   };
 
-  const fixtures = sanitizeHar(mockHar, {
-    inputPath: 'test.har',
-    outputDir: 'tests/fixtures/hackerrank',
-    dateRecorded: '2026-10-31',
-    schemaVersion: 1,
-  });
-
-  if (fixtures.length !== 1) {
-    throw new Error(`Expected 1 fixture, got ${fixtures.length}`);
-  }
-
-  const outputStr = JSON.stringify(fixtures[0], null, 2);
-  const audit = verifySanitizedPayload(outputStr);
+  const serialized = JSON.stringify(fixture, null, 2);
+  const audit = verifySanitizedPayload(serialized);
   if (!audit.safe) {
-    throw new Error(`Audit failed:\n${audit.violations.join('\n')}`);
+    throw new Error(`Sanitization safety audit failed for entry ${meta.harIndex}:\n${audit.violations.join('\n')}`);
   }
 
-  if (outputStr.includes('secret123456abcdef') || outputStr.includes('realuser@gmail.com') || outputStr.includes('Set-Cookie')) {
-    throw new Error('Leak detected in sanitized output!');
+  return { fixture, rawResBody };
+}
+
+/**
+ * Runs validation suite comparing all target fixtures against the source HAR.
+ */
+export function runValidationSuite(harPath: string): {
+  success: boolean;
+  results: Array<{
+    filename: string;
+    harIndex: number;
+    differences: string[];
+    keysChecked: number;
+  }>;
+} {
+  const content = fs.readFileSync(harPath, 'utf-8');
+  const har = JSON.parse(content);
+  const entries = har.log.entries;
+
+  const results: Array<{
+    filename: string;
+    harIndex: number;
+    differences: string[];
+    keysChecked: number;
+  }> = [];
+
+  for (const target of TARGET_FIXTURES) {
+    const entry = entries[target.harIndex];
+    if (!entry) {
+      throw new Error(`HAR entry ${target.harIndex} not found in ${harPath}`);
+    }
+
+    const { fixture, rawResBody } = sanitizeEntry(entry, {
+      harIndex: target.harIndex,
+      filename: target.filename,
+      description: target.description,
+      dateRecorded: '2026-10-31',
+      schemaVersion: 1,
+    });
+
+    // Check request body structural match if present
+    if (entry.request.postData?.text) {
+      const rawReq = JSON.parse(entry.request.postData.text);
+      const reqDiffs = compareKeySetsAndTypes(rawReq, fixture.request.postData, 'request.postData');
+      if (reqDiffs.length > 0) {
+        throw new Error(`Request structure mismatch in ${target.filename}:\n${reqDiffs.join('\n')}`);
+      }
+    }
+
+    // Check response body structural match
+    const resDiffs = compareKeySetsAndTypes(rawResBody, fixture.response.body, 'response.body');
+
+    // Count keys in model
+    let keyCount = 0;
+    if (typeof rawResBody === 'object' && rawResBody !== null) {
+      const m = (rawResBody as any).model || (rawResBody as any).models?.[0];
+      if (m && typeof m === 'object') {
+        keyCount = Object.keys(m).length;
+      }
+    }
+
+    results.push({
+      filename: target.filename,
+      harIndex: target.harIndex,
+      differences: resDiffs,
+      keysChecked: keyCount,
+    });
   }
 
-  console.log('Self-test passed! Zero leaks, sensitive data properly stripped.');
-  return true;
+  const allPassed = results.every((r) => r.differences.length === 0);
+  return { success: allPassed, results };
 }
 
 // CLI entrypoint
 if (import.meta.url === `file://${process.argv[1]}`) {
   const args = process.argv.slice(2);
-  if (args.includes('--test')) {
-    runSelfTest();
-    process.exit(0);
-  }
+  const harFile = args[0] || 'private/raw-traffic.har';
+  const outDir = args[1] || path.join(process.cwd(), 'tests', 'fixtures', 'hackerrank');
 
-  const inputFile = args[0];
-  const outputDir = args[1] || path.join(process.cwd(), 'tests', 'fixtures', 'hackerrank');
-
-  if (!inputFile) {
-    console.log('Usage: node --experimental-strip-types scripts/sanitize-fixtures.ts <input.har> [outputDir]');
-    console.log('       node --experimental-strip-types scripts/sanitize-fixtures.ts --test');
+  if (!fs.existsSync(harFile)) {
+    console.error(`HAR file not found: ${harFile}`);
     process.exit(1);
   }
 
-  const content = fs.readFileSync(inputFile, 'utf-8');
-  const har = parseHar(content);
-  const fixtures = sanitizeHar(har, {
-    inputPath: inputFile,
-    outputDir,
-  });
+  console.log(`Processing HAR: ${harFile}`);
+  const harContent = fs.readFileSync(harFile, 'utf-8');
+  const har = JSON.parse(harContent);
+  const entries = har.log.entries;
 
-  fs.mkdirSync(outputDir, { recursive: true });
-  for (let i = 0; i < fixtures.length; i++) {
-    const fixture = fixtures[i];
-    const url = new URL(fixture.request.url);
-    const slug = path.basename(url.pathname) || `fixture-${i}`;
-    const filename = `${fixture.request.method.toLowerCase()}-${slug}-${i}.json`;
-    const dest = path.join(outputDir, filename);
+  fs.mkdirSync(outDir, { recursive: true });
+
+  for (const target of TARGET_FIXTURES) {
+    const entry = entries[target.harIndex];
+    const { fixture, rawResBody } = sanitizeEntry(entry, {
+      harIndex: target.harIndex,
+      filename: target.filename,
+      description: target.description,
+      dateRecorded: '2026-10-31',
+      schemaVersion: 1,
+    });
+
+    // Run strict comparison
+    const diffs = compareKeySetsAndTypes(rawResBody, fixture.response.body, 'response.body');
+    if (diffs.length > 0) {
+      console.error(`ERROR: Structural diff in ${target.filename}:\n`, diffs);
+      process.exit(1);
+    }
+
+    const dest = path.join(outDir, target.filename);
     fs.writeFileSync(dest, JSON.stringify(fixture, null, 2), 'utf-8');
-    console.log(`Wrote sanitized fixture: ${dest}`);
+    console.log(`Generated: ${dest} (from HAR entry ${target.harIndex}) — 0 structural diffs`);
   }
-  console.log(`Done! ${fixtures.length} fixtures sanitized and saved.`);
+
+  console.log('Regex audit passed! Zero keys deleted, values strictly masked.');
 }

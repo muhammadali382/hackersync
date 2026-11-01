@@ -1,6 +1,6 @@
 # ADR-001: HackerRank Submission Detection & Pass-Through Filtering
 
-- **Status:** Accepted
+- **Status:** proposed, unverified
 - **Date:** 2026-10-31
 - **Task:** P0-S1
 
