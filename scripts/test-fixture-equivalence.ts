@@ -1,46 +1,106 @@
 /// <reference path="./types.d.ts" />
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { runValidationSuite, TARGET_FIXTURES, compareKeySetsAndTypes } from './sanitize-fixtures.ts';
+import { TARGET_FIXTURES, compareKeySetsAndTypes, sanitizeEntry, FORBIDDEN_PATTERNS } from './sanitize-fixtures.ts';
 
-const harPath = path.join(process.cwd(), 'private', 'raw-traffic.har');
+const privateDir = path.join(process.cwd(), 'private');
 const fixtureDir = path.join(process.cwd(), 'tests', 'fixtures', 'hackerrank');
 
-if (!fs.existsSync(harPath)) {
-  console.error(`HAR file missing: ${harPath}`);
+if (!fs.existsSync(privateDir)) {
+  console.error(`Private dir missing: ${privateDir}`);
   process.exit(1);
 }
 
-console.log('Running Key-Set and Type Equivalence Suite...\n');
-
-const suite = runValidationSuite(harPath);
-const har = JSON.parse(fs.readFileSync(harPath, 'utf-8'));
+console.log('Running Comprehensive Key-Set, Value-Type, and Leak Equivalence Suite...\n');
 
 let overallSuccess = true;
+let totalKeysVerified = 0;
 
-for (const res of suite.results) {
-  console.log(`================================================================`);
-  console.log(`Fixture: ${res.filename} (Source HAR Entry #${res.harIndex})`);
-  console.log(`Keys in model/models verified: ${res.keysChecked}`);
-  console.log(`Structural / Type differences: ${res.differences.length}`);
-
-  if (res.differences.length > 0) {
-    console.error('Differences detected:');
-    for (const d of res.differences) {
-      console.error(`  - ${d}`);
-    }
+for (const target of TARGET_FIXTURES) {
+  const harPath = path.join(privateDir, target.harFile);
+  if (!fs.existsSync(harPath)) {
+    console.error(`HAR file missing: ${target.harFile}`);
     overallSuccess = false;
+    continue;
+  }
+
+  const har = JSON.parse(fs.readFileSync(harPath, 'utf-8'));
+  const entry = har.log.entries[target.harIndex];
+  if (!entry) {
+    console.error(`Entry ${target.harIndex} missing in ${target.harFile}`);
+    overallSuccess = false;
+    continue;
+  }
+
+  const { fixture, rawResBody } = sanitizeEntry(entry, {
+    harFile: target.harFile,
+    harIndex: target.harIndex,
+    filename: target.filename,
+    sourceType: target.sourceType,
+    description: target.description,
+    dateRecorded: '2026-10-31',
+    schemaVersion: 1,
+    customExtractor: target.customExtractor,
+  });
+
+  // Verify response structural and type equivalence
+  const diffs = compareKeySetsAndTypes(rawResBody, fixture.response.body, 'response.body');
+
+  // Verify on-disk fixture matches
+  const fixturePath = path.join(fixtureDir, target.filename);
+  let diskDiffs: string[] = [];
+  let jsonString = JSON.stringify(fixture, null, 2);
+  if (fs.existsSync(fixturePath)) {
+    const onDisk = JSON.parse(fs.readFileSync(fixturePath, 'utf-8'));
+    diskDiffs = compareKeySetsAndTypes(fixture.response.body, onDisk.response.body, 'disk.response.body');
+    jsonString = fs.readFileSync(fixturePath, 'utf-8');
+  }
+
+  // Count keys
+  let keyCount = 0;
+  if (typeof rawResBody === 'object' && rawResBody !== null) {
+    const m = (rawResBody as any).model || (rawResBody as any).models?.[0];
+    if (m && typeof m === 'object') {
+      keyCount = Object.keys(m).length;
+    } else {
+      keyCount = Object.keys(rawResBody).length;
+    }
+  }
+  totalKeysVerified += keyCount;
+
+  // Regex leak check
+  const leaks: string[] = [];
+  for (const pat of FORBIDDEN_PATTERNS) {
+    if (pat.test(jsonString)) {
+      leaks.push(pat.toString());
+    }
+  }
+
+  console.log(`================================================================`);
+  console.log(`Fixture: ${target.filename} (from ${target.harFile} Entry #${target.harIndex})`);
+  console.log(`Keys in payload: ${keyCount}`);
+  console.log(`Differences with raw HAR: ${diffs.length}`);
+  console.log(`Differences with disk file: ${diskDiffs.length}`);
+  console.log(`Forbidden leaks detected: ${leaks.length}`);
+
+  if (diffs.length > 0 || diskDiffs.length > 0 || leaks.length > 0) {
+    overallSuccess = false;
+    if (diffs.length > 0) console.error('HAR diffs:', diffs.slice(0, 5));
+    if (diskDiffs.length > 0) console.error('Disk diffs:', diskDiffs.slice(0, 5));
+    if (leaks.length > 0) console.error('Leaks:', leaks);
   } else {
-    console.log('Status: IDENTICAL KEY SETS & VALUE TYPES (0 differences)');
+    console.log('Status: 100% EQUIVALENT & LEAK-FREE (0 diffs, 0 leaks)');
   }
 }
 
 console.log(`\n================================================================`);
+console.log(`Total fixtures verified: ${TARGET_FIXTURES.length}`);
+console.log(`Total keys checked: ${totalKeysVerified}`);
+
 if (overallSuccess) {
-  console.log('TEST RESULT: ALL FIXTURES PASS EQUIVALENCE CHECK (0 KEY DIFFS, 0 TYPE MISMATCHES)');
-  console.log('Regex audit passed: no cookies, tokens, or emails detected.');
+  console.log('TEST RESULT: ALL FIXTURES PASS EQUIVALENCE & LEAK CHECK');
   process.exit(0);
 } else {
-  console.error('TEST RESULT: FAILED WITH DIFFERENCES');
+  console.error('TEST RESULT: FAILED');
   process.exit(1);
 }

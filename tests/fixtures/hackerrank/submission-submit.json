@@ -1,12 +1,14 @@
 {
   "_meta": {
+    "sourceHar": "raw-traffic.har",
     "sourceEndpoint": "https://www.hackerrank.com/rest/contests/master/challenges/py-hello-world/submissions",
+    "sourceType": "rest_api",
     "harEntryIndex": 8,
     "method": "POST",
     "status": 200,
     "dateRecorded": "2026-10-31",
     "schemaVersion": 1,
-    "description": "Initial submit response from HAR entry 8 (status: Processing, status_code: 3, solved: 0)"
+    "description": "Initial submit response from raw-traffic.har entry 8 (status: Processing, status_code: 3, solved: 0)"
   },
   "request": {
     "method": "POST",
