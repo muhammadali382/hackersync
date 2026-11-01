@@ -1,6 +1,6 @@
 # ADR-003: MV2 Event Page Lifecycle & Alarms Scheduling
 
-- **Status:** Accepted
+- **Status:** proposed, unverified
 - **Date:** 2026-10-31
 - **Task:** P0-S3
 

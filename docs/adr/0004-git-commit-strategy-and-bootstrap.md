@@ -1,6 +1,6 @@
 # ADR-004: GitHub Committer Strategy & Empty Repo Bootstrap
 
-- **Status:** Accepted
+- **Status:** proposed, unverified
 - **Date:** 2026-10-31
 - **Task:** P0-S4
 
