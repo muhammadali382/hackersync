@@ -5,5 +5,6 @@ web-ext-artifacts/
 *.log
 .DS_Store
 *.har
+private/
 .env
 .env.local
