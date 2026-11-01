@@ -196,6 +196,7 @@ Verified:
 - `.gitignore` committed and pushed (`d5209f1`).
 - Python leak verification audit confirmed 0 violations across all generated fixtures.
 - `docs/adr/0001` through `0004` status updated to `proposed, unverified`.
+- P0-T2 fixtures and equivalence suite committed and pushed to GitHub main (`872b3c0`).
 Decisions:
 - D11, D12, D13 recorded. ADRs 0001-0004 remain open spikes pending empirical verification.
-Next: Owner review of sanitized fixtures before committing them to git; then spike verification / Phase 1 scaffold.
+Next: Initialize Phase 1 tooling (P1-T1: package.json, TypeScript strict, ESLint, Prettier, Vitest) and await remaining P0-T1 recordings.
