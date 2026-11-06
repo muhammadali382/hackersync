@@ -1,0 +1,23 @@
+{
+  "manifest_version": 2,
+  "name": "HackerSync Spike 4 - Git Commit & Bootstrap",
+  "version": "0.1.0",
+  "description": "Throwaway spike implementing Git Data REST API atomic commit (2 files), empty repo bootstrap, and GraphQL createCommitOnBranch comparison",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "hs-spike-s4@muhammadali.dev"
+    }
+  },
+  "permissions": [
+    "storage",
+    "https://api.github.com/*"
+  ],
+  "background": {
+    "scripts": ["committer.js", "background.js"],
+    "persistent": false
+  },
+  "browser_action": {
+    "default_title": "HackerSync Spike 4",
+    "default_popup": "popup.html"
+  }
+}

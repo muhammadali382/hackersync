@@ -1,0 +1,25 @@
+{
+  "manifest_version": 2,
+  "name": "HackerSync Spike 2 - GitHub Device Flow",
+  "version": "0.1.0",
+  "description": "Throwaway spike testing GitHub Device Authorization Grant (RFC 8628) from background page",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "hs-spike-s2@muhammadali.dev"
+    }
+  },
+  "permissions": [
+    "storage",
+    "alarms",
+    "https://github.com/*",
+    "https://api.github.com/*"
+  ],
+  "background": {
+    "scripts": ["background.js"],
+    "persistent": false
+  },
+  "browser_action": {
+    "default_title": "HackerSync Spike 2",
+    "default_popup": "popup.html"
+  }
+}

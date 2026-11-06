@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>HackerSync Spike 3</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      width: 440px;
+      margin: 0;
+      padding: 14px;
+      color: #1e293b;
+      background: #f8fafc;
+    }
+    h2 { font-size: 15px; margin: 0 0 10px 0; color: #0f172a; }
+    h3 { font-size: 13px; margin: 8px 0 6px 0; color: #334155; }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 10px;
+      margin-bottom: 10px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-wait { background: #fef3c7; color: #92400e; }
+    .badge-idle { background: #e2e8f0; color: #475569; }
+    .badge-cold { background: #e0e7ff; color: #3730a3; }
+    .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; font-size: 12px; }
+    .btn-row { display: flex; gap: 8px; margin-top: 8px; }
+    button {
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    .btn-secondary { background: #e2e8f0; color: #334155; }
+    .btn-secondary:hover { background: #cbd5e1; }
+    .btn-danger { background: #fee2e2; color: #991b1b; }
+    .btn-danger:hover { background: #fecaca; }
+    .guide-box {
+      background: #eff6ff;
+      border-left: 3px solid #3b82f6;
+      padding: 8px 10px;
+      font-size: 11px;
+      color: #1e40af;
+      margin-bottom: 10px;
+      line-height: 1.4;
+    }
+    pre {
+      background: #0f172a;
+      color: #f1f5f9;
+      padding: 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      overflow-x: auto;
+      max-height: 160px;
+      margin: 4px 0;
+    }
+  </style>
+</head>
+<body>
+  <h2>HackerSync — Spike 3 (Event Page & Alarms)</h2>
+
+  <div class="guide-box">
+    <strong>Test Procedure:</strong><br>
+    1. Click <b>"Start Fake Job (15s Alarm)"</b> below.<br>
+    2. Go to <code>about:debugging#/runtime/this-firefox</code> and click <b>"Terminate background script"</b> (or wait for event page idle timeout).<br>
+    3. Wait 15 seconds for the alarm to trigger and revive the background script.<br>
+    4. Reopen this popup to inspect if the job resumed from <code>storage.local</code>.
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span><strong>Event Page Boot Count:</strong></span>
+      <span id="boot-count" class="badge badge-cold">0 boots</span>
+    </div>
+    <div class="row">
+      <span><strong>Current In-Memory Session:</strong></span>
+      <code id="current-session">loading...</code>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <h3>Active Job State</h3>
+      <span id="job-badge" class="badge badge-idle">NO ACTIVE JOB</span>
+    </div>
+    <div id="job-details" style="font-size: 11px; color: #475569;">
+      No job running. Click Start below to enqueue a job.
+    </div>
+
+    <div class="btn-row">
+      <button id="start-job-btn">Start Fake Job (15s Alarm)</button>
+      <button id="refresh-btn" class="btn-secondary">Refresh</button>
+      <button id="reset-btn" class="btn-danger">Reset</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Diagnostic Event Stream</h3>
+    <pre id="log-display">No logs recorded yet.</pre>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

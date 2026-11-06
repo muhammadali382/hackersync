@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>HackerSync Spike 2</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      width: 440px;
+      margin: 0;
+      padding: 14px;
+      color: #1e293b;
+      background: #f8fafc;
+    }
+    h2 { font-size: 15px; margin: 0 0 10px 0; color: #0f172a; }
+    h3 { font-size: 13px; margin: 10px 0 6px 0; color: #334155; }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 10px;
+      margin-bottom: 10px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      background: #e2e8f0;
+      color: #334155;
+    }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-wait { background: #fef3c7; color: #92400e; }
+    .badge-error { background: #fee2e2; color: #991b1b; }
+    .code-box {
+      font-family: monospace;
+      font-size: 20px;
+      letter-spacing: 3px;
+      font-weight: bold;
+      color: #0f172a;
+      background: #f1f5f9;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px dashed #94a3b8;
+      text-align: center;
+      margin: 8px 0;
+    }
+    button {
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    .btn-secondary { background: #e2e8f0; color: #334155; }
+    .btn-secondary:hover { background: #cbd5e1; }
+    .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    pre {
+      background: #0f172a;
+      color: #f1f5f9;
+      padding: 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      overflow-x: auto;
+      max-height: 150px;
+      margin: 4px 0;
+    }
+  </style>
+</head>
+<body>
+  <h2>HackerSync — Spike 2 (GitHub Device Flow)</h2>
+
+  <div class="card">
+    <div class="row">
+      <span><strong>OAuth App Client ID:</strong></span>
+      <code>Ov23liq07czKZzdMe8yA</code>
+    </div>
+    <div style="font-size: 11px; color: #64748b;">
+      Zero client secret required. RFC 8628 Device Authorization Grant.
+    </div>
+  </div>
+
+  <div id="flow-section" class="card">
+    <h3>1. Request Device Code</h3>
+    <div style="margin-bottom: 8px;">
+      <label style="font-size: 12px;"><strong>Requested Scope:</strong></label><br>
+      <label style="font-size: 11px; margin-right: 10px;">
+        <input type="radio" name="scope-opt" value="read:user" checked> <code>read:user</code> (narrowest to read /user)
+      </label>
+      <label style="font-size: 11px;">
+        <input type="radio" name="scope-opt" value="repo"> <code>repo</code> (full sync scope)
+      </label>
+    </div>
+    <button id="start-btn">Start Device Authorization</button>
+  </div>
+
+  <div id="auth-card" class="card" style="display: none;">
+    <h3>2. Authorize on GitHub</h3>
+    <div style="font-size: 12px;">Enter this code on GitHub:</div>
+    <div id="user-code-display" class="code-box">---- ----</div>
+    <div class="row">
+      <button id="copy-btn" class="btn-secondary">Copy Code</button>
+      <button id="open-github-btn">Open GitHub Activation Page</button>
+    </div>
+    <div id="poll-indicator" style="margin-top: 8px;">
+      <div class="row">
+        <span id="poll-badge" class="badge badge-wait">Polling for authorization...</span>
+        <span style="font-size: 11px; color: #64748b;">Interval: <strong id="poll-interval-val">5s</strong></span>
+      </div>
+      <div style="font-size: 11px; color: #475569; margin-top: 6px; line-height: 1.6; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 4px; padding: 6px 8px;">
+        <div>Polls completed: <strong id="poll-count-val">0</strong></div>
+        <div>Last poll time: <span id="last-poll-time-val">Never</span></div>
+        <div>Last response code: <code id="last-response-code-val">none</code></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="verified-card" class="card" style="display: none;">
+    <div class="row">
+      <h3>3. Authorization & Token Verification</h3>
+      <span id="auth-badge" class="badge badge-ok">Authorized</span>
+    </div>
+    <div style="font-size: 11px; color: #64748b; margin-bottom: 6px;">
+      Token saved securely in local storage. Demonstrating <code>GET /user</code>:
+    </div>
+    <pre id="user-json">Loading user profile...</pre>
+    <div class="row" style="margin-top: 8px;">
+      <button id="recheck-btn">Re-verify GET /user</button>
+      <button id="forget-btn" class="btn-secondary" style="color: #991b1b; border: 1px solid #fecaca; background: #fef2f2;">Forget Token</button>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
