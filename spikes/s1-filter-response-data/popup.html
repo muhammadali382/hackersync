@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>HackerSync Spike 1</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      width: 420px;
+      margin: 0;
+      padding: 14px;
+      color: #1e293b;
+      background: #f8fafc;
+    }
+    h2 { font-size: 15px; margin: 0 0 10px 0; color: #0f172a; }
+    h3 { font-size: 13px; margin: 12px 0 6px 0; color: #334155; }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 10px;
+      margin-bottom: 10px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      background: #e2e8f0;
+      color: #334155;
+    }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-wait { background: #fef3c7; color: #92400e; }
+    pre {
+      background: #0f172a;
+      color: #f1f5f9;
+      padding: 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      overflow-x: auto;
+      max-height: 140px;
+      margin: 4px 0;
+    }
+    button {
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    .btn-secondary {
+      background: #e2e8f0;
+      color: #334155;
+    }
+    .btn-secondary:hover { background: #cbd5e1; }
+    .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <h2>HackerSync — Spike 1 (filterResponseData & CSRF)</h2>
+
+  <div class="card">
+    <div class="row">
+      <span><strong>Listener Status:</strong></span>
+      <span class="badge badge-ok">Active (Pass-Through)</span>
+    </div>
+    <div style="font-size: 11px; color: #64748b;">
+      Listening for POST submissions on HackerRank. Bytes pass through unmodified to page.
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>1. Last Captured Submit Stream</h3>
+    <div>
+      <span id="captured-status" class="badge badge-wait">No submission captured yet</span>
+    </div>
+    <pre id="captured-json">Submit code on HackerRank to observe stream interception...</pre>
+  </div>
+
+  <div class="card">
+    <h3>2. Cookie-Only GET Fetch Check (No CSRF)</h3>
+    <div>
+      <span id="cookie-status" class="badge badge-wait">Awaiting submission capture</span>
+    </div>
+    <pre id="cookie-json">Results will appear here automatically after submit...</pre>
+  </div>
+
+  <div class="card">
+    <h3>Manual Cookie-Only GET Test</h3>
+    <div style="display: flex; gap: 6px; margin-bottom: 6px;">
+      <input id="slug-input" type="text" placeholder="Challenge slug (e.g. py-hello-world)" style="flex: 2; padding: 4px; font-size: 11px;">
+      <input id="id-input" type="text" placeholder="Sub ID" style="flex: 1; padding: 4px; font-size: 11px;">
+    </div>
+    <div class="row">
+      <button id="run-manual-btn">Test Cookie Fetch</button>
+      <button id="clear-btn" class="btn-secondary">Clear Storage</button>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>HackerSync Spike 4</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      width: 480px;
+      margin: 0;
+      padding: 14px;
+      color: #1e293b;
+      background: #f8fafc;
+    }
+    h2 { font-size: 15px; margin: 0 0 8px 0; color: #0f172a; }
+    h3 { font-size: 13px; margin: 8px 0 6px 0; color: #334155; }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 10px;
+      margin-bottom: 10px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-wait { background: #fef3c7; color: #92400e; }
+    .badge-info { background: #e0e7ff; color: #3730a3; }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-warn { background: #fee2e2; color: #991b1b; }
+    .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 12px; }
+    input[type="text"], input[type="password"], select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 6px 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      font-size: 12px;
+      margin-top: 3px;
+      margin-bottom: 8px;
+    }
+    button {
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+    .btn-secondary { background: #e2e8f0; color: #334155; }
+    .btn-secondary:hover { background: #cbd5e1; }
+    .banner {
+      background: #fffbeb;
+      border-left: 3px solid #f59e0b;
+      padding: 8px 10px;
+      font-size: 11px;
+      color: #b45309;
+      margin-bottom: 10px;
+      line-height: 1.4;
+    }
+    pre {
+      background: #0f172a;
+      color: #f1f5f9;
+      padding: 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      overflow-x: auto;
+      max-height: 220px;
+      margin: 4px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+      margin-top: 6px;
+    }
+    th, td {
+      border: 1px solid #e2e8f0;
+      padding: 5px 8px;
+      text-align: left;
+    }
+    th { background: #f1f5f9; }
+  </style>
+</head>
+<body>
+  <h2>HackerSync — Spike 4 (Git Commit & Bootstrap)</h2>
+
+  <div class="banner">
+    <strong>Dedicated Sandbox Safety Rule:</strong><br>
+    Spike 4 commits strictly to your throwaway repository whose name must contain <code>sandbox</code> (e.g. <code>hackersync-sandbox-test</code>). Real repos are blocked by guardrails.
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span><strong>Fine-Grained Sandbox PAT:</strong></span>
+      <span id="token-status" class="badge badge-wait">Checking...</span>
+    </div>
+    <div style="font-size: 11px; color: #64748b; margin-bottom: 8px;">
+      Use a Fine-Grained Personal Access Token scoped strictly to your sandbox repo (Contents: Read & write). Token is kept only in <code>storage.local</code> and read exclusively by background code.
+    </div>
+    <div id="token-entry-row" style="margin-bottom: 6px;">
+      <input type="password" id="pat-input" placeholder="github_pat_... (limited to sandbox repo only)" style="margin-bottom: 6px;">
+      <div style="display: flex; gap: 8px;">
+        <button id="save-token-btn">Save PAT to storage.local</button>
+        <button id="forget-token-btn" class="btn-secondary" style="color: #991b1b; border: 1px solid #fecaca; background: #fef2f2;">Forget Token</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Target Repository Settings</h3>
+    <label style="font-size: 11px;"><strong>GitHub Username / Owner:</strong></label>
+    <input type="text" id="repo-owner" placeholder="e.g. your-github-username">
+
+    <label style="font-size: 11px;"><strong>Target Sandbox Repo Name:</strong></label>
+    <input type="text" id="repo-name" placeholder="e.g. hackersync-sandbox-test">
+
+    <label style="font-size: 11px;"><strong>Target Branch:</strong></label>
+    <input type="text" id="repo-branch" value="main">
+
+    <label style="font-size: 11px;"><strong>Commit Strategy / Step:</strong></label>
+    <select id="strategy-select">
+      <option value="bootstrap">Step 1: Bootstrap Empty Repo (PUT /contents/README.md)</option>
+      <option value="rest">Step 2: REST Git Data API (2-File Commit: Solve Me First)</option>
+      <option value="graphql">Step 3: GraphQL createCommitOnBranch (2-File Commit: Simple Array Sum)</option>
+    </select>
+
+    <div style="display: flex; gap: 8px; margin-top: 6px;">
+      <button id="dry-run-btn">Inspect Dry-Run Plan</button>
+      <button id="execute-btn" style="background: #16a34a;">Execute Selected Step</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Execution & Dry-Run Output</h3>
+    <pre id="plan-output">Enter PAT above, enter your sandbox repo details, and click "Inspect Dry-Run Plan" or "Execute Selected Step".</pre>
+  </div>
+
+  <div class="card">
+    <h3>Architecture Comparison Summary</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Capability</th>
+          <th>REST Git Data API</th>
+          <th>GraphQL createCommitOnBranch</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Empty Repo Bootstrap</strong></td>
+          <td>Supported via Contents API (<code>PUT /contents/README.md</code>)</td>
+          <td>Fails (cannot resolve branch/ref on empty repo)</td>
+        </tr>
+        <tr>
+          <td><strong>Atomic Multi-File</strong></td>
+          <td>Yes (all files in single new tree commit)</td>
+          <td>Yes (single GraphQL mutation)</td>
+        </tr>
+        <tr>
+          <td><strong>Network Roundtrips</strong></td>
+          <td>5 calls (getRef, baseTree, createTree, commit, updateRef)</td>
+          <td>1 call (mutation)</td>
+        </tr>
+        <tr>
+          <td><strong>Safety Guardrail</strong></td>
+          <td>Hardcoded <code>force: false</code>; 409/422 conflict retry</td>
+          <td>Requires <code>expectedHeadOid</code> check</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script src="committer.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "manifest_version": 2,
+  "name": "HackerSync Spike 3 - Event Page & Alarms Resume",
+  "version": "0.1.0",
+  "description": "Throwaway spike testing MV2 non-persistent background event page unload, alarm wake-up, and storage.local job resumption",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "hs-spike-s3@muhammadali.dev"
+    }
+  },
+  "permissions": [
+    "alarms",
+    "storage"
+  ],
+  "background": {
+    "scripts": ["background.js"],
+    "persistent": false
+  },
+  "browser_action": {
+    "default_title": "HackerSync Spike 3",
+    "default_popup": "popup.html"
+  }
+}
