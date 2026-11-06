@@ -1,7 +1,8 @@
 # ADR-002: GitHub Device Flow Authentication & Scope Strategy
 
-- **Status:** proposed, unverified
+- **Status:** accepted (repo scope deferred to P2-T9; GitHub App comparison deferred to P7)
 - **Date:** 2026-10-31
+- **Verified Date:** 2026-11-03 (Firefox 158.0.1, spike-test profile)
 - **Task:** P0-S2
 
 ## Context
@@ -31,6 +32,30 @@ We also evaluated scope breadth (`repo` vs `public_repo` vs fine-grained permiss
 3. **Fallback Authentication:**
    - Provide a secondary "Manual Token Entry" option in Settings for users with fine-grained personal access tokens (scoped strictly to Contents: Read & Write on a single repository).
 
+4. **UI Presentation in Full Tab (Onboarding / Options):**
+   - The device-code presentation screen must be a **full browser tab** (e.g., within onboarding or options), NOT a browser action popup.
+   - In Firefox, a browser action popup closes automatically as soon as the user switches away or clicks the GitHub activation tab (`https://github.com/login/device`). While background polling continues via `browser.alarms`, presenting the flow in a full tab provides persistent UI continuity and prevents user disorientation.
+
+5. **Credential Hygiene (Ephemeral Device Code):**
+   - The temporary `device_code` must be permanently deleted from `browser.storage.local` when the flow reaches any terminal state (`authorized`, `expired`, `denied`, or `error`). It must never linger in storage once authorization resolves or terminates.
+
+6. **GitHub App Comparison Deferred:**
+   - GitHub App (fine-grained Contents read/write) comparison deferred to P7.
+
+## Verification & Empirical Evidence (Spike 2)
+
+- **Environment:** Firefox 158.0.1 (spike-test profile).
+- **Spike Implementation:** [`spikes/s2-github-device-flow/`](file:///home/aiml/Documents/hackersync/spikes/s2-github-device-flow)
+- **Observed Results:**
+  1. **Device Flow Execution:** Successfully initiated from background event page and approved by owner on `github.com`.
+  2. **Scope Tested:** `read:user`.
+  3. **Token Storage:** Token stored in `browser.storage.local` (never logged, printed, or exposed to UI).
+  4. **Token Expiry Attributes:** No `expires_in` and no `refresh_token` returned by GitHub (confirming "Expire user access tokens" is OFF).
+  5. **API Verification:** `GET https://api.github.com/user` returned HTTP 200 with user profile and rate-limit headers.
+  6. **Alarm Polling:** Polling via `browser.alarms` worked reliably after switching from in-memory timers, surviving popup closure.
+  7. **Repo Scope:** S4 tested committing using a fine-grained PAT; verification that an OAuth Device Flow token with the narrowest scope can commit to a private repo is deferred to P2-T9 (repo scope: verify in P2-T9).
+  8. **GitHub App Comparison:** GitHub App (fine-grained Contents read/write) comparison deferred to P7.
+
 ## Consequences
 
 - **Pros:**
@@ -38,4 +63,4 @@ We also evaluated scope breadth (`repo` vs `public_repo` vs fine-grained permiss
   - Smooth user experience: no copy-pasting tokens or redirect callback servers.
   - Respects GitHub's rate limits and slow-down signals.
 - **Cons:**
-  - Standard OAuth `repo` scope is account-wide. We mitigate this with strong path-safety assertions (`committer.ts` only writes to `<name_dir>/`), private default, and clear user documentation.
+  - Standard OAuth `repo` scope is account-wide. We mitigate this with strong path-safety assertions (`committer.ts` only writes to D15-allowlisted problem paths: `<slug>/Solution.<ext>` and `<slug>/README.md`, or under `<name_dir>/` if configured; never touches dot-directories or root `README.md`), private default, and clear user documentation.

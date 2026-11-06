@@ -21,6 +21,7 @@ All endpoints are on `https://www.hackerrank.com`, return `application/json; cha
   - `created_at` (ISO string), `created_at_epoch` (string)
 
 **Consequence:** Reading this response via `filterResponseData` gives submission id, slug, title, language, code, and domain with zero DOM scraping.
+- **Interception evidence (Spike 1, 2026-11-03, Firefox 158.0.1):** Submit stream captured (id, slug `"py-hello-world"`, contest `"master"`, status `"Processing"`). Decode path (plain JSON or gzip fallback): not recorded (popup does not show decode path).
 
 ---
 
@@ -42,6 +43,7 @@ Response fields: `id`, `status` (string verdict), `status_code`, `solved` (0/1),
 - **Accepted gate:** Sync ONLY when `status === "Accepted"` **and** `solved === 1`.
 - **Status code:** Do **not** rely on `status_code` as verdict (observed `status_code: 2` on both Accepted and Wrong Answer; `status_code: 1` on timeout and runtime error). The `status` string + `solved === 1` is authoritative.
 - **In-flight polling:** Keep polling with exponential backoff while `status === "Processing"`.
+- **Cookie-only authentication (OBSERVED, one session, one date: 2026-11-03, Firefox 158.0.1):** Single-submission GET (`/rest/contests/master/challenges/{slug}/submissions/{id}`) works with cookies only (`credentials: "include"`). Returned HTTP 200 with verdict; no `x-csrf-token` header sent. CSRF capture is a fallback only.
 
 ---
 
@@ -83,6 +85,8 @@ Item fields:
 - `created_at`: epoch timestamp number (e.g. `1793502270`)
 - `hacker_id`, `time_ago`, `inserttime`
 - *Note:* Does not contain code; bulk import must fetch each accepted submission by id (`/rest/contests/master/challenges/{slug}/submissions/{id}`) with rate limiting.
+- **Cookie-only authentication (OBSERVED, one session, one date: 2026-11-03, Firefox 158.0.1):** Global history GET (`/rest/contests/master/submissions?limit=5`) works with cookies only (`credentials: "include"`). Returned HTTP 200 with 5 items (total reported 188); no `x-csrf-token` header sent. CSRF capture is a fallback only.
+- **Scope (practice only or mixed):** Stays **UNKNOWN** (see Section 8.2).
 
 ---
 
@@ -110,7 +114,8 @@ Any unknown language ID falls back to `.txt` with a diagnostic warning.
 
 ## 7. CSRF token source (OBSERVED)
 Observed in `problem_page.har` initial state payload (`metadata.csrfToken`).
-The browser includes this token in the `x-csrf-token` request header on all `/rest/` requests.
+The browser includes this token in the `x-csrf-token` request header on all `/rest/` requests initiated by the page.
+However, empirical observation (Spike 1, 2026-11-03, Firefox 158.0.1) confirmed that read-only GET requests (single submission and global history) work with cookies only; capturing `x-csrf-token` is a fallback only.
 
 ---
 
@@ -122,13 +127,14 @@ The following behaviors were **not** captured in any recorded traffic and must N
    - *Design mandate:* Fail closed. If `contest_slug !== "master"` or `company !== null` or `is_custom !== false`, immediately classify as `SKIPPED_ASSESSMENT`.
 2. **Global Submissions Scope (UNKNOWN):**
    - Does `GET /rest/contests/master/submissions` return only practice challenges or does it mix in private contest submissions if a user took an assessment?
+   - *Status:* Stays **UNKNOWN**. Global history GET returned 5 items (total reported 188) in Spike 1, but whether assessment submissions appear in this list remains unverified.
    - *Design mandate:* Bulk import must inspect `contest_slug` and `company` on every item, filtering out anything that fails the assessment guard.
 3. **Full Language Map (UNKNOWN):**
    - Only 4 language IDs have been observed (`pypy3`, `cpp`, `cpp14`, `cpp20`). IDs for Python 2/3 (non-pypy), Java, C#, Go, Rust, Kotlin, Swift, Ruby, SQL dialects, etc., have not been recorded.
    - *Design mandate:* Unrecognized language IDs must map to `.txt` and emit a diagnostics log warning.
-4. **CSRF Token Requirement for Background Fetch (UNKNOWN):**
-   - Is `x-csrf-token` strictly enforced by the server on background `GET` requests (e.g. fetching submissions or challenges), or does the session cookie alone authenticate read calls? Is it required only on mutating `POST` calls?
-   - *Design mandate:* Spike needed. If required, background script listens via `webRequest.onBeforeSendHeaders` to cache the active `x-csrf-token` in memory.
+4. **CSRF Token Requirement for Background Fetch (OBSERVED / FALLBACK ONLY):**
+   - Single-submission GET and global history GET work with cookies only (observed, one session, one date: 2026-11-03, Firefox 158.0.1). No `x-csrf-token` header was required or sent to obtain HTTP 200 responses.
+   - *Design mandate:* Background fetch sends cookie credentials (`credentials: "include"`). CSRF token capture via `webRequest.onBeforeSendHeaders` is a fallback only.
 5. **Standalone REST Challenge Details Endpoint (UNKNOWN):**
    - Does a REST call `GET /rest/contests/master/challenges/{slug}` exist that returns `{ model: detail }`? (In the recording, details were only delivered inside HTML initial state).
    - *Design mandate:* The adapter must support parsing challenge details from HTML initial state as a primary or fallback mechanism if the REST endpoint is unavailable.

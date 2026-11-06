@@ -7,11 +7,11 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 | Field | Value |
 |-------|-------|
 | Current phase | P0 — Discovery & spikes |
-| Current task | P0-S1..P0-S4 (Spikes S1–S4 verification) |
-| Last updated | 2026-11-01 |
+| Current task | P0-S4 (Step 1 & 2 verified; Step 3 GraphQL STALE_DATA rerun pending with cache: 'no-store') |
+| Last updated | 2026-11-03 |
 | Overall | 0 / 9 phases complete (P0 in progress) |
 | Blockers | none |
-| Needs from owner | none |
+| Needs from owner | Rerun Step 3 in Spike 4 popup with cache: 'no-store' to confirm STALE_DATA resolution. |
 
 ## Phase overview
 | Phase | Name | Status | Gate verified |
@@ -35,11 +35,11 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 - [x] P0-T1 Owner records HackerRank traffic (HAR) for: submit, poll, fetch submission, fetch challenge, submissions history (accepted, wrong answer, compile error) on practice problems *(evidence: 7 HAR recordings captured in `private/` covering submit, polling, challenge HTML initial state, global history, compile error, timeout, runtime error, partial score, and multiple languages)*
 - [x] P0-T2 Write `scripts/sanitize-fixtures` and produce sanitized fixtures (no cookies/tokens/ids/emails) *(evidence: 11 fixtures generated in `tests/fixtures/hackerrank/`; `scripts/test-fixture-equivalence.ts` verified 0 key diffs across 574 keys; `scripts/test-identity-leak.ts` and `scripts/test-fixture-security.ts` passed with 0 leaks)*
 - [x] P0-T3 Write `docs/hackerrank-api-notes.md` (endpoints, headers, CSRF, shapes, pagination, language ids, practice vs contest vs assessment URL patterns) *(evidence: `docs/hackerrank-api-notes.md` complete based on all 7 HARs, with verdict matrix, embedded HTML parsing mandate, and section 8 Still UNKNOWN boundaries)*
-- [ ] P0-S1 Spike: can `filterResponseData` read the submit response in the owner's Firefox? Fallback polling viable? → [`docs/adr/0001-submission-detection-filter-response-data.md`](file:///home/aiml/Documents/hackersync/docs/adr/0001-submission-detection-filter-response-data.md) *(status: proposed, unverified)*
-- [ ] P0-S2 Spike: GitHub Device Flow from background page works with host permission; compare OAuth App scopes vs GitHub App → [`docs/adr/0002-github-device-flow-auth.md`](file:///home/aiml/Documents/hackersync/docs/adr/0002-github-device-flow-auth.md) *(status: proposed, unverified)*
-- [ ] P0-S3 Spike: non-persistent MV2 background survives a 60 s poll using alarms; listener registration pattern → [`docs/adr/0003-mv2-event-page-alarms-lifecycle.md`](file:///home/aiml/Documents/hackersync/docs/adr/0003-mv2-event-page-alarms-lifecycle.md) *(status: proposed, unverified)*
-- [ ] P0-S4 Spike: Git Data REST vs GraphQL `createCommitOnBranch`; empty-repo bootstrap → [`docs/adr/0004-git-commit-strategy-and-bootstrap.md`](file:///home/aiml/Documents/hackersync/docs/adr/0004-git-commit-strategy-and-bootstrap.md) *(status: proposed, unverified)*
-- [x] P0-T4 Resolve open questions (PLAN §13) with owner; record answers in decision log
+- [x] P0-S1 Spike: can `filterResponseData` read the submit response in the owner's Firefox? Fallback polling viable? → [`docs/adr/0001-submission-detection-filter-response-data.md`](file:///home/aiml/Documents/hackersync/docs/adr/0001-submission-detection-filter-response-data.md) *(status: concluded as accepted with caveat; evidence: Firefox 158.0.1, spike-test profile; submit stream captured: id, slug "py-hello-world", contest "master", status "Processing"; cookie-only GET on single submission returned HTTP 200 with verdict without CSRF header; cookie-only GET on global history returned HTTP 200 with 5 items out of 188 total; decode path: not recorded; HackerRank page behaved normally after submitting: not recorded; mandatory byte-identical pass-through test added to P3-T3 and manual check to P3-T9)*
+- [x] P0-S2 Spike: GitHub Device Flow from background page works with host permission; compare OAuth App scopes vs GitHub App → [`docs/adr/0002-github-device-flow-auth.md`](file:///home/aiml/Documents/hackersync/docs/adr/0002-github-device-flow-auth.md) *(status: concluded as accepted, repo scope deferred to P2-T9; GitHub App (fine-grained Contents read/write) comparison deferred to P7; evidence: Device Flow verified with read:user on Firefox 158.0.1, spike-test profile; token stored in storage.local; no expires_in, no refresh_token; GET /user returned 200; polling by browser.alarms worked after timer fix; repo scope deferred to P2-T9)*
+- [x] P0-S3 Spike: non-persistent MV2 background survives a 60 s poll using alarms; listener registration pattern → [`docs/adr/0003-mv2-event-page-alarms-lifecycle.md`](file:///home/aiml/Documents/hackersync/docs/adr/0003-mv2-event-page-alarms-lifecycle.md) *(evidence: verified on Firefox 158.0.1 via `spikes/s3-mv2-event-page-alarms`; alarm fired, job resumed from `storage.local`, session IDs differed, boot count increased by 1 between before and after test with final value 12 after repeated testing; popup closed before alarm: not confirmed; background script terminated manually, or stopped by itself: not confirmed; Inspect clicked: not confirmed)*
+- [x] P0-S4 Spike: Git Data REST vs GraphQL `createCommitOnBranch`; empty-repo bootstrap → [`docs/adr/0004-git-commit-strategy-and-bootstrap.md`](file:///home/aiml/Documents/hackersync/docs/adr/0004-git-commit-strategy-and-bootstrap.md) *(status: concluded; evidence: Firefox 158.0.1, sandbox repo, fine-grained PAT; Step 1 bootstrap OK, Step 2 repeated OK with tree-level empty-commit finding; Step 3 GraphQL OK right after Step 2 with cache: 'no-store'; cache explanation supported by rerun, not isolated; REST committer selected for v1, GraphQL kept as future optimization)*
+- [x] P0-T4 Resolve open questions (PLAN §13) with owner; record answers in decision log *(note: open question 5 AMO listed vs unlisted remains open until P8)*
 - [ ] **P0 gate verified** (evidence: …)
 
 ## P1 — Scaffold & tooling
@@ -65,9 +65,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 - [ ] P2-T4 Repo ops: list, create (private default), verify push permission, default branch
 - [ ] P2-T5 `Committer` interface + `GitDataCommitter` (one commit, N files, `force:false`, ref-race retry) + tests
 - [ ] P2-T6 Empty-repo bootstrap + tests
-- [ ] P2-T7 Path-safety assertion (only under `<name_dir>/`) in pathing and committer + tests
+- [ ] P2-T7 Path-safety assertion (D15: strictly `<folder>/Solution.<ext>` and `<folder>/README.md`, folder is normalized slug matching `^[a-z0-9][a-z0-9-]*$`, raw slug -> folder name mapping in synced index, normalization collision refusal `COLLISION_SLUG_NORMALIZATION`, `name_dir` segment-by-segment validation max depth 2, `<!-- generated by HackerSync -->` ownership check, negative tests for `.github`, `docs`, `..`, `a/b`, `README.md`, empty, very long, normalization and collision cases) in `core/pathing.ts` and committer + tests
 - [ ] P2-T8 Mock GitHub server for integration/e2e
-- [ ] P2-T9 Manual smoke: connect, create private repo, push two files in one commit
+- [ ] P2-T9 Manual smoke: connect via Device Flow, confirm a device-flow token with the narrowest scope can commit to a private repo, create private repo, push two files in one commit
 - [ ] **P2 gate verified**
 
 ## P3 — HackerRank adapter
@@ -75,13 +75,13 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 
 - [ ] P3-T1 zod schemas per endpoint from P0 notes; drift → `ADAPTER_SCHEMA_MISMATCH`
 - [ ] P3-T2 `client.ts` (cookies, rate limit, 401 → `NEEDS_HR_LOGIN`) + tests on fixtures
-- [ ] P3-T3 `detect.ts`: webRequest + `filterResponseData` pass-through detection + tests (byte-identical pass-through)
+- [ ] P3-T3 `detect.ts`: webRequest + `filterResponseData` pass-through detection + tests (mandatory byte-identical pass-through test comparing input bytes to output bytes)
 - [ ] P3-T4 Fallback detection by polling submissions list
 - [ ] P3-T5 Verdict polling with backoff and total cap
 - [ ] P3-T6 `normalize.ts` → core domain types; language map from real ids
 - [ ] P3-T7 Assessment guard classification + fail-closed tests
 - [ ] P3-T8 Mock HackerRank server for e2e
-- [ ] P3-T9 Manual smoke: real accepted submission detected and normalized (no push yet)
+- [ ] P3-T9 Manual smoke: real accepted submission detected and normalized (no push yet; includes manual check that HackerRank page behaves normally during a real submission)
 - [ ] **P3 gate verified**
 
 ## P4 — Sync pipeline
@@ -134,6 +134,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 - [ ] P7-T6 Failure injection pass (offline, 401, 403 rate limit, 5xx, corrupted storage)
 - [ ] P7-T7 Dependency audit, license notices
 - [ ] P7-T8 Full manual smoke checklist on release Firefox
+- [ ] P7-T9 GitHub App comparison: evaluate GitHub App (fine-grained Contents read/write) vs OAuth App device flow (deferred from P0-S2)
 - [ ] **P7 gate verified**
 
 ## P8 — Release
@@ -154,11 +155,11 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 ## Decision log
 | Date | ID | Decision | Why | Decided by |
 |------|----|----------|-----|-----------|
-| 2026-10-31 | ADR-001 | `filterResponseData` pass-through with polling fallback | Fast zero-click detection without page breakage | Proposed (unverified) |
-| 2026-10-31 | ADR-002 | GitHub Device Flow (RFC 8628), `repo` default, PAT fallback | Zero-backend auth, no secrets in extension | Proposed (unverified) |
-| 2026-10-31 | ADR-003 | Top-level synchronous listeners, `browser.alarms` scheduler | Safe MV2 event page unload survival | Proposed (unverified) |
-| 2026-10-31 | ADR-004 | `GitDataCommitter` REST, atomic tree, empty repo bootstrap | Clean single-commit N-file push, no force-push | Proposed (unverified) |
-| 2026-10-31 | D11 | Flat folder layout default: `<name_dir>/<slug>/` | Cleanest directory structure per problem | Owner |
+| 2026-10-31 | ADR-001 | `filterResponseData` pass-through with polling fallback | Fast zero-click detection without page breakage | Accepted with caveat (Firefox 158.0.1) |
+| 2026-10-31 | ADR-002 | GitHub Device Flow (RFC 8628), read:user verified, PAT fallback | Zero-backend auth, full tab onboarding, alarm polling | Accepted (repo scope deferred to P2-T9; GitHub App comparison deferred to P7; Firefox 158.0.1) |
+| 2026-10-31 | ADR-003 | Top-level synchronous listeners, `browser.alarms` scheduler, storage.local resumption | Safe MV2 event page unload survival | Verified (Firefox 158.0.1) |
+| 2026-10-31 | ADR-004 | GitDataCommitter REST, atomic tree, empty repo bootstrap, cache: 'no-store' | Clean single-commit N-file push, no force-push, cache bypass, tree-level empty-commit prevention | Verified (REST committer selected for v1, GraphQL confirmed as alternative; Firefox 158.0.1) |
+| 2026-11-03 | D15 | Problem folders directly at repo root (`<folder>/Solution.<ext>`, `<folder>/README.md`), folder = normalized slug (`^[a-z0-9][a-z0-9-]*$`; non-matching normalized by lowercase, `_` and `.` to `-`, collapse repeats; `raw slug -> folder name` in synced index; reject normalization collisions `COLLISION_SLUG_NORMALIZATION`), `Solution.<ext>` with capital S for all languages, `name_dir` setting (default empty, validated segment-by-segment max depth 2), path allowlist, `<!-- generated by HackerSync -->` first-line README ownership marker, enforced in pathing and committer (replaces D11) | Direct clean repo root layout, Java class Solution compatibility, robust root path safety | Owner |
 | 2026-10-31 | D12 | Extension ID: `hackersync@muhammadali.dev` | Unique Gecko WebExtension ID for developer | Owner |
 | 2026-10-31 | D13 | Bulk import of past solutions remains in v1 | Full backfill capability from first release | Owner |
 | 2026-11-01 | D14 | Reject tsx external package dependency for repository scripts; use Node 22 native `--experimental-strip-types` | Zero extra runtime dependencies or unapproved package downloads | Agent / Owner |
@@ -175,13 +176,72 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 | # | Question | Owner | Status |
 |---|----------|-------|--------|
 | 1 | Final name and `gecko.id` domain | owner | closed (`hackersync@muhammadali.dev`) |
-| 2 | OAuth App client id | owner | open (needed in P2-T1) |
-| 3 | Folder template default (flat vs by domain) | owner | closed (flat `{slug}`) |
+| 2 | OAuth App client id | owner | closed (`Ov23liq07czKZzdMe8yA`, Device Flow enabled, token expiry off) |
+| 3 | Folder template default (flat vs by domain) | owner | closed (D15: flat `<slug>/` at repo root; `name_dir` optional setting, default empty) |
 | 4 | Bulk import required in v1? | owner | closed (yes, in v1) |
-| 5 | AMO listed vs unlisted | owner | open (needed in P8) |
+| 5 | AMO listed vs unlisted | owner | open (remains open until P8) |
 
 ## Session log
 Add one entry per session (newest first).
+
+### 2026-11-03 — session 5
+Worked on: P0-S1 partial verification, P0-S2 verification, P0-S3 verification, ADR-0001/2/3/4 updates, S4 execution and cache-bypass hardening, D15 root folder layout and path-safety rules
+Done:
+- Received empirical verification for Spike 3 on Firefox 158.0.1 (spike-test profile): scheduled alarm fired, script revived, and job resumed from `storage.local`. Confirmed that `createdInSession` and `resumedInSession` IDs differed, and boot count increased by 1 between before and after the test (final value was 12 after repeated testing).
+- Recorded popup state and termination method: popup closed before alarm: not confirmed; background script terminated manually, or stopped by itself: not confirmed; Inspect clicked: not confirmed.
+- Recorded architectural observation: Firefox took longer than 15 s to unload an idle background page on its own, confirming tests should terminate it manually.
+- Updated ADR-003 to status "verified" with explicit architectural rules: never keep job state in memory; persist before each side effect; resume directly from alarm handlers; registering listeners at top level is strictly required.
+- Marked P0-S3 done in TRACKER.md with empirical evidence and Firefox version.
+- Received empirical test results for Spike 1 on Firefox 158.0.1 (spike-test profile): submit stream captured (`id`, slug `"py-hello-world"`, contest `"master"`, status `"Processing"`); cookie-only GET on single submission returned HTTP 200 with verdict (no CSRF header sent); cookie-only GET on global history returned HTTP 200 with 5 items (total reported 188); decode path: not recorded; HackerRank page behaved normally after submitting: not confirmed.
+- Updated ADR-0001 to status "partially verified" with only this evidence.
+- Updated `docs/hackerrank-api-notes.md`: single-submission GET and global history GET work with cookies only (observed, one session, one date); CSRF capture is a fallback only; global history scope (practice only or mixed) stays UNKNOWN.
+- Received empirical test results for Spike 2 on Firefox 158.0.1 (spike-test profile): Device Flow worked from background page; scope `read:user`; token stored in `storage.local`; no `expires_in`, no `refresh_token` (token expiry off); `GET /user` returned HTTP 200. Polling by `browser.alarms` worked after the timer fix.
+- Noted OAuth Device Flow repo scope limitation: Spike 4 used a fine-grained PAT, so it did NOT verify the OAuth Device Flow `repo` scope. Concluded P0-S2 as "accepted, repo scope deferred to P2-T9", updated ADR-0002 status to "accepted, repo scope deferred to P2-T9", and added requirement to P2-T9 to confirm a device-flow token with the narrowest scope can commit to a private repo.
+- Moved `TEST_GUIDE.md` into `docs/TEST_GUIDE.md`.
+- Updated Spike 4 to support fine-grained Personal Access Tokens limited strictly to the sandbox repo (`Contents: read/write`), with dedicated token input, save/forget controls in the S4 popup, keeping the token exclusively in `storage.local` via background script (`s4_has_token` boolean exposed to popup).
+- Received empirical test results for Spike 4 on Firefox 158.0.1 (spike-test profile, sandbox repo): Step 1 empty-repo bootstrap OK (`PUT /contents/README.md`); Step 2 REST two-file atomic commit OK (`attemptsNeeded: 1`); Step 3 GraphQL failed with `STALE_DATA` right after Step 2.
+- Formulated and implemented hypothesis: GitHub API GET responses are cacheable for ~1 minute, so `getHeadRef` in Step 3 likely returned a stale cached HEAD commit SHA from before Step 2. Added `cache: 'no-store'` to all fetch calls in `committer.js`.
+- Received empirical test results for Spike 4 rerun on Firefox 158.0.1 (spike-test profile, sandbox repo, fine-grained PAT): Step 2 repeated OK; Step 3 GraphQL OK right after it (`expectedHeadOidUsed` = the Step 2 commit). Before `cache: 'no-store'`, the same sequence failed with `STALE_DATA`.
+- Recorded observation: cache explanation supported by rerun, not isolated. Commit count on the sandbox repo: not recorded. Verified badge: REST: not recorded, GraphQL: not recorded.
+- Recorded finding: repeated Step 2 produced an identical `treeSha`, revealing that repeated pushes without changes create empty commits unless checked. Adopted new architectural rule: before pushing, compare the new tree SHA with the HEAD commit's tree SHA (`base_tree`), and skip the push if equal. Added to PLAN §2, §4.3, §8, QUALITY §2, §4.3, and ADR-0004.
+- Updated ADR-0004: v1 uses the REST Git Data committer; GraphQL `createCommitOnBranch` confirmed working as alternative and kept as a possible later optimization. Marked P0-S4 concluded. Kept P0 gate open pending owner confirmation.
+- Recorded Owner decision D15 replacing D11: folder name = HackerRank problem slug (`<folder>`), placed directly at repo root (`<folder>/Solution.<ext>` and `<folder>/README.md`), `name_dir` optional setting (default empty).
+- Set file naming to `Solution.<ext>` (capital S) for all languages (required for Java `class Solution` compatibility); multiple languages sit side by side in the problem folder, listed in one `README.md`.
+- Specified slug normalization and collision rules for D15:
+  - If raw slug matches `^[a-z0-9][a-z0-9-]*$`, folder name is used as-is.
+  - If raw slug does not match, normalize it (lowercase, replace `_` and `.` with `-`, collapse repeat hyphens, strip leading/trailing hyphens) and use as folder name.
+  - Synced index tracks `raw slug -> folder name` mapping so renames never create duplicate folders.
+  - If two distinct raw slugs normalize to the same folder name, refuse with visible error `COLLISION_SLUG_NORMALIZATION`.
+  - Added unit test requirements for normalization and collision in QUALITY §2.
+- Hardened D15 path-safety model across PLAN, QUALITY, and TRACKER:
+  - Validated `name_dir` segment by segment with the same slug rule (`^[a-z0-9][a-z0-9-]*$`), no dots, no `..`, no empty segments, max depth 2.
+  - Replaced "directory containing only our files" with checking the first-line comment `<!-- generated by HackerSync -->` in the problem's `README.md` plus the `synced` index.
+  - Tested all slugs in `tests/fixtures/hackerrank/` against `^[a-z0-9][a-z0-9-]*$` (all 8 unique challenge slugs match 100%, 0 mismatches).
+- Preserved README statement inclusion rule: statement only for private repos by default (`includeStatement`: `auto` | `always` | `never`).
+- Noted on P0-T4: Open Question 5 (AMO listed vs unlisted) remains open until P8.
+- Concluded P0-S1 (accepted with caveat: HackerRank page normal behavior not recorded; mandatory byte-identical pass-through test added to P3-T3 and manual submission check to P3-T9).
+- Concluded P0-S2 (accepted, repo scope deferred to P2-T9; GitHub App (fine-grained Contents read/write) comparison deferred to P7, added task P7-T9).
+- Concluded P0-S3 (verified) and P0-S4 (concluded). Kept P0 gate open pending owner confirmation.
+Verified:
+- Empirical evidence recorded in ADR-0001, ADR-0002, ADR-0003, ADR-0004, `hackerrank-api-notes.md`, PLAN §7, and TRACKER.md.
+Next: Owner confirmation to verify P0 gate; proceed to Phase 1 scaffold.
+
+### 2026-11-02 — session 4
+Worked on: P0-S1..S4 spike construction (`spikes/`), dry-run validation, README runbooks
+Done:
+- Built Spike 1 (`spikes/s1-filter-response-data`): strict pass-through `filterResponseData` (`filter.write` inside `filter.ondata`, fail-safe `filter.disconnect` on error), cookie-only background `fetch` check (`credentials: 'include'`, zero `x-csrf-token`), popup diagnostics, README with exact test steps on HackerRank practice problems.
+- Built Spike 2 (`spikes/s2-github-device-flow`): RFC 8628 GitHub Device Authorization Grant using OAuth App client ID `Ov23liq07czKZzdMe8yA` with zero client secret, polling with `slow_down` support, token saved strictly in temporary add-on's `storage.local` (never logged, printed, or committed), `GET /user` verification, empirical observation of `hasExpiresIn` and `hasRefreshToken` to confirm non-expiring behavior.
+- Built Spike 3 (`spikes/s3-mv2-event-page-alarms`): MV2 non-persistent background event page (`persistent: false`), top-level synchronous `browser.alarms.onAlarm` listener, ephemeral session ID tracking to prove in-memory state destruction upon event page suspension/termination in `about:debugging`, automatic alarm wake-up and state resumption from `browser.storage.local`.
+- Built Spike 4 (`spikes/s4-git-commit-and-bootstrap`): GitHub Git Data REST API committer (5-step atomic commit of 2 files, `force: false` hardcoded), automatic empty-repo bootstrap via Contents API (`PUT /repos/:owner/:repo/contents/README.md`), GraphQL `createCommitOnBranch` comparison engine with `expectedHeadOid`, dry-run simulator; strictly NOT RUN pending owner creation of a dedicated sandbox test repository.
+- Each spike provided with dedicated README covering exact Firefox run steps (`about:debugging` / `web-ext run`), test safety guardrails, and precise reporting checklists.
+- Recorded Open Question 2 resolved with Client ID `Ov23liq07czKZzdMe8yA`. Marked P0-S1, P0-S2, and P0-S3 as "awaiting owner test"; marked P0-S4 as "awaiting sandbox repo".
+Verified:
+- Spikes conform 100% to zero-secret policies (no tokens in code, git, or console output).
+- Spikes never touch real user repositories.
+- Zero scripted HackerRank traffic (spikes only observe user's own browser session without modifying page traffic).
+Decisions:
+- Spikes S1–S4 implemented as independent throwaway MV2 extensions for empirical testing before starting Phase 1.
+Next: Await owner test reports for Spikes S1, S2, and S3; await owner sandbox repo creation for Spike 4.
 
 ### 2026-11-01 — session 3
 Worked on: P0-T1, P0-T2, P0-T3 completion, sanitizer extension, identity leak test, CI security test

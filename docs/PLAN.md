@@ -12,7 +12,7 @@
 
 ### Goals
 - G1. Automatic push on Accepted submission, one clean commit per problem.
-- G2. Output per problem: a code file and a `README.md` in `<name_dir>/<problem-folder>/`.
+- G2. Output per problem: a code file (`Solution.<ext>`) and a `README.md` directly in `<slug>/` (or `<name_dir>/<slug>/` if configured).
 - G3. No backend, no third-party sync service, no secrets shipped in the extension.
 - G4. Firefox first (Firefox-specific APIs allowed and encouraged).
 - G5. React-based UI with a polished onboarding, popup and settings experience.
@@ -25,7 +25,7 @@
 
 ### Assumptions (confirm with the owner if any is wrong)
 - "Frontend on React for web" means the extension UI (popup, options, onboarding) is built with React. A separate hosted website is out of scope.
-- The `<name_dir>` is user-configurable, default `HackerRank`.
+- The `<name_dir>` is an optional user setting; default is empty (problems placed directly at the repo root: `<slug>/`).
 - The owner will register the GitHub OAuth App themselves (the agent cannot).
 
 ---
@@ -37,7 +37,7 @@
 | D1 | Manifest V2, non-persistent background page (event page) | Mature `webRequest` + `filterResponseData` support in Firefox; MV2 still supported. Code must still survive the page being unloaded. | Mozilla announces MV2 removal. Keep manifest generation in one file to ease migration to MV3 (event pages). |
 | D2 | Detect submissions via `webRequest` (`onBeforeRequest`, blocking) + `filterResponseData` to read the submission POST response; fallback = poll the submissions list for that challenge | Independent of page DOM, which changes often | Spike P0 shows HackerRank streams/encodes responses in a way that breaks this |
 | D3 | GitHub **Device Flow** (OAuth App, Device Flow enabled) | No client secret in the extension, good UX | GitHub changes device flow rules. Fallback: fine-grained PAT entry |
-| D4 | Commit via Git Data REST API behind a `Committer` interface (get ref → get commit → create tree with inline `content` → create commit → update ref, `force:false`). GraphQL `createCommitOnBranch` is evaluated in spike P0-S4 as an alternative | One commit with N files, no force push, simple | Spike shows GraphQL is clearly better (atomic, `expectedHeadOid`, verified commits) |
+| D4 | Commit via Git Data REST API behind a `Committer` interface (get ref → get commit → create tree with inline `content` → create commit → update ref, `force:false`). Tree-level dedupe: compare new tree SHA with HEAD commit's tree SHA; skip push if equal to prevent empty commits. GraphQL `createCommitOnBranch` verified as working alternative / future optimization | One commit with N files, no force push, simple, idempotent at tree level | GraphQL provides a compelling single-call mutation with `expectedHeadOid`; v1 uses REST, GraphQL kept as future optimization |
 | D5 | Tokens only in `browser.storage.local`; never `storage.sync` | `sync` leaves the device | Never |
 | D6 | React 18 + TypeScript (strict) + Vite (multi-page) + Tailwind | Fast build, strict types, easy a11y | — |
 | D7 | Hexagonal layout: pure `core/`, I/O in `adapters/`, browser APIs behind `platform/` | Core is unit-testable without a browser | — |
@@ -57,7 +57,7 @@ Zero-config after onboarding. Never block the user's HackerRank work. Always tel
    1. Welcome + what it does + privacy summary (what is read, where it goes).
    2. Connect GitHub: show device code + "Open GitHub" button, live polling state, expiry countdown, retry.
    3. Choose repo: pick existing / create new (default private) + branch. Show a plain-language warning if public.
-   4. Folder & preferences: `name_dir`, folder template, README options, live **preview** of the resulting tree and commit message. Finish → optional "Import past solutions".
+   4. Folder & preferences: `name_dir` setting (default empty: repo root), README options, live **preview** of the resulting tree (`<slug>/Solution.<ext>`) and commit message. Finish → optional "Import past solutions".
 2. **Popup (320–360 px)**: status header (Connected as @user → repo/branch), pause toggle, "Sync now / Import", last 5 syncs (title, language, time, link to commit), queue/attention banner with one-click action.
 3. **Options (full tab)**: Account, Repository, Output (templates with preview), Behavior (assessment guard, include statement, languages to skip), Advanced (diagnostics export, reset data), About/privacy.
 4. **In-page toast** on hackerrank.com (Shadow DOM so site CSS cannot interfere): "✓ Synced *Two Sum* to GitHub" with "View commit". States: syncing, success, queued, needs attention. Auto-dismiss, dismissable, `aria-live="polite"`.
@@ -120,9 +120,9 @@ DETECTED ─► AWAITING_VERDICT ─► ACCEPTED ─► FETCHING ─► BUILDING
 2. Poll the submission status with backoff until final. Not accepted → `REJECTED`.
 3. Assessment guard check (§8). Fail → `SKIPPED_ASSESSMENT`.
 4. Fetch submission (code, language, metadata) and challenge (title, difficulty, domain/track, statement HTML).
-5. Build files: `solution.<ext>`, `README.md` (HTML→Markdown via `turndown`, sanitized).
-6. Dedupe: compute `sha256(normalized code + language + slug + templateVersion)`; skip if it equals the last synced hash for `(slug, language)`. If the index is missing, compare git blob SHAs with the remote file.
-7. Commit via `Committer`. Record `{commitSha, url}` in the synced index. Notify toast + badge. Job → `DONE`.
+5. Resolve folder name and build files: Determine problem folder name from challenge slug via slug normalization rules (matching `^[a-z0-9][a-z0-9-]*$` as-is; non-matching normalized by lowercasing, replacing `_` and `.` with `-`, collapsing repeat hyphens, stripping leading/trailing hyphens). Record `raw slug -> folder name` in the synced index so renames never create duplicate folders. If two different raw slugs normalize to the same folder, refuse with a visible `COLLISION_SLUG_NORMALIZATION` error. Build files: `Solution.<ext>` (capital S for Java `class Solution` compatibility), `README.md` (HTML→Markdown via `turndown`, sanitized, with `<!-- generated by HackerSync -->` ownership marker).
+6. Dedupe & tree-level idempotency: compute `sha256(normalized code + language + slug + templateVersion)`; skip if it equals the last synced hash for `(slug, language)`. When building the commit tree via `POST /git/trees`, compare the returned tree SHA with the HEAD commit's tree SHA (`base_tree`). If equal, skip creating the commit and updating the ref (prevents empty commits).
+7. Commit via `Committer` (if tree SHA differs). Record `{commitSha, url}` in the synced index. Notify toast + badge. Job → `DONE`.
 
 ### 4.4 Module map and ports
 ```
@@ -164,9 +164,9 @@ Dependency rule: `core` ← `adapters` ← `background`; `ui` depends only on `s
 |-----|-------|-------|
 | `schemaVersion` | number | Migrations run on startup |
 | `auth` | `{ token, tokenType, scope, login, avatarUrl, obtainedAt }` | Only readable by background code paths. Redacted in logs. |
-| `settings` | `{ repo:{owner,name,branch,private}, nameDir, folderTemplate, fileTemplate, commitTemplate, includeReadme, includeStatement:'auto'\|'always'\|'never', assessmentGuard:boolean, paused:boolean, skipLanguages:string[] }` | Validated with zod on load, defaults filled |
+| `settings` | `{ repo:{owner,name,branch,private}, nameDir:string, commitTemplate, includeReadme, includeStatement:'auto'\|'always'\|'never', assessmentGuard:boolean, paused:boolean, skipLanguages:string[] }` | Validated with zod on load, defaults filled (nameDir defaults to "") |
 | `jobs` | `Record<jobId, Job>` | Pruned: terminal jobs kept 30 days / last 200 |
-| `synced` | `Record<"slug::lang", { hash, commitSha, commitUrl, path, at }>` | Dedupe index |
+| `synced` | `{ solves: Record<"slug::lang", { hash, commitSha, commitUrl, path, at }>, slugFolders: Record<rawSlug, folderName> }` | Dedupe index and raw-slug-to-folder mapping (prevents renames from creating duplicate folders; refuses normalization collisions) |
 | `history` | `Array<{ id, title, lang, at, status, commitUrl? }>` (cap 200) | Popup list |
 | `import` | `{ state, cursor, total, done, failed[] }` | Resumable bulk import |
 | `diagnostics` | ring buffer of redacted log lines (cap ~500) | For "Copy diagnostics" |
@@ -198,28 +198,52 @@ All fixtures are sanitized recordings stored in `tests/fixtures/hackerrank/` (se
 ## 7. GitHub adapter specification
 
 - **Auth:** `POST https://github.com/login/device/code` then poll `POST https://github.com/login/oauth/access_token` (handle `authorization_pending`, `slow_down` (increase interval), `expired_token`, `access_denied`). Calls are made from the background page; this needs `https://github.com/*` host permission because these endpoints are not meant for browser CORS. **VERIFY** in P0-S2.
-- **Scope:** an OAuth App needs `repo` (private repos) or `public_repo`. This is broad. Offer the narrowest that matches the repo visibility; document the trade-off. Evaluate a GitHub App (fine-grained Contents read/write) in P0-S2 as a later hardening step.
+- **Scope:** an OAuth App needs `repo` (private repos) or `public_repo`. This is broad. Offer the narrowest that matches the repo visibility; document the trade-off. GitHub App (fine-grained Contents read/write) comparison deferred to P7.
 - **Repo operations:** list user repos, create repo (private default), validate push permission, read default branch.
 - **Empty repo:** Git Data API fails on a repo with no commits. Bootstrap by creating an initial file via the Contents API, then continue.
-- **Commit:** per D4. Never force. Never delete files. Only paths under `<name_dir>/` may be written (path-safety check in `pathing.ts`, asserted again in `committer.ts`).
+- **Commit:** per D4. Never force. Never delete files. Path safety (D15): allowed paths are strictly `<folder>/Solution.<ext>` and `<folder>/README.md` (or `<name_dir>/<folder>/...` if configured) where `folder` is the normalized slug matching `^[a-z0-9][a-z0-9-]*$` and `ext` comes from the language map. Non-matching slugs are normalized (lowercase; replace `_` and `.` with `-`; collapse repeat hyphens; strip leading/trailing hyphens) and tracked in the synced index (`raw slug -> folder name`). If two distinct raw slugs normalize to the same folder, refuse with a visible error (`COLLISION_SLUG_NORMALIZATION`). `name_dir` is validated segment by segment with the same slug rule, no dots, no `..`, no empty segments, max depth 2. Never touch any other path, never the root `README.md` (outside bootstrap), never dot-directories. If a root entry with that folder name exists and was not created by us (not in our synced index and its `README.md` does not begin with `<!-- generated by HackerSync -->`), refuse with a visible error (`COLLISION_UNOWNED_PATH`). Enforce in `core/pathing.ts` AND in `committer.ts`. Every GitHub ref/commit read must bypass the HTTP cache (`cache: 'no-store'`), and ref-conflict retry must re-read the head with `no-store`. Before creating a commit, compare the new tree SHA with the head commit's tree SHA; skip push if equal (prevents empty commits).
 - **Rate limits:** read `x-ratelimit-*` and `retry-after`; treat 403/429 with these headers as `RETRY_WAIT`, not failure. Throttle content-creating calls (secondary limits). **VERIFY** current numbers.
-- **Error mapping:** 401 → `NEEDS_AUTH`; 404 on repo → `REPO_MISSING` (ask user); 409/422 ref race → rebuild and retry; 5xx/network → `RETRY_WAIT`.
+- **Error mapping:** 401 → `NEEDS_AUTH`; 404 on repo → `REPO_MISSING` (ask user); 409/422 ref race → re-read HEAD with `cache: 'no-store'`, rebuild and retry; 5xx/network → `RETRY_WAIT`.
 
 ---
 
 ## 8. Output specification
 
-### Folder layout
+### Folder layout (D15)
+Problems are placed directly at the repository root by default (or under `<name_dir>/` if the optional setting is configured; default is empty):
 ```
-<name_dir>/
-  <problem-slug>/                (template default: "{slug}")
-    solution.<ext>               (template default: "solution")
-    README.md
+<slug>/
+  Solution.<ext>
+  README.md
 ```
-Optional template variables: `{slug}`, `{title}`, `{difficulty}`, `{domain}`, `{language}`, `{date}`. Collision rule: same slug with different languages share a folder (`solution.py`, `solution.cpp`); one README per folder, listing all languages.
+(If `name_dir` is configured: `<name_dir>/<slug>/Solution.<ext>` and `<name_dir>/<slug>/README.md`.)
+
+Rules:
+- **Folder name:** HackerRank problem slug, normalized to safe folder format:
+  - If the raw slug matches `^[a-z0-9][a-z0-9-]*$`, it is used directly as the folder name.
+  - If the raw slug contains characters outside this pattern (e.g. uppercase letters, underscores, dots, or repeated hyphens), it is normalized: convert to lowercase, replace `_` and `.` with `-`, collapse repeat hyphens (`replace(/-+/g, '-')`), and strip leading/trailing hyphens.
+  - The synced index stores `raw slug -> folder name` so renames or updates never create duplicate repository folders.
+  - Normalization collision refusal: If two different raw slugs normalize to the same folder name (e.g., `foo_bar` and `foo.bar`), refuse to write and fail with a visible error (`COLLISION_SLUG_NORMALIZATION`).
+- **File name:** `Solution.<ext>` (capital `S`) for every language, required because HackerRank's Java template needs `class Solution`.
+- **Multi-language co-location:** Multiple languages for one problem sit side by side in the same folder (`Solution.py`, `Solution.cpp`, `Solution.java`); one `README.md` per folder lists all solutions.
+
+### Path safety and root containment rules (D15)
+The old rule "write only under `<name_dir>/`" no longer protects a root layout. It is replaced by strict path allowlisting:
+- **Allowed paths:** Exactly `<folder>/Solution.<ext>` and `<folder>/README.md` (or `<name_dir>/<folder>/Solution.<ext>` and `<name_dir>/<folder>/README.md` if `name_dir` is set), where:
+  - `folder` is the normalized slug matching `^[a-z0-9][a-z0-9-]*$`.
+  - `ext` comes from the language map.
+- **`name_dir` validation:** Validated segment by segment using the same slug regex `^[a-z0-9][a-z0-9-]*$`, no dots, no `..`, no empty segments, max depth 2 (e.g. `hackerrank` or `hackerrank/practice`).
+- **Forbidden paths:** Never touch any other path. Never touch the root `README.md` (outside initial bootstrap of an empty repository), never touch dot-directories (e.g. `.github`, `.git`), and never touch non-solution files.
+- **Ownership & collision guards:**
+  - Unowned path collision: Ownership is marked by a first-line comment `<!-- generated by HackerSync -->` in every generated `README.md` plus the synced index. If an entry with that folder name exists and was not created by HackerSync (i.e. not in our synced index and its `README.md` does not begin with `<!-- generated by HackerSync -->`), refuse to write with a visible error (`COLLISION_UNOWNED_PATH`).
+  - Slug normalization collision: If two distinct raw challenge slugs normalize to the same folder name, refuse to write with a visible error (`COLLISION_SLUG_NORMALIZATION`).
+- **Tree-level empty commit prevention:** Before creating a commit or updating the branch reference, compare the new tree SHA with the HEAD commit's tree SHA (`base_tree`). If equal, skip the push.
+- **Dual enforcement:** Enforced in `core/pathing.ts` AND asserted in `adapters/github/committer.ts`.
+- **Negative tests required:** Slugs like `".github"`, `"docs"`, `".."` (directory traversal), `"a/b"` (nested slashes), `"README.md"`, empty string, very long strings; normalization and collision tests (`foo_bar` vs `foo.bar`, uppercase normalization, hyphen collapsing).
 
 ### README template (generated, deterministic)
 ```
+<!-- generated by HackerSync -->
 # {title}
 
 - **Platform:** HackerRank · **Difficulty:** {difficulty} · **Domain:** {domain}
@@ -231,9 +255,10 @@ Optional template variables: `{slug}`, `{title}`, `{difficulty}`, `{domain}`, `{
 {statement as Markdown — only if allowed by includeStatement + repo visibility}
 
 ## Solutions
-- [`solution.py`](./solution.py) — Python 3
+- [`Solution.py`](./Solution.py) — Python 3
 ```
 Generated by the extension; user edits are not preserved in v1 (state this in docs). Output must be byte-stable for identical input (needed for dedupe).
+Statement rule unchanged: Problem statement included only for private repos by default (`includeStatement`: `auto` | `always` | `never`).
 
 ### Commit message default
 `Add: {title} [{language}]` (updates use `Update:`).
@@ -326,6 +351,6 @@ TypeScript strict, React 18, Vite (multi-entry), Tailwind, zod, turndown (+ sani
 ## 13. Open questions for the owner
 1. Final add-on name and `gecko.id` domain.
 2. Who registers the GitHub OAuth App (owner) and what is its client id?
-3. Default folder template: flat `{slug}` or grouped by domain `{domain}/{slug}`?
+3. Default folder template: flat `{slug}` or grouped by domain `{domain}/{slug}`? (Resolved: D15 flat `<slug>/` at repo root; `name_dir` setting default empty).
 4. Is a bulk import of *all* history required for v1, or can it follow in v1.1?
 5. Listed on AMO or self-distributed (unlisted)?
