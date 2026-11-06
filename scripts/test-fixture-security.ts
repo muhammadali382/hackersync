@@ -8,9 +8,13 @@ import * as path from 'node:path';
  * raw private HAR files.
  */
 
-// Allow designated extension ID and local loopback address
+// Allow designated extension IDs and local loopback address
 const ALLOWED_PATTERNS = [
   'hackersync@muhammadali.dev',
+  'hs-spike-s1@muhammadali.dev',
+  'hs-spike-s2@muhammadali.dev',
+  'hs-spike-s3@muhammadali.dev',
+  'hs-spike-s4@muhammadali.dev',
   '127.0.0.1',
   '0.0.0.0',
 ];
@@ -25,7 +29,7 @@ export const CI_FORBIDDEN_RULES: Array<{
   },
   {
     name: 'GitHub Token',
-    test: (c) => /gh[pous]_[A-Za-z0-9_]{16,}/.test(c),
+    test: (c) => /(?:gh[pous]_[A-Za-z0-9_]{16,}|github_pat_[A-Za-z0-9_]{22,})/.test(c),
   },
   {
     name: 'HackerRank Session Cookie',
@@ -98,10 +102,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const targetDirs = [
     path.join(process.cwd(), 'tests', 'fixtures'),
     path.join(process.cwd(), 'docs'),
+    path.join(process.cwd(), 'spikes'),
   ];
 
   const result = runCiSecurityAudit(targetDirs);
-  console.log(`Scanned ${result.scannedFiles} file(s) across tests/fixtures/ and docs/.`);
+  console.log(`Scanned ${result.scannedFiles} file(s) across tests/fixtures/, docs/, and spikes/.`);
 
   if (!result.success) {
     console.error(`FAILED: Detected ${result.violations.length} secret/privacy violation(s):`);
