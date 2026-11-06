@@ -40,7 +40,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 - [x] P0-S3 Spike: non-persistent MV2 background survives a 60 s poll using alarms; listener registration pattern → [`docs/adr/0003-mv2-event-page-alarms-lifecycle.md`](file:///home/aiml/Documents/hackersync/docs/adr/0003-mv2-event-page-alarms-lifecycle.md) *(evidence: verified on Firefox 158.0.1 via `spikes/s3-mv2-event-page-alarms`; alarm fired, job resumed from `storage.local`, session IDs differed, boot count increased by 1 between before and after test with final value 12 after repeated testing; popup closed before alarm: not confirmed; background script terminated manually, or stopped by itself: not confirmed; Inspect clicked: not confirmed)*
 - [x] P0-S4 Spike: Git Data REST vs GraphQL `createCommitOnBranch`; empty-repo bootstrap → [`docs/adr/0004-git-commit-strategy-and-bootstrap.md`](file:///home/aiml/Documents/hackersync/docs/adr/0004-git-commit-strategy-and-bootstrap.md) *(status: concluded; evidence: Firefox 158.0.1, sandbox repo, fine-grained PAT; Step 1 bootstrap OK, Step 2 repeated OK with tree-level empty-commit finding; Step 3 GraphQL OK right after Step 2 with cache: 'no-store'; cache explanation supported by rerun, not isolated; REST committer selected for v1, GraphQL kept as future optimization)*
 - [x] P0-T4 Resolve open questions (PLAN §13) with owner; record answers in decision log *(note: open question 5 AMO listed vs unlisted remains open until P8)*
-- [ ] **P0 gate verified** (evidence: …)
+- [x] **P0 gate verified** *(evidence: P0 documentation, ADRs 0001-0004, D15 layout, sanitized fixtures, security audit in commit `89e0f06`, throwaway P0 spikes in commit `4d42f6b` pushed to origin/main)*
 
 ## P1 — Scaffold & tooling
 **Gate:** `web-ext lint` clean, loads in Firefox, CI green, import-boundary lint active.
@@ -163,6 +163,7 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 | 2026-10-31 | D12 | Extension ID: `hackersync@muhammadali.dev` | Unique Gecko WebExtension ID for developer | Owner |
 | 2026-10-31 | D13 | Bulk import of past solutions remains in v1 | Full backfill capability from first release | Owner |
 | 2026-11-01 | D14 | Reject tsx external package dependency for repository scripts; use Node 22 native `--experimental-strip-types` | Zero extra runtime dependencies or unapproved package downloads | Agent / Owner |
+| 2026-11-06 | D16 | TypeScript 6.0.3, not 7, because `typescript-eslint` 8.72.0 allows `typescript: '>=4.8.4 <6.1.0'`; revisit when `typescript-eslint` supports TypeScript 7. Install rule: all packages pinned exactly, `--before` cutoff of 14 days, `--ignore-scripts`. | Peer dependency compatibility with ESLint tooling and supply-chain hardening | Owner |
 
 ## Risk log
 | ID | Risk | Status | Notes |
@@ -221,10 +222,11 @@ Done:
 - Noted on P0-T4: Open Question 5 (AMO listed vs unlisted) remains open until P8.
 - Concluded P0-S1 (accepted with caveat: HackerRank page normal behavior not recorded; mandatory byte-identical pass-through test added to P3-T3 and manual submission check to P3-T9).
 - Concluded P0-S2 (accepted, repo scope deferred to P2-T9; GitHub App (fine-grained Contents read/write) comparison deferred to P7, added task P7-T9).
-- Concluded P0-S3 (verified) and P0-S4 (concluded). Kept P0 gate open pending owner confirmation.
+- Concluded P0-S3 (verified) and P0-S4 (concluded). Marked P0 gate verified upon owner approval.
 Verified:
 - Empirical evidence recorded in ADR-0001, ADR-0002, ADR-0003, ADR-0004, `hackerrank-api-notes.md`, PLAN §7, and TRACKER.md.
-Next: Owner confirmation to verify P0 gate; proceed to Phase 1 scaffold.
+- P0 completed and pushed in commits `89e0f06` (docs, scripts, tests) and `4d42f6b` (spikes).
+Next: Await owner Phase 1 message to begin Phase 1 scaffold & tooling.
 
 ### 2026-11-02 — session 4
 Worked on: P0-S1..S4 spike construction (`spikes/`), dry-run validation, README runbooks
