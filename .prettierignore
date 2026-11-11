@@ -1,0 +1,12 @@
+node_modules/
+dist/
+build/
+web-ext-artifacts/
+spikes/
+private/
+*.har
+package-lock.json
+tests/fixtures/
+docs/
+.agents/
+AGENTS.md
