@@ -1,4 +1,3 @@
-/// <reference path="./types.d.ts" />
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -48,9 +47,12 @@ export const FORBIDDEN_PATTERNS = [
 ];
 
 // Neutral Python snippet placeholder
-export const NEUTRAL_PYTHON_CODE = '# Neutral test solution\ndef solve():\n    print("Hello, World!")\n';
-export const NEUTRAL_PROBLEM_STATEMENT = '<p>Neutral problem statement placeholder for testing.</p>';
-export const NEUTRAL_PROBLEM_STATEMENT_MD = 'Neutral problem statement markdown placeholder for testing.';
+export const NEUTRAL_PYTHON_CODE =
+  '# Neutral test solution\ndef solve():\n    print("Hello, World!")\n';
+export const NEUTRAL_PROBLEM_STATEMENT =
+  '<p>Neutral problem statement placeholder for testing.</p>';
+export const NEUTRAL_PROBLEM_STATEMENT_MD =
+  'Neutral problem statement markdown placeholder for testing.';
 
 /**
  * Masks values without deleting any keys.
@@ -157,10 +159,12 @@ export function sanitizeMaskValue(key: string, value: unknown): unknown {
 /**
  * Masks headers array from HAR without deleting any header entry.
  */
-export function sanitizeHeadersList(headers: Array<{ name: string; value: string }>): Array<{ name: string; value: string }> {
+export function sanitizeHeadersList(
+  headers: Array<{ name: string; value: string }>
+): Array<{ name: string; value: string }> {
   return headers.map((h) => {
     const lower = h.name.toLowerCase();
-    let maskedValue = h.value;
+    let maskedValue: string;
     if (lower === 'cookie' || lower === 'set-cookie') {
       maskedValue = 'REDACTED_COOKIE';
     } else if (lower === 'x-csrf-token') {
@@ -186,7 +190,10 @@ export function sanitizeHeadersList(headers: Array<{ name: string; value: string
 /**
  * Runs regex leak verification on a serialized string.
  */
-export function verifySanitizedPayload(payloadString: string): { safe: boolean; violations: string[] } {
+export function verifySanitizedPayload(payloadString: string): {
+  safe: boolean;
+  violations: string[];
+} {
   const violations: string[] = [];
   for (const pattern of FORBIDDEN_PATTERNS) {
     if (pattern.test(payloadString)) {
@@ -203,11 +210,7 @@ export function verifySanitizedPayload(payloadString: string): { safe: boolean; 
  * Structural comparison: recursively checks that all keys and value types match exactly.
  * Returns array of differences (empty array = 100% structural and type match).
  */
-export function compareKeySetsAndTypes(
-  expected: unknown,
-  actual: unknown,
-  path = '$'
-): string[] {
+export function compareKeySetsAndTypes(expected: unknown, actual: unknown, path = '$'): string[] {
   const differences: string[] = [];
 
   if (expected === null) {
@@ -235,7 +238,9 @@ export function compareKeySetsAndTypes(
       return differences;
     }
     if (expected.length !== actual.length) {
-      differences.push(`Array length mismatch at ${path}: expected ${expected.length}, got ${actual.length}`);
+      differences.push(
+        `Array length mismatch at ${path}: expected ${expected.length}, got ${actual.length}`
+      );
     }
     const len = Math.min(expected.length, actual.length);
     for (let i = 0; i < len; i++) {
@@ -286,21 +291,24 @@ export const TARGET_FIXTURES: FixtureTargetConfig[] = [
     harIndex: 8,
     filename: 'submission-submit.json',
     sourceType: 'rest_api',
-    description: 'Initial submit response from raw-traffic.har entry 8 (status: Processing, status_code: 3, solved: 0)',
+    description:
+      'Initial submit response from raw-traffic.har entry 8 (status: Processing, status_code: 3, solved: 0)',
   },
   {
     harFile: 'raw-traffic.har',
     harIndex: 14,
     filename: 'submission-wrong-answer.json',
     sourceType: 'rest_api',
-    description: 'Evaluated submission verdict from raw-traffic.har entry 14 (status: Wrong Answer, status_code: 2, solved: 0)',
+    description:
+      'Evaluated submission verdict from raw-traffic.har entry 14 (status: Wrong Answer, status_code: 2, solved: 0)',
   },
   {
     harFile: 'raw-traffic.har',
     harIndex: 35,
     filename: 'submission-accepted.json',
     sourceType: 'rest_api',
-    description: 'Evaluated submission verdict from raw-traffic.har entry 35 (status: Accepted, status_code: 2, solved: 1)',
+    description:
+      'Evaluated submission verdict from raw-traffic.har entry 35 (status: Accepted, status_code: 2, solved: 1)',
   },
   {
     harFile: 'raw-traffic.har',
@@ -310,39 +318,44 @@ export const TARGET_FIXTURES: FixtureTargetConfig[] = [
     description: 'Submissions history list for challenge from raw-traffic.har entry 41',
   },
   {
-    harFile: 'history.har',
-    harIndex: 265,
+    harFile: 'errors.har',
+    harIndex: 261,
     filename: 'submissions-global-list.json',
     sourceType: 'rest_api',
-    description: 'Global submissions history list from history.har entry 265 (status: 200, GET /rest/contests/master/submissions)',
+    description:
+      'Global submissions history list from errors.har entry 261 (status: 200, GET /rest/contests/master/submissions)',
   },
   {
     harFile: 'errors.har',
     harIndex: 526,
     filename: 'submission-compilation-error.json',
     sourceType: 'rest_api',
-    description: 'Compilation error verdict from errors.har entry 526 (status: Compilation error, status_code: 2, solved: 0, compile_status: 1)',
+    description:
+      'Compilation error verdict from errors.har entry 526 (status: Compilation error, status_code: 2, solved: 0, compile_status: 1)',
   },
   {
     harFile: 'errors.har',
     harIndex: 565,
     filename: 'submission-timeout.json',
     sourceType: 'rest_api',
-    description: 'Timeout verdict from errors.har entry 565 (status: Terminated due to timeout, status_code: 1, solved: 0)',
+    description:
+      'Timeout verdict from errors.har entry 565 (status: Terminated due to timeout, status_code: 1, solved: 0)',
   },
   {
     harFile: 'errors.har',
     harIndex: 572,
     filename: 'submission-runtime-error.json',
     sourceType: 'rest_api',
-    description: 'Runtime error verdict from errors.har entry 572 (status: Runtime Error, status_code: 1, solved: 0)',
+    description:
+      'Runtime error verdict from errors.har entry 572 (status: Runtime Error, status_code: 1, solved: 0)',
   },
   {
     harFile: 'partial.har',
     harIndex: 8,
     filename: 'submission-partial-score.json',
     sourceType: 'rest_api',
-    description: 'Partial score submission from partial.har entry 8 (status: Wrong Answer, status_code: 1, solved: 0, score: 0.25)',
+    description:
+      'Partial score submission from partial.har entry 8 (status: Wrong Answer, status_code: 1, solved: 0, score: 0.25)',
   },
   {
     harFile: 'other_language.har',
@@ -356,7 +369,8 @@ export const TARGET_FIXTURES: FixtureTargetConfig[] = [
     harIndex: 73,
     filename: 'challenge-details.json',
     sourceType: 'embedded_html_initial_state',
-    description: 'Challenge detail object extracted directly from embedded initial-state script #9 (community.challenges.challenge[\'master/cpp-hello-world\'].detail) in problem_page.har entry #73. Masked values only, zero synthetic wrapping.',
+    description:
+      "Challenge detail object extracted directly from embedded initial-state script #9 (community.challenges.challenge['master/cpp-hello-world'].detail) in problem_page.har entry #73. Masked values only, zero synthetic wrapping.",
     customExtractor: (entry: any) => {
       const html = entry.response.content.text;
       const scriptRegex = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
@@ -365,7 +379,7 @@ export const TARGET_FIXTURES: FixtureTargetConfig[] = [
       let rawDetail: unknown = null;
       while ((match = scriptRegex.exec(html)) !== null) {
         scriptIndex++;
-        if (scriptIndex === 9) {
+        if (scriptIndex === 9 && match[1]) {
           const parsed = JSON.parse(decodeURIComponent(match[1].trim()));
           rawDetail = parsed.community?.challenges?.challenge?.['master/cpp-hello-world']?.detail;
           break;
@@ -392,7 +406,8 @@ export function sanitizeEntry(
     description: string;
     dateRecorded: string;
     schemaVersion: number;
-    customExtractor?: (entry: any) => { rawReqBody?: unknown; rawResBody: unknown; reqUrl?: string };
+    customExtractor?:
+      ((entry: any) => { rawReqBody?: unknown; rawResBody: unknown; reqUrl?: string }) | undefined;
   }
 ): { fixture: SanitizedFixture; rawResBody: unknown } {
   let rawReqBody: unknown = null;
@@ -468,7 +483,9 @@ export function sanitizeEntry(
   const serialized = JSON.stringify(fixture, null, 2);
   const audit = verifySanitizedPayload(serialized);
   if (!audit.safe) {
-    throw new Error(`Sanitization safety audit failed for entry ${meta.harIndex} (${meta.harFile}):\n${audit.violations.join('\n')}`);
+    throw new Error(
+      `Sanitization safety audit failed for entry ${meta.harIndex} (${meta.harFile}):\n${audit.violations.join('\n')}`
+    );
   }
 
   return { fixture, rawResBody };
@@ -523,8 +540,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 
     const dest = path.join(outDir, target.filename);
     fs.writeFileSync(dest, JSON.stringify(fixture, null, 2), 'utf-8');
-    console.log(`Generated: ${target.filename} (from ${target.harFile} entry ${target.harIndex}) — 0 structural diffs`);
+    console.log(
+      `Generated: ${target.filename} (from ${target.harFile} entry ${target.harIndex}) — 0 structural diffs`
+    );
   }
 
-  console.log('\nAll 11 fixtures generated! Regex audit passed! Zero keys deleted, values strictly masked.');
+  console.log(
+    '\nAll 11 fixtures generated! Regex audit passed! Zero keys deleted, values strictly masked.'
+  );
 }

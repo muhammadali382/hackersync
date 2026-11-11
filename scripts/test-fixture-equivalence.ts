@@ -1,7 +1,11 @@
-/// <reference path="./types.d.ts" />
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { TARGET_FIXTURES, compareKeySetsAndTypes, sanitizeEntry, FORBIDDEN_PATTERNS } from './sanitize-fixtures.ts';
+import {
+  TARGET_FIXTURES,
+  compareKeySetsAndTypes,
+  sanitizeEntry,
+  FORBIDDEN_PATTERNS,
+} from './sanitize-fixtures.ts';
 
 const privateDir = path.join(process.cwd(), 'private');
 const fixtureDir = path.join(process.cwd(), 'tests', 'fixtures', 'hackerrank');
@@ -50,10 +54,29 @@ for (const target of TARGET_FIXTURES) {
   const fixturePath = path.join(fixtureDir, target.filename);
   let diskDiffs: string[] = [];
   let jsonString = JSON.stringify(fixture, null, 2);
+  let provenanceMatch = true;
+  let provenanceError = '';
   if (fs.existsSync(fixturePath)) {
     const onDisk = JSON.parse(fs.readFileSync(fixturePath, 'utf-8'));
-    diskDiffs = compareKeySetsAndTypes(fixture.response.body, onDisk.response.body, 'disk.response.body');
+    diskDiffs = compareKeySetsAndTypes(
+      fixture.response.body,
+      onDisk.response.body,
+      'disk.response.body'
+    );
     jsonString = fs.readFileSync(fixturePath, 'utf-8');
+
+    // Provenance check: HAR entry at sourceHar/harEntryIndex must have the same method and URL as _meta.sourceEndpoint
+    if (onDisk._meta) {
+      const expectedMethod = onDisk._meta.method;
+      const expectedUrl = onDisk._meta.sourceEndpoint;
+      const actualMethod = entry.request.method;
+      const actualUrl = entry.request.url;
+
+      if (actualMethod !== expectedMethod || actualUrl !== expectedUrl) {
+        provenanceMatch = false;
+        provenanceError = `Provenance mismatch for ${target.filename}: expected ${expectedMethod} ${expectedUrl}, but ${target.harFile} entry #${target.harIndex} is ${actualMethod} ${actualUrl}`;
+      }
+    }
   }
 
   // Count keys
@@ -82,14 +105,16 @@ for (const target of TARGET_FIXTURES) {
   console.log(`Differences with raw HAR: ${diffs.length}`);
   console.log(`Differences with disk file: ${diskDiffs.length}`);
   console.log(`Forbidden leaks detected: ${leaks.length}`);
+  console.log(`Provenance verified: ${provenanceMatch ? 'YES' : 'NO'}`);
 
-  if (diffs.length > 0 || diskDiffs.length > 0 || leaks.length > 0) {
+  if (diffs.length > 0 || diskDiffs.length > 0 || leaks.length > 0 || !provenanceMatch) {
     overallSuccess = false;
+    if (!provenanceMatch) console.error('Provenance error:', provenanceError);
     if (diffs.length > 0) console.error('HAR diffs:', diffs.slice(0, 5));
     if (diskDiffs.length > 0) console.error('Disk diffs:', diskDiffs.slice(0, 5));
     if (leaks.length > 0) console.error('Leaks:', leaks);
   } else {
-    console.log('Status: 100% EQUIVALENT & LEAK-FREE (0 diffs, 0 leaks)');
+    console.log('Status: 100% EQUIVALENT & LEAK-FREE (0 diffs, 0 leaks, provenance verified)');
   }
 }
 

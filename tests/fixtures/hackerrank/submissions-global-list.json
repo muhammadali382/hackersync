@@ -1,14 +1,14 @@
 {
   "_meta": {
-    "sourceHar": "history.har",
+    "sourceHar": "errors.har",
     "sourceEndpoint": "https://www.hackerrank.com/rest/contests/master/submissions?offset=0&limit=10",
     "sourceType": "rest_api",
-    "harEntryIndex": 265,
+    "harEntryIndex": 261,
     "method": "GET",
     "status": 200,
     "dateRecorded": "2026-10-31",
     "schemaVersion": 1,
-    "description": "Global submissions history list from history.har entry 265 (status: 200, GET /rest/contests/master/submissions)"
+    "description": "Global submissions history list from errors.har entry 261 (status: 200, GET /rest/contests/master/submissions)"
   },
   "request": {
     "method": "GET",

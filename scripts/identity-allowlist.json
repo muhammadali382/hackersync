@@ -1,0 +1,7 @@
+[
+  {
+    "sha256Prefix": "42c99667",
+    "reason": "Public platform author name 'HackerRank' in public challenge response",
+    "source": "history.har entry 56 ($.model.hacker.username)"
+  }
+]

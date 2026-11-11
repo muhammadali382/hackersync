@@ -1,4 +1,3 @@
-/// <reference path="./types.d.ts" />
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -55,7 +54,8 @@ export const CI_FORBIDDEN_RULES: Array<{
   },
   {
     name: 'Unmasked Cookie Header',
-    test: (c) => /"name":\s*"(?:cookie|set-cookie)",\s*"value":\s*"(?!REDACTED_COOKIE)[^"]+"/i.test(c),
+    test: (c) =>
+      /"name":\s*"(?:cookie|set-cookie)",\s*"value":\s*"(?!REDACTED_COOKIE)[^"]+"/i.test(c),
   },
 ];
 
@@ -115,7 +115,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     }
     process.exit(1);
   } else {
-    console.log('PASSED: All committed fixtures and documentation are 100% clean of secret patterns.');
+    console.log(
+      'PASSED: All committed fixtures and documentation are 100% clean of secret patterns.'
+    );
     process.exit(0);
   }
 }
