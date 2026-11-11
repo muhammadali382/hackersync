@@ -45,7 +45,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 ## P1 — Scaffold & tooling
 **Gate:** `web-ext lint` clean, loads in Firefox, CI green, import-boundary lint active.
 
-- [ ] P1-T1 Init repo: package.json, TypeScript strict, ESLint + Prettier, Vitest, lockfile
+- [x] P1-T1 Init repo: package.json, TypeScript strict, ESLint + Prettier, Vitest, lockfile *(evidence: package.json configured with strict scripts; tsconfig.json with strict flags; eslint.config.js and .prettierrc active; vitest.config.ts passing smoke test; tsc, eslint, vitest, prettier all clean)*
 - [ ] P1-T2 Vite multi-entry build (background, content, popup, options, onboarding) + `src/manifest.ts` generator
 - [ ] P1-T3 Folder skeleton per PLAN §9; ESLint import-boundary rules (core ← adapters ← background; ui limited)
 - [ ] P1-T4 `platform/` ports with in-memory fakes for tests (storage, alarms, notifications, messaging, badge)
@@ -74,6 +74,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 **Gate:** contract tests green on fixtures; manual run detects a real accepted submission.
 
 - [ ] P3-T1 zod schemas per endpoint from P0 notes; drift → `ADAPTER_SCHEMA_MISMATCH`
+- [ ] P3-T1b create a sanitized fixture of GET /rest/contests/master/challenges/{slug}/ (source: history.har #56, caveat R6); decide REST vs HTML-embedded as primary source for challenge details (proposal: REST primary, HTML-embedded fallback, detect script by content)
 - [ ] P3-T2 `client.ts` (cookies, rate limit, 401 → `NEEDS_HR_LOGIN`) + tests on fixtures
 - [ ] P3-T3 `detect.ts`: webRequest + `filterResponseData` pass-through detection + tests (mandatory byte-identical pass-through test comparing input bytes to output bytes)
 - [ ] P3-T4 Fallback detection by polling submissions list
@@ -164,6 +165,7 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 | 2026-10-31 | D13 | Bulk import of past solutions remains in v1 | Full backfill capability from first release | Owner |
 | 2026-11-01 | D14 | Reject tsx external package dependency for repository scripts; use Node 22 native `--experimental-strip-types` | Zero extra runtime dependencies or unapproved package downloads | Agent / Owner |
 | 2026-11-06 | D16 | TypeScript 6.0.3, not 7, because `typescript-eslint` 8.72.0 allows `typescript: '>=4.8.4 <6.1.0'`; revisit when `typescript-eslint` supports TypeScript 7. Install rule: all packages pinned exactly, `--before` cutoff of 14 days, `--ignore-scripts`. | Peer dependency compatibility with ESLint tooling and supply-chain hardening | Owner |
+| 2026-11-06 | D17 | Package addition procedure: `npm install --legacy-peer-deps <pkg>@<exact> --before=<today-minus-14-days> --ignore-scripts` (where cutoff is today minus 14 days, computed at install time) for that command only, never in `.npmrc`. Verification in temp dir: `npm ci --ignore-scripts` without legacy-peer-deps, `npm ls` (no UNMET/invalid), lockfile publish date check, `npm audit --omit=dev`. CI runs `npm ci`, `npm ls`, `npm audit --omit=dev`. | Workaround for npm 10.9.7 Arborist `#loadPeerSet` crash on vitest optional peers during ideal-tree build, while maintaining strict peer checking project-wide and in CI. | Owner |
 
 ## Risk log
 | ID | Risk | Status | Notes |
@@ -172,6 +174,8 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 | R2 | Submit response unreadable via filterResponseData | open | Covered by P0-S1 (ADR-001 polling fallback proposed) |
 | R3 | Assessment code leakage | open | Assessment guard + private default |
 | R4 | OAuth scope breadth | open | Covered by P0-S2 (ADR-002 clear disclosure + private default) |
+| R5 | minimatch ReDoS (GHSA-g3hv-75wg-m249) in dev tooling via eslint/typescript-eslint | accepted | Accepted for dev tooling only (no untrusted input reaches minimatch); revisit when upstream eslint/typescript-eslint updates; CI gates hard on `npm audit --omit=dev`, full audit non-blocking report |
+| R6 | `private/history.har` provenance anomaly | accepted | File was rewritten on 2026-11-05 00:31 (owner did not edit it; all 120 entries dated 2026-10-31 22:50-23:05 EDT); holds no global submissions request; fixture attributed to `errors.har` #261; allowlist source "history.har entry 56" carries same caveat; raw HARs now read-only and checksummed |
 
 ## Open questions
 | # | Question | Owner | Status |
@@ -184,6 +188,38 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 
 ## Session log
 Add one entry per session (newest first).
+
+### 2026-11-06 — session 6
+Worked on: P1-T1 (Scaffold and tooling initialization)
+Done:
+- Closed Phase 0 exit gate in commit 6100557 citing evidence from commits 89e0f06 and 4d42f6b.
+- Recorded Decision D16: TypeScript pinned to 6.0.3 (not 7) due to typescript-eslint 8.72.0 peerDependency requirement (<6.1.0); pinned exact dependencies with 14-day cutoff (--before=2026-10-23) and ignore-scripts.
+- Created project `.npmrc` with `save-exact=true` and `ignore-scripts=true`. Verified in isolated test dir that `npm ci --ignore-scripts` succeeds without `legacy-peer-deps`.
+- Installed pinned devDependencies: `typescript@6.0.3`, `@types/node@22.20.5`, `eslint@10.13.0`, `@eslint/js@10.0.1`, `typescript-eslint@8.72.0`, `prettier@3.9.10`, `vitest@4.1.12`.
+- Formatted `package.json` with scripts: `typecheck`, `lint`, `test`, `format`, `build`.
+- Configured `tsconfig.json` with strict options (`strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`, `exactOptionalPropertyTypes`, `allowImportingTsExtensions`, `noEmit`).
+- Configured `eslint.config.js` with flat config recommended rules and `.prettierrc` / `.prettierignore`.
+- Configured `vitest.config.ts` and added passing smoke unit test `tests/unit/smoke.test.ts`.
+- Verified typecheck, linting, tests, and formatting all pass cleanly with exit code 0.
+- Audited lockfile (164 packages): verified 100% published before 2026-10-23, 100% resolved on registry.npmjs.org.
+- Evaluated GHSA-g3hv-75wg-m249: recorded Risk R5 (accepted for dev tooling only, zero untrusted input). `npm audit --omit=dev` verified 0 vulnerabilities.
+Verified:
+- `npx tsc --noEmit`: 0 errors
+- `npx eslint .`: 0 errors, 0 warnings
+- `npx vitest run`: 4 passed (2 test files: smoke + identity-allowlist)
+- `npx prettier --check .`: all matched files use prettier code style
+- `npm audit --omit=dev`: 0 vulnerabilities
+- `npm ls --depth=0`: clean tree with 0 unmet peers
+- `node --experimental-strip-types scripts/test-fixture-security.ts`: passed (46 files)
+- `node --experimental-strip-types scripts/test-fixture-equivalence.ts`: passed (11 fixtures, 574 keys, 0 diffs)
+- `node --experimental-strip-types scripts/test-identity-leak.ts`: passed (0 leaks, 8 allowlisted non-identity author matches)
+Decisions:
+- D16: TypeScript 6.0.3 compatibility pin; supply-chain install rules.
+- D17: Package addition procedure using command-scoped `--legacy-peer-deps`, temp dir clean `npm ci`, and strict CI checks (`npm ci`, `npm ls`, `npm audit --omit=dev`).
+Risks:
+- R5: minimatch ReDoS in dev tooling accepted; CI gates on `npm audit --omit=dev`.
+- R6: `private/history.har` anomaly recorded; raw HARs read-only and checksummed.
+Next: Owner approval of P1-T1; proceed to P1-T2 (Vite multi-entry build & manifest generator).
 
 ### 2026-11-03 — session 5
 Worked on: P0-S1 partial verification, P0-S2 verification, P0-S3 verification, ADR-0001/2/3/4 updates, S4 execution and cache-bypass hardening, D15 root folder layout and path-safety rules

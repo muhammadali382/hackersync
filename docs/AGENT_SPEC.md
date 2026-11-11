@@ -40,6 +40,7 @@ If two documents conflict, stop and ask. If the owner's instruction conflicts wi
 - Weaken a guardrail (private default, assessment guard, no force-push, path safety, redaction) to make a test pass.
 - Mark a task done without verification evidence.
 - Fabricate test results, coverage numbers, or "it works" claims. If you could not run something, say exactly that.
+- Run `npx` or `npm exec` for any package that is not declared in `package.json`; repository scripts run strictly with `node --experimental-strip-types` (Decision D14).
 
 ## 4. Working loop (every session)
 1. **Orient:** read `TRACKER.md` (status, current phase, blockers, open questions), then the sections of `PLAN.md`/`QUALITY.md` relevant to the next task.
