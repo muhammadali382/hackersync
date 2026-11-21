@@ -7,11 +7,11 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 | Field | Value |
 |-------|-------|
 | Current phase | P1 — Scaffold & tooling |
-| Current task | scripts/check-lockfile-age.mjs (Task P1-T8a) |
+| Current task | Phase 1 gate verification (awaiting owner manual check in Firefox + CI run) |
 | Last updated | 2026-11-21 |
-| Overall | 1 / 9 phases complete (P0 done; P1 in progress: P1-T1, P1-T2, P1-T3, P1-T4, P1-T4b done) |
+| Overall | 1 / 9 phases complete (P0 done; P1 tasks P1-T1..P1-T8 all complete; gate ready for verification) |
 | Blockers | none |
-| Needs from owner | none |
+| Needs from owner | Run `npm run ext:run` to verify add-on loads in Firefox; push to trigger CI on GitHub. |
 
 ## Phase overview
 | Phase | Name | Status | Gate verified |
@@ -51,10 +51,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 - [x] P1-T4 `platform/` ports with in-memory fakes for tests (storage, alarms, notifications, messaging, badge, clock, random) *(evidence: commits `a9437d0` and `94b58f5`; type-only ports in src/shared/ports.ts; real wrappers in src/platform/; in-memory fakes in tests/fakes/; 60 contract & invariant tests in tests/unit/ports-contract.test.ts passing across fakes and real wrappers; invariants verified: storage.local only, 0 storage.sync, 0 console.*, 0 platform timers, top-level synchronous alarmsPort registration in background/index.ts, storage area isolation, and sender validation per QUALITY §4.1)*
 - [x] P1-T4b add @types/firefox-webext-browser (types only) via D17, replace the ad-hoc `declare const browser` in src/background/index.ts, ask owner first *(evidence: commit 0d9e5c5; package installed via D17 with --before cutoff; src/platform/browser-types.d.ts deleted; tsconfig types configured; verified clean npm ci in temp dir, npm ls, npm audit --omit=dev, vitest, tsc, eslint)*
 - [x] P1-T5 Redacting logger + diagnostics ring buffer, with unit tests *(evidence: commit 6fbd11c; 43 unit tests in tests/unit/logger.test.ts and tests/unit/diagnostics.test.ts passing; all 19 keys and value patterns redacted; 2,000-char pre-regex ReDoS cap verified under 100ms on 5MB strings; key normalization and exact vs substring rules verified including errorCode/statusCode survival; allowed SHA keys survive hex redaction; URL paths preserved while query tokens redacted; try/catch error resilience with [UNSERIALIZABLE] and active path stack DAG cycle detection verified; deep-copy snapshots and export invalid-time guard verified; immediate warn/error persistence and promise-chain write serialization verified; 0 console calls)*
-- [ ] P1-T6 Typed message contracts (`shared/messages.ts`) validated with zod
-- [ ] P1-T7 `web-ext run` / `web-ext lint` scripts; empty add-on loads; popup placeholder renders
-- [ ] P1-T8 CI workflow (typecheck, lint, tests, build, web-ext lint, secret scan, audit); commit scripts/check-lockfile-age.mjs (node only, no deps): for each package in package-lock.json read its publish time from the registry, report any newer than the install cutoff and any resolved URL not on registry.npmjs.org; CI runs it on dependency changes; CI runs scripts/test-fixture-structure.ts for fixture schema & metadata validation, while test-fixture-equivalence.ts and test-identity-leak.ts skip cleanly without private/; cleanup: remove unused helper addAlarmListener from alarms.ts once all import-boundary test fixtures migrate to alarmsPort; widen scripts/test-fixture-security.ts to scan src/ and tests/ (not only tests/fixtures, docs, spikes); fake secrets in tests must be built by string concatenation so the scan stays green; decide gitleaks vs the script
-- [ ] **P1 gate verified**
+- [x] P1-T6 Typed message contracts (`shared/messages.ts`) validated with zod *(evidence: commit `695a548`; Result<T, E> in shared/result.ts, ErrorCode taxonomy in shared/errors.ts, domain schemas and D15 nameDir validation in shared/domain.ts, versioned envelope and strict schemas for PING, GET_STATUS, GET_SETTINGS, UPDATE_SETTINGS, GET_DIAGNOSTICS in shared/messages.ts, pure background router in background/router.ts, 31 tests in domain.test.ts, messages.test.ts, router.test.ts passing)*
+- [x] P1-T7 `web-ext run` / `web-ext lint` scripts; empty add-on loads; popup placeholder renders *(evidence: commit `889c49d`; package.json scripts ext:lint, ext:build, ext:run; popup placeholder in src/ui/popup/index.ts rendering "Background: ok, v0.1.0" using platform messagingPort and strictly textContent; build invariants verified; 3 unit tests in tests/unit/popup.test.ts passing; web-ext lint verified with 0 errors)*
+- [x] P1-T8 CI workflow (typecheck, lint, tests, build, web-ext lint, secret scan, audit); commit scripts/check-lockfile-age.mjs (node only, no deps): for each package in package-lock.json read its publish time from the registry, report any newer than the install cutoff and any resolved URL not on registry.npmjs.org; CI runs it on dependency changes; CI runs scripts/test-fixture-structure.ts for fixture schema & metadata validation, while test-fixture-equivalence.ts and test-identity-leak.ts skip cleanly without private/; cleanup: remove unused helper addAlarmListener from alarms.ts once all import-boundary test fixtures migrate to alarmsPort; widen scripts/test-fixture-security.ts to scan src/ and tests/ (not only tests/fixtures, docs, spikes); fake secrets in tests must be built by string concatenation so the scan stays green; decide gitleaks vs the script *(evidence: commits `605def0` and `d3f8313`; .github/workflows/ci.yml with Node 22, checkout fetch-depth 0, and actions pinned to commit SHAs running all 14 QUALITY §7 steps; scripts/check-lockfile-age.mjs verifying lockfile ages >= 14 days and registry origin; wider secret scan across src/, tests/, scripts/, docs/, spikes/; addAlarmListener removed; .gitkeep removed)*
+- [ ] **P1 gate verified** *(checks passed locally: web-ext lint 0 errors, CI workflow committed, import-boundary lint active, 179 tests passing; awaiting owner Firefox manual verification and CI run on push)*
 
 ## P2 — GitHub integration
 **Gate:** integration tests green vs mock GitHub; manual push to a throwaway repo succeeds.
@@ -172,6 +172,8 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 | 2026-11-20 | D19 | Type-only domain contracts (`Settings`, `Job`, `SyncRecord`, error codes) live in `src/shared/`; `core/` contains pure logic and imports types from `shared/`; `ui/` imports only `shared/` and `platform/messaging\|storage`. Implementation deferred to P1-T6. | Clean boundary architecture: UI needs shared contracts without depending on business logic in core. | Owner |
 | 2026-11-21 | D20 | Batch authorization for remainder of Phase 1 (P1-T5 fixes, P1-T6, P1-T7, P1-T8, P1 gate prep). Local commits permitted without waiting for replies between tasks; pre-approved installs: exact zod (dependencies) and web-ext (devDependencies) under D17 conditions. Suspension ends with final report. | Owner batch authorization prompt 2026-11-21. | Owner |
 | 2026-11-21 | D21 | Move P1-T9 (Tailwind + design tokens + base components) to Phase 5 as task P5-T0. Do not install Tailwind in Phase 1. | Keep Phase 1 minimal and focused on core infrastructure and CI tooling; UI styling packages belong in Phase 5 React UI. | Owner |
+| 2026-11-21 | D22 | Install zod@4.6.7 (dependencies) via D17 procedure with cutoff 2026-11-07T20:28:12Z. Clean npm ci without legacy-peer-deps, npm ls (0 unmet peers), npm audit --omit=dev (0 vulnerabilities), check-lockfile-age.mjs verified. Enforce z.config({ jitless: true }) in WebExtension. | Strict runtime validation for IPC message contracts, domain models, and settings. | Owner |
+| 2026-11-21 | D23 | Install web-ext@10.8.0 (devDependencies) via D17 procedure with cutoff 2026-11-07T20:54:12Z. Added 276 packages (<800 limit). Clean npm ci without legacy-peer-deps, npm ls (0 unmet peers), npm audit --omit=dev, check-lockfile-age.mjs verified. | WebExtension linting, building, and running automation. | Owner |
 
 ## Risk log
 | ID | Risk | Status | Notes |
@@ -195,6 +197,31 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 
 ## Session log
 Add one entry per session (newest first).
+
+### 2026-11-21 — session 12
+Worked on: Batch authorization completing remainder of Phase 1 (P1-T5 fixes, P1-T8a lockfile age script, zod install, P1-T6 domain schemas & messages & router, web-ext install, P1-T7 web-ext scripts & popup placeholder, P1-T8 CI workflow & wider secret scan & cleanup, P1 gate prep)
+Done:
+- P1-T5 fixes: Applied ReDoS pre-regex 2000-char cap, key normalization (exact vs substring), diagnostic SHA/restricted-base64 rules, error resilience, diagnostics store write serialization. Committed in `6fbd11c`.
+- P1-T8a: Built zero-dependency Node.js script `scripts/check-lockfile-age.mjs` + declaration `scripts/check-lockfile-age.d.mts`. Audited 442 package dependencies against 14-day cutoff `2026-11-07T20:54:12Z`. Added unit test suite `tests/unit/check-lockfile-age.test.ts` (5 tests passing). Committed in `605def0`.
+- Dependency install `zod@4.6.7` (dependencies) via D17 procedure: 14-day cutoff `2026-11-07T20:28:12Z`. Verified clean `npm ci` in temp dir without legacy-peer-deps, `npm ls`, `npm audit --omit=dev` (0 vulnerabilities). Committed in `79943e0`.
+- P1-T6: Implemented `src/shared/result.ts` (`Result<T, E>`), `src/shared/errors.ts` (`ErrorCode` enum), `src/shared/domain.ts` (JobState, Job, SolveRecord, SyncRecord, Settings, D15 nameDir validation), `src/shared/messages.ts` (discriminated union message envelope and strict payload schemas for PING, GET_STATUS, GET_SETTINGS, UPDATE_SETTINGS, GET_DIAGNOSTICS), `src/background/router.ts` (pure request router), and rewired `src/background/index.ts`. Enforced `z.config({ jitless: true })` for CSP compatibility. Built bundle, gzip 30.01 kB (well under 150 kB budget). Added 31 unit tests across `tests/unit/domain.test.ts`, `tests/unit/messages.test.ts`, `tests/unit/router.test.ts`. Committed in `695a548`.
+- Dependency install `web-ext@10.8.0` (devDependencies) via D17 procedure: 14-day cutoff `2026-11-07T20:54:12Z`. Added 276 packages (total 443 in lockfile, well within ~800 limit). Verified clean `npm ci` in temp dir without legacy-peer-deps, `npm ls`, `npm audit --omit=dev`, and `scripts/check-lockfile-age.mjs`. Committed in `3549a89`.
+- P1-T7: Added `ext:lint`, `ext:build`, `ext:run` scripts to `package.json`. Implemented popup placeholder in `src/ui/popup/index.ts` connecting via platform `messagingPort` and rendering status strictly via `textContent`. Added build invariants verification and 3 unit tests in `tests/unit/popup.test.ts`. `web-ext lint` verified clean (0 errors). Committed in `889c49d`.
+- P1-T8: Created `.github/workflows/ci.yml` running on Node 22, checkout fetch-depth 0, and actions pinned to immutable commit SHAs (`actions/checkout@11d5960a326750d5838078e36cf38b85af677262`, `actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020`), covering all 14 QUALITY §7 steps. Widened `scripts/test-fixture-security.ts` to scan `src/`, `tests/`, `scripts/`, `docs/`, `spikes/` (109 files clean). Removed unused `addAlarmListener` from `src/platform/alarms.ts`. Deleted `.github/workflows/.gitkeep`. Committed in `d3f8313`.
+- Gate prep: Drafted `docs/P1-GATE-CHECKLIST.md` with verification table and manual testing steps for owner. Updated `docs/TRACKER.md` with all commit hashes, decision log entries D20-D23, risk log R7.
+Verified:
+- `npm run typecheck`: clean (0 errors)
+- `npm run lint`: clean (0 warnings, max-warnings 0)
+- `npm run format`: clean (all files match Prettier)
+- `npm test`: 179 passed across 13 test suites (100% green)
+- `npm run build`: built dist/ cleanly (background IIFE gzip 30.02 kB <= 150 kB budget, popup JS gzip 0.65 kB <= 250 kB budget)
+- `npm run ext:lint`: 0 errors, 0 notices, 2 warnings (data_collection_permissions tracked in R7, Function constructor from Zod JIT fallback)
+- `node --experimental-strip-types scripts/test-fixture-structure.ts`: passed (11/11 fixtures)
+- `node --experimental-strip-types scripts/test-fixture-security.ts`: passed (109 files clean across repository)
+- `node --experimental-strip-types scripts/test-fixture-equivalence.ts`: passed (11 fixtures, 574 keys)
+- `npm audit --omit=dev`: 0 vulnerabilities
+- `npm ls`: clean dependency tree (0 unmet peers)
+Next: Owner completes manual check in Firefox (`npm run ext:run`) and pushes to verify CI on GitHub.
 
 ### 2026-11-21 — session 11
 Worked on: P1-T5 (Redacting logger + diagnostics ring buffer, with unit tests)
