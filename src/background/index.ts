@@ -1,6 +1,6 @@
-import { addAlarmListener } from '../platform/alarms.ts';
+import { alarmsPort } from '../platform/alarms.ts';
 
 // Top-level synchronous listener registered for MV2 event page alarms lifecycle
-addAlarmListener(() => {
+alarmsPort.onAlarm((_alarm) => {
   // no-op listener placeholder
 });

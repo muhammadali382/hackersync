@@ -7,11 +7,11 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 | Field | Value |
 |-------|-------|
 | Current phase | P1 — Scaffold & tooling |
-| Current task | P1-T4 platform/ ports with in-memory fakes for tests |
+| Current task | P1-T4 platform/ ports with in-memory fakes (implemented, awaiting owner approval) |
 | Last updated | 2026-11-21 |
-| Overall | 1 / 9 phases complete (P0 done; P1 in progress: P1-T1, P1-T2, P1-T3, P1-T4b done) |
+| Overall | 1 / 9 phases complete (P0 done; P1 in progress: P1-T1, P1-T2, P1-T3, P1-T4b done; P1-T4 implemented, awaiting approval) |
 | Blockers | none |
-| Needs from owner | none |
+| Needs from owner | approval to commit P1-T4 |
 
 ## Phase overview
 | Phase | Name | Status | Gate verified |
@@ -48,12 +48,12 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 - [x] P1-T1 Init repo: package.json, TypeScript strict, ESLint + Prettier, Vitest, lockfile *(evidence: commits 44b27a9 and b0d1a3e; package.json configured with strict scripts; tsconfig.json with strict flags; eslint.config.js and .prettierrc active; vitest.config.ts passing smoke test; tsc, eslint, vitest, prettier all clean)*
 - [x] P1-T2 Vite multi-entry build (background, content, popup, options, onboarding) + `src/manifest.ts` generator *(verifies build output only; loading in Firefox is P1-T7; committed locally as commit e6be142; evidence: manifest invariant tests passing, build output invariant tests passing, clean npm ci in temp dir, 0 vulnerabilities)*
 - [x] P1-T3 Folder skeleton per PLAN §9; ESLint import-boundary rules (core ← adapters ← background; ui limited) *(evidence: commit fd34dcb; 22 boundary tests in tests/unit/import-boundaries.test.ts passing; full layer isolation, noInlineConfig, timer restrictions, and syntax security rules verified)*
-- [ ] P1-T4 `platform/` ports with in-memory fakes for tests (storage, alarms, notifications, messaging, badge)
+- [~] P1-T4 `platform/` ports with in-memory fakes for tests (storage, alarms, notifications, messaging, badge, clock, random) *(implemented, pending owner approval; evidence: 60 contract and invariant tests passing in `tests/unit/ports-contract.test.ts` across Fake and WebExt implementations; src/ invariants verified: 0 storage.sync, 0 console.*, 0 setTimeout/setInterval; background/index.ts synchronously wired to alarmsPort; 0 boundary lint warnings)*
 - [x] P1-T4b add @types/firefox-webext-browser (types only) via D17, replace the ad-hoc `declare const browser` in src/background/index.ts, ask owner first *(evidence: commit 0d9e5c5; package installed via D17 with --before cutoff; src/platform/browser-types.d.ts deleted; tsconfig types configured; verified clean npm ci in temp dir, npm ls, npm audit --omit=dev, vitest, tsc, eslint)*
 - [ ] P1-T5 Redacting logger + diagnostics ring buffer, with unit tests
 - [ ] P1-T6 Typed message contracts (`shared/messages.ts`) validated with zod
 - [ ] P1-T7 `web-ext run` / `web-ext lint` scripts; empty add-on loads; popup placeholder renders
-- [ ] P1-T8 CI workflow (typecheck, lint, tests, build, web-ext lint, secret scan, audit); commit scripts/check-lockfile-age.mjs (node only, no deps): for each package in package-lock.json read its publish time from the registry, report any newer than the install cutoff and any resolved URL not on registry.npmjs.org; CI runs it on dependency changes
+- [ ] P1-T8 CI workflow (typecheck, lint, tests, build, web-ext lint, secret scan, audit); commit scripts/check-lockfile-age.mjs (node only, no deps): for each package in package-lock.json read its publish time from the registry, report any newer than the install cutoff and any resolved URL not on registry.npmjs.org; CI runs it on dependency changes; CI runs scripts/test-fixture-structure.ts for fixture schema & metadata validation, while test-fixture-equivalence.ts and test-identity-leak.ts skip cleanly without private/; cleanup: remove unused helper addAlarmListener from alarms.ts once all import-boundary test fixtures migrate to alarmsPort
 - [ ] P1-T9 Tailwind + design tokens (light/dark, focus ring, spacing) + base components
 - [ ] **P1 gate verified**
 
@@ -137,6 +137,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 - [ ] P7-T7 Dependency audit, license notices
 - [ ] P7-T8 Full manual smoke checklist on release Firefox
 - [ ] P7-T9 GitHub App comparison: evaluate GitHub App (fine-grained Contents read/write) vs OAuth App device flow (deferred from P0-S2)
+- [ ] P7-T10 Re-verify alarm behavior (sub-minute alarms) in a signed release build; S3 only tested a temporary add-on
 - [ ] **P7 gate verified**
 
 ## P8 — Release
@@ -191,6 +192,30 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 
 ## Session log
 Add one entry per session (newest first).
+
+### 2026-11-21 — session 10
+Worked on: Step 0 (split fixture validation into CI-safe and local-only, quality docs update, PLAN check for slug), P1-T4 (`platform/` ports with in-memory fakes)
+Done:
+- Step 0: Created `scripts/test-fixture-structure.ts` for CI-safe fixture structure and metadata validation without requiring `private/`. Updated `scripts/test-fixture-equivalence.ts` to skip cleanly with code 0 when `private/` is absent. Updated `docs/QUALITY.md` §7 step 6 and `docs/TRACKER.md` P1-T8 task description. Grepped `docs/PLAN.md` for leftover `<slug>` (0 found; all remaining occurrences are domain concept or normalization rule explanations).
+- Implemented `src/shared/ports.ts` with type-only interfaces: `StoragePort` (get/set/remove/clear/onChanged), `AlarmsPort` (create/clear/get/onAlarm), `NotificationsPort` (show/clear), `MessagingPort` (send/onMessage, with TODO for P1-T6 zod schemas), `BadgePort` (setText/setColor), `ClockPort` (now), `RandomPort` (randomId). Zero imports, zero runtime code.
+- Implemented real platform wrappers in `src/platform/`: `storage.ts` (storage.local ONLY, filtered onChanged, 0 storage.sync), `alarms.ts` (alarmsPort, top-level synchronous registration), `notifications.ts`, `messaging.ts`, `badge.ts`, `clock.ts` (systemClock), `random.ts` (systemRandom).
+- Implemented in-memory test fakes in `tests/fakes/`: `FakeStorage`, `FakeAlarms`, `FakeNotifications`, `FakeMessaging`, `FakeBadge`, `FakeClock`, `FakeRandom`, and barrel export in `tests/fakes/index.ts`.
+- Rewired `src/background/index.ts` to register its alarm listener synchronously at top level via `alarmsPort.onAlarm(...)` without raw `browser.alarms` global.
+- Created `tests/unit/ports-contract.test.ts` running 60 contract tests and security invariants proving equivalent behavior across real WebExt wrappers and in-memory fakes, plus invariants ensuring zero `storage.sync`, zero `console.*`, zero `setTimeout`/`setInterval` in platform, and verified top-level synchronous registration in `background/index.ts`.
+- Formatted all files with Prettier; verified typecheck, lint, vitest (97/97 tests passing across 6 suites), build, fixture scripts, audit, and ls.
+Verified:
+- `npm run typecheck`: clean (0 errors)
+- `npm run lint`: clean (0 warnings, 0 errors, max-warnings 0)
+- `npm run format`: clean (all files match Prettier)
+- `npm test`: 97 passed (6 test suites)
+- `npm run build`: built dist/ cleanly (IIFE background.js without module syntax)
+- `node --experimental-strip-types scripts/test-fixture-structure.ts`: passed (11/11 fixtures)
+- `node --experimental-strip-types scripts/test-fixture-security.ts`: passed (46 files)
+- `node --experimental-strip-types scripts/test-identity-leak.ts`: passed (0 leaks)
+- `node --experimental-strip-types scripts/test-fixture-equivalence.ts`: passed (11 fixtures)
+- `npm audit --omit=dev`: 0 vulnerabilities
+- `npm ls`: clean dependency tree (zero new dependencies added)
+Next: Owner approval to commit P1-T4.
 
 ### 2026-11-21 — session 9
 Worked on: P1-T4b (@types/firefox-webext-browser installation per D17), TRACKER reconciliation
