@@ -182,8 +182,8 @@ The CI workflow executes the following checks on every pull request and push to 
 3. **Linting:** `eslint . --max-warnings 0` (enforcing zero warnings, no `any` across `src/**`, and strict import boundaries).
 4. **Code style:** `prettier --check .`.
 5. **Automated tests:** `vitest run` (unit, contract, integration, component tests with coverage thresholds).
-6. **Fixture validation:** `node --experimental-strip-types scripts/test-fixture-security.ts` and `node --experimental-strip-types scripts/test-fixture-equivalence.ts`.
-   - *Note on identity leak audit:* `node --experimental-strip-types scripts/test-identity-leak.ts` is local-only; it skips cleanly when `private/` is absent (as in CI).
+6. **Fixture validation:** `node --experimental-strip-types scripts/test-fixture-security.ts` and `node --experimental-strip-types scripts/test-fixture-structure.ts` (CI-safe structural validation of all 11 fixtures and `_meta` fields; does not read `private/`).
+   - *Note on local HAR audits:* `node --experimental-strip-types scripts/test-fixture-equivalence.ts` and `node --experimental-strip-types scripts/test-identity-leak.ts` are local-only; both skip cleanly when `private/` is absent (as in CI).
 7. **Extension build:** `npm run build` (Vite multi-entry bundling and manifest generation).
 8. **Add-on validation:** `web-ext lint` (validates built extension in `dist/` against Firefox AMO requirements).
 9. **Supply-chain age check:** `node scripts/check-lockfile-age.mjs` runs on dependency changes to verify package publish ages (≥ 14 days) and official npmjs registry origins.
