@@ -7,11 +7,11 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 | Field | Value |
 |-------|-------|
 | Current phase | P1 — Scaffold & tooling |
-| Current task | P1-T4 platform/ ports with in-memory fakes (implemented, awaiting owner approval) |
+| Current task | P1-T5 Redacting logger + diagnostics ring buffer, with unit tests |
 | Last updated | 2026-11-21 |
-| Overall | 1 / 9 phases complete (P0 done; P1 in progress: P1-T1, P1-T2, P1-T3, P1-T4b done; P1-T4 implemented, awaiting approval) |
+| Overall | 1 / 9 phases complete (P0 done; P1 in progress: P1-T1, P1-T2, P1-T3, P1-T4, P1-T4b done) |
 | Blockers | none |
-| Needs from owner | approval to commit P1-T4 |
+| Needs from owner | none |
 
 ## Phase overview
 | Phase | Name | Status | Gate verified |
@@ -48,7 +48,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 - [x] P1-T1 Init repo: package.json, TypeScript strict, ESLint + Prettier, Vitest, lockfile *(evidence: commits 44b27a9 and b0d1a3e; package.json configured with strict scripts; tsconfig.json with strict flags; eslint.config.js and .prettierrc active; vitest.config.ts passing smoke test; tsc, eslint, vitest, prettier all clean)*
 - [x] P1-T2 Vite multi-entry build (background, content, popup, options, onboarding) + `src/manifest.ts` generator *(verifies build output only; loading in Firefox is P1-T7; committed locally as commit e6be142; evidence: manifest invariant tests passing, build output invariant tests passing, clean npm ci in temp dir, 0 vulnerabilities)*
 - [x] P1-T3 Folder skeleton per PLAN §9; ESLint import-boundary rules (core ← adapters ← background; ui limited) *(evidence: commit fd34dcb; 22 boundary tests in tests/unit/import-boundaries.test.ts passing; full layer isolation, noInlineConfig, timer restrictions, and syntax security rules verified)*
-- [~] P1-T4 `platform/` ports with in-memory fakes for tests (storage, alarms, notifications, messaging, badge, clock, random) *(implemented, pending owner approval; evidence: 60 contract and invariant tests passing in `tests/unit/ports-contract.test.ts` across Fake and WebExt implementations; src/ invariants verified: 0 storage.sync, 0 console.*, 0 setTimeout/setInterval; background/index.ts synchronously wired to alarmsPort; 0 boundary lint warnings)*
+- [x] P1-T4 `platform/` ports with in-memory fakes for tests (storage, alarms, notifications, messaging, badge, clock, random) *(evidence: commits `a9437d0` and `94b58f5`; type-only ports in src/shared/ports.ts; real wrappers in src/platform/; in-memory fakes in tests/fakes/; 60 contract & invariant tests in tests/unit/ports-contract.test.ts passing across fakes and real wrappers; invariants verified: storage.local only, 0 storage.sync, 0 console.*, 0 platform timers, top-level synchronous alarmsPort registration in background/index.ts, storage area isolation, and sender validation per QUALITY §4.1)*
 - [x] P1-T4b add @types/firefox-webext-browser (types only) via D17, replace the ad-hoc `declare const browser` in src/background/index.ts, ask owner first *(evidence: commit 0d9e5c5; package installed via D17 with --before cutoff; src/platform/browser-types.d.ts deleted; tsconfig types configured; verified clean npm ci in temp dir, npm ls, npm audit --omit=dev, vitest, tsc, eslint)*
 - [ ] P1-T5 Redacting logger + diagnostics ring buffer, with unit tests
 - [ ] P1-T6 Typed message contracts (`shared/messages.ts`) validated with zod
@@ -215,7 +215,7 @@ Verified:
 - `node --experimental-strip-types scripts/test-fixture-equivalence.ts`: passed (11 fixtures)
 - `npm audit --omit=dev`: 0 vulnerabilities
 - `npm ls`: clean dependency tree (zero new dependencies added)
-Next: Owner approval to commit P1-T4.
+Next: P1-T5 (Redacting logger + diagnostics ring buffer, with unit tests).
 
 ### 2026-11-21 — session 9
 Worked on: P1-T4b (@types/firefox-webext-browser installation per D17), TRACKER reconciliation
