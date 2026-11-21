@@ -329,6 +329,8 @@ TypeScript strict, React 18, Vite (multi-entry), Tailwind, zod, turndown (+ sani
 | P8 Release | Signed, listed, documented | `web-ext lint` clean, signed XPI installs on release Firefox, docs/privacy published |
 | P9 Post-v1 | Backlog | Not started until v1 is stable for 2 weeks |
 
+> **Note (Decision D21, 2026-11-21):** Task P1-T9 (Tailwind + design tokens + base components) is moved to Phase 5 as task P5-T0 so Phase 1 scaffold remains strictly focused on core infrastructure, types, ports, messaging, and CI tooling. Tailwind is not installed in Phase 1.
+
 ---
 
 ## 12. Risks

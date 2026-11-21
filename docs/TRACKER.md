@@ -7,7 +7,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 | Field | Value |
 |-------|-------|
 | Current phase | P1 — Scaffold & tooling |
-| Current task | P1-T5 Redacting logger + diagnostics ring buffer, with unit tests |
+| Current task | P1-T5 Redacting logger + diagnostics ring buffer (implemented, awaiting owner approval) |
 | Last updated | 2026-11-21 |
 | Overall | 1 / 9 phases complete (P0 done; P1 in progress: P1-T1, P1-T2, P1-T3, P1-T4, P1-T4b done) |
 | Blockers | none |
@@ -50,11 +50,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 - [x] P1-T3 Folder skeleton per PLAN §9; ESLint import-boundary rules (core ← adapters ← background; ui limited) *(evidence: commit fd34dcb; 22 boundary tests in tests/unit/import-boundaries.test.ts passing; full layer isolation, noInlineConfig, timer restrictions, and syntax security rules verified)*
 - [x] P1-T4 `platform/` ports with in-memory fakes for tests (storage, alarms, notifications, messaging, badge, clock, random) *(evidence: commits `a9437d0` and `94b58f5`; type-only ports in src/shared/ports.ts; real wrappers in src/platform/; in-memory fakes in tests/fakes/; 60 contract & invariant tests in tests/unit/ports-contract.test.ts passing across fakes and real wrappers; invariants verified: storage.local only, 0 storage.sync, 0 console.*, 0 platform timers, top-level synchronous alarmsPort registration in background/index.ts, storage area isolation, and sender validation per QUALITY §4.1)*
 - [x] P1-T4b add @types/firefox-webext-browser (types only) via D17, replace the ad-hoc `declare const browser` in src/background/index.ts, ask owner first *(evidence: commit 0d9e5c5; package installed via D17 with --before cutoff; src/platform/browser-types.d.ts deleted; tsconfig types configured; verified clean npm ci in temp dir, npm ls, npm audit --omit=dev, vitest, tsc, eslint)*
-- [ ] P1-T5 Redacting logger + diagnostics ring buffer, with unit tests
+- [~] P1-T5 Redacting logger + diagnostics ring buffer, with unit tests *(implemented, pending owner approval; evidence: 43 unit tests in tests/unit/logger.test.ts and tests/unit/diagnostics.test.ts passing; all 19 keys and value patterns redacted; 2,000-char pre-regex ReDoS cap verified under 100ms on 5MB strings; key normalization and exact vs substring rules verified including errorCode/statusCode survival; allowed SHA keys survive hex redaction; URL paths preserved while query tokens redacted; try/catch error resilience with [UNSERIALIZABLE] and active path stack DAG cycle detection verified; deep-copy snapshots and export invalid-time guard verified; immediate warn/error persistence and promise-chain write serialization verified; 0 console calls)*
 - [ ] P1-T6 Typed message contracts (`shared/messages.ts`) validated with zod
 - [ ] P1-T7 `web-ext run` / `web-ext lint` scripts; empty add-on loads; popup placeholder renders
-- [ ] P1-T8 CI workflow (typecheck, lint, tests, build, web-ext lint, secret scan, audit); commit scripts/check-lockfile-age.mjs (node only, no deps): for each package in package-lock.json read its publish time from the registry, report any newer than the install cutoff and any resolved URL not on registry.npmjs.org; CI runs it on dependency changes; CI runs scripts/test-fixture-structure.ts for fixture schema & metadata validation, while test-fixture-equivalence.ts and test-identity-leak.ts skip cleanly without private/; cleanup: remove unused helper addAlarmListener from alarms.ts once all import-boundary test fixtures migrate to alarmsPort
-- [ ] P1-T9 Tailwind + design tokens (light/dark, focus ring, spacing) + base components
+- [ ] P1-T8 CI workflow (typecheck, lint, tests, build, web-ext lint, secret scan, audit); commit scripts/check-lockfile-age.mjs (node only, no deps): for each package in package-lock.json read its publish time from the registry, report any newer than the install cutoff and any resolved URL not on registry.npmjs.org; CI runs it on dependency changes; CI runs scripts/test-fixture-structure.ts for fixture schema & metadata validation, while test-fixture-equivalence.ts and test-identity-leak.ts skip cleanly without private/; cleanup: remove unused helper addAlarmListener from alarms.ts once all import-boundary test fixtures migrate to alarmsPort; widen scripts/test-fixture-security.ts to scan src/ and tests/ (not only tests/fixtures, docs, spikes); fake secrets in tests must be built by string concatenation so the scan stays green; decide gitleaks vs the script
 - [ ] **P1 gate verified**
 
 ## P2 — GitHub integration
@@ -103,6 +102,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 ## P5 — React UI
 **Gate:** component tests + axe pass; all states designed; usability walkthrough done.
 
+- [ ] P5-T0 Tailwind + design tokens (light/dark, focus ring, spacing) + base components (moved from P1-T9 per D21)
 - [ ] P5-T1 Shared components: Button, Card, Stepper, Toast, Banner, Skeleton, EmptyState, Dialog (a11y-first)
 - [ ] P5-T2 State hooks over storage + typed messaging
 - [ ] P5-T3 Onboarding steps 1–4 incl. device-code screen, repo picker/creator, folder preview
@@ -170,6 +170,8 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 | 2026-11-11 | D17 | Package addition procedure: `npm install --legacy-peer-deps <pkg>@<exact> --before=<today-minus-14-days> --ignore-scripts` (where cutoff is today minus 14 days, computed at install time) for that command only, never in `.npmrc`. Verification in temp dir: `npm ci --ignore-scripts` without legacy-peer-deps, `npm ls` (no UNMET/invalid), lockfile publish date check, `npm audit --omit=dev`. CI runs `npm ci`, `npm ls`, `npm audit --omit=dev`. | Workaround for npm 10.9.7 Arborist `#loadPeerSet` crash on vitest optional peers during ideal-tree build, while maintaining strict peer checking project-wide and in CI. | Owner |
 | 2026-11-20 | D18 | Narrow HackerRank manifest host permission from `*://*.hackerrank.com/*` to `https://www.hackerrank.com/*` in `src/manifest.ts` | Empirical audit of all 78 `/rest/` requests across 7 private HARs (`errors.har`: 22, `history.har`: 28, `other_language.har`: 5, `partial.har`: 5, `problem_page.har`: 2, `raw-traffic.har`: 16) confirmed exclusive use of `www.hackerrank.com` over HTTPS. Zero requests used other subdomains or plain HTTP. Principle of least privilege. | Owner |
 | 2026-11-20 | D19 | Type-only domain contracts (`Settings`, `Job`, `SyncRecord`, error codes) live in `src/shared/`; `core/` contains pure logic and imports types from `shared/`; `ui/` imports only `shared/` and `platform/messaging\|storage`. Implementation deferred to P1-T6. | Clean boundary architecture: UI needs shared contracts without depending on business logic in core. | Owner |
+| 2026-11-21 | D20 | Batch authorization for remainder of Phase 1 (P1-T5 fixes, P1-T6, P1-T7, P1-T8, P1 gate prep). Local commits permitted without waiting for replies between tasks; pre-approved installs: exact zod (dependencies) and web-ext (devDependencies) under D17 conditions. Suspension ends with final report. | Owner batch authorization prompt 2026-11-21. | Owner |
+| 2026-11-21 | D21 | Move P1-T9 (Tailwind + design tokens + base components) to Phase 5 as task P5-T0. Do not install Tailwind in Phase 1. | Keep Phase 1 minimal and focused on core infrastructure and CI tooling; UI styling packages belong in Phase 5 React UI. | Owner |
 
 ## Risk log
 | ID | Risk | Status | Notes |
@@ -192,6 +194,32 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 
 ## Session log
 Add one entry per session (newest first).
+
+### 2026-11-21 — session 11
+Worked on: P1-T5 (Redacting logger + diagnostics ring buffer, with unit tests)
+Done:
+- Implemented `src/shared/logger.ts`: pure redacting logger (`createLogger`) taking injected `ClockPort` and `sink`, returning `debug`, `info`, `warn`, `error`. Zero imports from outside `src/shared/`, zero `browser` API, zero `fetch`, zero `console.*`, zero `Date.now`/`Math.random`.
+- ReDoS defense: capped strings at 2,000 characters before regex evaluation, bounding regex execution time to sub-millisecond O(1) and passing 5 MB tests in < 100 ms before applying final 500-char truncation.
+- Key normalization and precision: normalized keys (lowercase, stripped non-alphanumerics); substring matching for `token`, `secret`, `password`, `passwd`, `authorization`, `cookie`, `csrf`, `session`, `apikey`; exact matching for `code`, `body`, `email`, `username`, `login`, `hackerid`, `userid`, `devicecode`, `usercode`, `accesstoken`, `refreshtoken`. Verified `errorCode` and `statusCode` survive unredacted.
+- Useful diagnostic survival: commit/tree SHAs (40-hex and 64-hex) under allowed keys (`sha`, `oid`, `commitSha`, `treeSha`, `headSha`, `baseTreeSha`) survive hex redaction; 40-hex under `note` or in `msg` stays redacted. Restricted base64 rule (requires at least one of `+`, `=`, or mixed case with digits, and <= 2 slashes) ensuring REST URL paths pass through unchanged while query tokens are redacted.
+- Error safety and path stack: wrapped walk in try/catch emitting `_logError: '[UNSERIALIZABLE]'` on failure (throwing getters, proxy errors, unhandled structures). Replaced permanent seen set with active path stack so shared non-cyclic (DAG) objects serialize correctly without false circular markers.
+- Diagnostics ring buffer: `DiagnosticsRingBuffer` default capacity 500, deep-copy snapshots via `structuredClone`, and `export()` guarding invalid timestamps with `invalid-time` fallback.
+- Diagnostics persistence store: `DiagnosticsStore` persisting `warn` and `error` immediately while batching `debug`/`info` (threshold 25 or flush). Writes serialized through promise chain (zero timers) preventing concurrent overwrite races.
+- Updated P1-T8 task description: added security script widening to `src/` and `tests/`, test secret string concatenation requirement, and gitleaks evaluation.
+- Formatted all files with Prettier.
+Verified:
+- `npm run typecheck`: clean (0 errors)
+- `npm run lint`: clean (0 warnings, 0 errors, max-warnings 0)
+- `npm run format`: clean (all files match Prettier)
+- `npm test`: 140 passed across 8 test suites (43 tests in logger and diagnostics)
+- `npm run build`: built dist/ cleanly (IIFE bundle)
+- `node --experimental-strip-types scripts/test-fixture-structure.ts`: passed (11/11 fixtures)
+- `node --experimental-strip-types scripts/test-fixture-security.ts`: passed (46 files)
+- `node --experimental-strip-types scripts/test-identity-leak.ts`: passed (0 leaks)
+- `node --experimental-strip-types scripts/test-fixture-equivalence.ts`: passed (11 fixtures)
+- `npm audit --omit=dev`: 0 vulnerabilities
+- `npm ls`: clean dependency tree (zero new dependencies added)
+Next: Await owner approval of P1-T5 commits.
 
 ### 2026-11-21 — session 10
 Worked on: Step 0 (split fixture validation into CI-safe and local-only, quality docs update, PLAN check for slug), P1-T4 (`platform/` ports with in-memory fakes)
