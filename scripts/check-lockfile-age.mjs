@@ -325,7 +325,9 @@ export async function main() {
   const raw = await readFile(lockfilePath, 'utf8');
   const lockfile = JSON.parse(raw);
 
-  console.log(`Auditing ${lockfilePath} (${Object.keys(lockfile.packages || {}).length} entries)...`);
+  console.log(
+    `Auditing ${lockfilePath} (${Object.keys(lockfile.packages || {}).length} entries)...`
+  );
   if (before) {
     console.log(`Enforcing publish cutoff: ${before}`);
   }
