@@ -299,7 +299,7 @@ hackersync/
   "permissions": [
     "storage", "alarms", "notifications",
     "webRequest", "webRequestBlocking",
-    "*://*.hackerrank.com/*", "https://api.github.com/*", "https://github.com/*"
+    "https://www.hackerrank.com/*", "https://api.github.com/*", "https://github.com/*"
   ],
   "background": { "scripts": ["background.js"], "persistent": false },
   "content_scripts": [{ "matches": ["https://www.hackerrank.com/*"], "js": ["content.js"], "run_at": "document_idle" }],

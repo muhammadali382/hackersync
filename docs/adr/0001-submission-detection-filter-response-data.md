@@ -15,7 +15,7 @@ We evaluated two interception methods:
 ## Decision
 
 1. **Primary Mechanism: `filterResponseData` Pass-Through Interception:**
-   - In Firefox, `browser.webRequest.onBeforeRequest` with `["blocking"]` can attach a stream filter via `browser.webRequest.filterResponseData(details.requestId)` to matches of `*://*.hackerrank.com/rest/contests/*/challenges/*/submissions`.
+   - In Firefox, `browser.webRequest.onBeforeRequest` with `["blocking"]` can attach a stream filter via `browser.webRequest.filterResponseData(details.requestId)` to matches of `https://www.hackerrank.com/rest/contests/*/challenges/*/submissions` (narrowed from wildcard per Decision D18).
    - **MANDATORY PASS-THROUGH GUARDRAIL:** The stream filter MUST write incoming bytes back immediately:
      ```ts
      filter.ondata = (event) => {

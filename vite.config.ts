@@ -1,0 +1,86 @@
+import { defineConfig, type Plugin } from 'vite';
+import { resolve } from 'node:path';
+import * as fs from 'node:fs';
+import { generateManifest } from './src/manifest.ts';
+
+function extensionBuildPlugin(): Plugin {
+  return {
+    name: 'hackersync-extension-builder',
+    apply: 'build',
+    async closeBundle() {
+      if (process.env['VITE_BUILDING_EXTENSION_SCRIPTS'] === '1') {
+        return;
+      }
+      process.env['VITE_BUILDING_EXTENSION_SCRIPTS'] = '1';
+
+      try {
+        const { build } = await import('vite');
+        const distDir = resolve(process.cwd(), 'dist');
+
+        // 1. Build background.js as self-contained classic IIFE script
+        await build({
+          configFile: false,
+          build: {
+            emptyOutDir: false,
+            outDir: distDir,
+            rollupOptions: {
+              input: resolve(process.cwd(), 'src/background/index.ts'),
+              output: {
+                format: 'iife',
+                entryFileNames: 'background.js',
+                extend: true,
+              },
+            },
+          },
+        });
+
+        // 2. Build content.js as self-contained classic IIFE script
+        await build({
+          configFile: false,
+          build: {
+            emptyOutDir: false,
+            outDir: distDir,
+            rollupOptions: {
+              input: resolve(process.cwd(), 'src/content/toast.ts'),
+              output: {
+                format: 'iife',
+                entryFileNames: 'content.js',
+                extend: true,
+              },
+            },
+          },
+        });
+
+        // 3. Write manifest.json
+        const manifest = generateManifest();
+        fs.writeFileSync(
+          resolve(distDir, 'manifest.json'),
+          JSON.stringify(manifest, null, 2) + '\n',
+          'utf-8'
+        );
+      } finally {
+        delete process.env['VITE_BUILDING_EXTENSION_SCRIPTS'];
+      }
+    },
+  };
+}
+
+export default defineConfig({
+  plugins: [extensionBuildPlugin()],
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+    rollupOptions: {
+      input: {
+        popup: resolve(process.cwd(), 'popup.html'),
+        options: resolve(process.cwd(), 'options.html'),
+        onboarding: resolve(process.cwd(), 'onboarding.html'),
+      },
+      output: {
+        entryFileNames: 'assets/[name]-[hash].js',
+        chunkFileNames: 'assets/[name]-[hash].js',
+        assetFileNames: 'assets/[name]-[hash].[ext]',
+      },
+    },
+  },
+});

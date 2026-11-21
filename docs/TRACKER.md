@@ -6,18 +6,18 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 ## Status snapshot
 | Field | Value |
 |-------|-------|
-| Current phase | P0 — Discovery & spikes |
-| Current task | P0-S4 (Step 1 & 2 verified; Step 3 GraphQL STALE_DATA rerun pending with cache: 'no-store') |
-| Last updated | 2026-11-03 |
-| Overall | 0 / 9 phases complete (P0 in progress) |
+| Current phase | P1 — Scaffold & tooling |
+| Current task | P1-T2 (implemented, uncommitted pending owner review) |
+| Last updated | 2026-11-14 |
+| Overall | 1 / 9 phases complete (P0 done; P1 in progress) |
 | Blockers | none |
-| Needs from owner | Rerun Step 3 in Spike 4 popup with cache: 'no-store' to confirm STALE_DATA resolution. |
+| Needs from owner | Review P1-T2 diff and verification results. |
 
 ## Phase overview
 | Phase | Name | Status | Gate verified |
 |-------|------|--------|---------------|
-| P0 | Discovery & spikes | in progress | no |
-| P1 | Scaffold & tooling | not started | no |
+| P0 | Discovery & spikes | done | yes |
+| P1 | Scaffold & tooling | in progress | no |
 | P2 | GitHub integration | not started | no |
 | P3 | HackerRank adapter | not started | no |
 | P4 | Sync pipeline | not started | no |
@@ -46,9 +46,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 **Gate:** `web-ext lint` clean, loads in Firefox, CI green, import-boundary lint active.
 
 - [x] P1-T1 Init repo: package.json, TypeScript strict, ESLint + Prettier, Vitest, lockfile *(evidence: package.json configured with strict scripts; tsconfig.json with strict flags; eslint.config.js and .prettierrc active; vitest.config.ts passing smoke test; tsc, eslint, vitest, prettier all clean)*
-- [ ] P1-T2 Vite multi-entry build (background, content, popup, options, onboarding) + `src/manifest.ts` generator
+- [~] P1-T2 Vite multi-entry build (background, content, popup, options, onboarding) + `src/manifest.ts` generator *(verifies build output only; loading in Firefox is P1-T7; implemented, uncommitted pending owner review; evidence: manifest invariant tests passing, build output invariant tests passing, clean npm ci in temp dir, 0 vulnerabilities)*
 - [ ] P1-T3 Folder skeleton per PLAN §9; ESLint import-boundary rules (core ← adapters ← background; ui limited)
 - [ ] P1-T4 `platform/` ports with in-memory fakes for tests (storage, alarms, notifications, messaging, badge)
+- [ ] P1-T4b add @types/firefox-webext-browser (types only) via D17, replace the ad-hoc `declare const browser` in src/background/index.ts, ask owner first
 - [ ] P1-T5 Redacting logger + diagnostics ring buffer, with unit tests
 - [ ] P1-T6 Typed message contracts (`shared/messages.ts`) validated with zod
 - [ ] P1-T7 `web-ext run` / `web-ext lint` scripts; empty add-on loads; popup placeholder renders
@@ -166,6 +167,7 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 | 2026-11-01 | D14 | Reject tsx external package dependency for repository scripts; use Node 22 native `--experimental-strip-types` | Zero extra runtime dependencies or unapproved package downloads | Agent / Owner |
 | 2026-11-06 | D16 | TypeScript 6.0.3, not 7, because `typescript-eslint` 8.72.0 allows `typescript: '>=4.8.4 <6.1.0'`; revisit when `typescript-eslint` supports TypeScript 7. Install rule: all packages pinned exactly, `--before` cutoff of 14 days, `--ignore-scripts`. | Peer dependency compatibility with ESLint tooling and supply-chain hardening | Owner |
 | 2026-11-06 | D17 | Package addition procedure: `npm install --legacy-peer-deps <pkg>@<exact> --before=<today-minus-14-days> --ignore-scripts` (where cutoff is today minus 14 days, computed at install time) for that command only, never in `.npmrc`. Verification in temp dir: `npm ci --ignore-scripts` without legacy-peer-deps, `npm ls` (no UNMET/invalid), lockfile publish date check, `npm audit --omit=dev`. CI runs `npm ci`, `npm ls`, `npm audit --omit=dev`. | Workaround for npm 10.9.7 Arborist `#loadPeerSet` crash on vitest optional peers during ideal-tree build, while maintaining strict peer checking project-wide and in CI. | Owner |
+| 2026-11-14 | D18 | Narrow HackerRank manifest host permission from `*://*.hackerrank.com/*` to `https://www.hackerrank.com/*` in `src/manifest.ts` | Empirical audit of all 78 `/rest/` requests across 7 private HARs (`errors.har`: 22, `history.har`: 28, `other_language.har`: 5, `partial.har`: 5, `problem_page.har`: 2, `raw-traffic.har`: 16) confirmed exclusive use of `www.hackerrank.com` over HTTPS. Zero requests used other subdomains or plain HTTP. Principle of least privilege. | Owner |
 
 ## Risk log
 | ID | Risk | Status | Notes |
@@ -188,6 +190,30 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 
 ## Session log
 Add one entry per session (newest first).
+
+### 2026-11-14 — session 7
+Worked on: Phase 1 cleanup, remote push of commits A & B, P1-T2 (Vite multi-entry build + manifest generator)
+Done:
+- Enforced hard rule in AGENT_SPEC §3 rejecting `npx`/`npm exec` for undeclared packages and requiring `node --experimental-strip-types` (Decision D14).
+- Added Task P3-T1b to TRACKER for REST challenge details fixture & primary source selection.
+- Verified clean status and pushed `main` to `origin` (commits 6100557, 44b27a9, b0d1a3e).
+- Declared `vite@8.3.5` as direct devDependency per D17 (`--legacy-peer-deps`, exact pin, `--before=2026-10-31`, `--ignore-scripts`).
+- Implemented `src/manifest.ts` pure generator function for MV2 manifest per PLAN §9 with gecko ID `hackersync@muhammadali.dev` and TODO marker for `data_collection_permissions`.
+- Implemented stub sources: `src/background/index.ts` with top-level alarm listener; `src/content/toast.ts` empty module; plain heading stubs in `src/ui/popup/`, `src/ui/options/`, `src/ui/onboarding/`.
+- Created HTML entry pages (`popup.html`, `options.html`, `onboarding.html`) with zero inline scripts and zero remote URLs.
+- Configured `vite.config.ts` with `hackersync-extension-builder` plugin compiling background and content scripts as self-contained classic IIFE scripts (no top-level import/export) and generating `dist/manifest.json`.
+- Added unit tests: `tests/unit/manifest.test.ts` (manifest invariants) and `tests/unit/build.test.ts` (build output invariants, no top-level import/export, no eval/new Function).
+- Verified typecheck, lint, prettier, full vitest suite (14 tests passed), `vite build`, `npm ls`, and `npm audit --omit=dev`.
+Verified:
+- `npx tsc --noEmit`: 0 errors
+- `npx eslint .`: 0 errors, 0 warnings
+- `npx prettier --check .`: all files match
+- `npx vitest run`: 14 passed across 4 test files
+- `npx vite build`: successfully built all pages and scripts into `dist/`
+- `npm ls`: 0 unmet dependencies
+- `npm audit --omit=dev`: 0 vulnerabilities
+- `npm ci --ignore-scripts` in clean temp dir: passed
+Next: Owner review of P1-T2 diff; proceed to P1-T3 (folder skeleton and ESLint import boundaries).
 
 ### 2026-11-06 — session 6
 Worked on: P1-T1 (Scaffold and tooling initialization)
