@@ -90,7 +90,7 @@ describe('ESLint Architecture and Import Boundary Rules', () => {
 
     it('fails when ui imports forbidden platform modules (e.g. platform/alarms or platform/messaging-evil)', async () => {
       const codeAlarms =
-        "import { addAlarmListener } from '../../platform/alarms.ts';\nconsole.log(addAlarmListener);\n";
+        "import { alarmsPort } from '../../platform/alarms.ts';\nconsole.log(alarmsPort);\n";
       const { errors: alarmsErrors } = await lintSnippet(codeAlarms, 'src/ui/popup/index.ts');
       expect(alarmsErrors.length).toBeGreaterThan(0);
       expect(
@@ -116,7 +116,7 @@ describe('ESLint Architecture and Import Boundary Rules', () => {
 
     it('fails when adapters import from platform', async () => {
       const code =
-        "import { addAlarmListener } from '../../platform/alarms.ts';\nconsole.log(addAlarmListener);\n";
+        "import { alarmsPort } from '../../platform/alarms.ts';\nconsole.log(alarmsPort);\n";
       const { errors } = await lintSnippet(code, 'src/adapters/github/committer.ts');
       expect(errors.length).toBeGreaterThan(0);
       expect(
@@ -184,7 +184,7 @@ describe('ESLint Architecture and Import Boundary Rules', () => {
 
     it('fails when content imports from platform', async () => {
       const code =
-        "import { addAlarmListener } from '../platform/alarms.ts';\nconsole.log(addAlarmListener);\n";
+        "import { alarmsPort } from '../platform/alarms.ts';\nconsole.log(alarmsPort);\n";
       const { errors } = await lintSnippet(code, 'src/content/toast.ts');
       expect(errors.length).toBeGreaterThan(0);
       expect(
@@ -295,7 +295,7 @@ describe('ESLint Architecture and Import Boundary Rules', () => {
 
     it('allows background to import from platform', async () => {
       const code =
-        "import { addAlarmListener } from '../platform/alarms.ts';\naddAlarmListener(() => {});\n";
+        "import { alarmsPort } from '../platform/alarms.ts';\nalarmsPort.onAlarm(() => {});\n";
       const { errors } = await lintSnippet(code, 'src/background/scheduler.ts');
       expect(errors).toEqual([]);
     });

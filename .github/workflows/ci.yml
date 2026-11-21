@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint, Test & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies (clean, scripts disabled)
+        run: npm ci --ignore-scripts
+
+      - name: Verify dependency tree integrity
+        run: npm ls
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check code formatting
+        run: npm run format
+
+      - name: Run automated test suite
+        run: npm test
+
+      - name: Build WebExtension
+        run: npm run build
+
+      - name: Validate add-on with web-ext lint
+        run: npm run ext:lint
+
+      - name: Verify lockfile package age and registry origin
+        run: |
+          CUTOFF=$(date -u -d "14 days ago" +"%Y-%m-%dT%H:%M:%SZ")
+          node scripts/check-lockfile-age.mjs --before="$CUTOFF"
+
+      - name: Validate fixture structure and privacy
+        run: node --experimental-strip-types scripts/test-fixture-structure.ts
+
+      - name: Repository secret pattern audit
+        run: node --experimental-strip-types scripts/test-fixture-security.ts
+
+      - name: Production dependency security audit
+        run: npm audit --omit=dev
+
+      - name: Full dependency security report (non-blocking per Risk R5)
+        run: npm audit || true
+        continue-on-error: true

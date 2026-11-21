@@ -37,7 +37,3 @@ export class WebExtAlarms implements AlarmsPort {
 }
 
 export const alarmsPort: AlarmsPort = new WebExtAlarms();
-
-export function addAlarmListener(callback: AlarmListener): () => void {
-  return alarmsPort.onAlarm(callback);
-}
