@@ -8,8 +8,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 |-------|-------|
 | Current phase | P1 — Scaffold & tooling |
 | Current task | P1-T4 platform/ ports with in-memory fakes for tests |
-| Last updated | 2026-11-20 |
-| Overall | 1 / 9 phases complete (P0 done; P1 in progress: P1-T1, P1-T2, P1-T3 done) |
+| Last updated | 2026-11-21 |
+| Overall | 1 / 9 phases complete (P0 done; P1 in progress: P1-T1, P1-T2, P1-T3, P1-T4b done) |
 | Blockers | none |
 | Needs from owner | none |
 
@@ -45,15 +45,15 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 ## P1 — Scaffold & tooling
 **Gate:** `web-ext lint` clean, loads in Firefox, CI green, import-boundary lint active.
 
-- [x] P1-T1 Init repo: package.json, TypeScript strict, ESLint + Prettier, Vitest, lockfile *(evidence: package.json configured with strict scripts; tsconfig.json with strict flags; eslint.config.js and .prettierrc active; vitest.config.ts passing smoke test; tsc, eslint, vitest, prettier all clean)*
+- [x] P1-T1 Init repo: package.json, TypeScript strict, ESLint + Prettier, Vitest, lockfile *(evidence: commits 44b27a9 and b0d1a3e; package.json configured with strict scripts; tsconfig.json with strict flags; eslint.config.js and .prettierrc active; vitest.config.ts passing smoke test; tsc, eslint, vitest, prettier all clean)*
 - [x] P1-T2 Vite multi-entry build (background, content, popup, options, onboarding) + `src/manifest.ts` generator *(verifies build output only; loading in Firefox is P1-T7; committed locally as commit e6be142; evidence: manifest invariant tests passing, build output invariant tests passing, clean npm ci in temp dir, 0 vulnerabilities)*
-- [x] P1-T3 Folder skeleton per PLAN §9; ESLint import-boundary rules (core ← adapters ← background; ui limited) *(evidence: 22 boundary tests in tests/unit/import-boundaries.test.ts passing; full layer isolation, noInlineConfig, timer restrictions, and syntax security rules verified)*
+- [x] P1-T3 Folder skeleton per PLAN §9; ESLint import-boundary rules (core ← adapters ← background; ui limited) *(evidence: commit fd34dcb; 22 boundary tests in tests/unit/import-boundaries.test.ts passing; full layer isolation, noInlineConfig, timer restrictions, and syntax security rules verified)*
 - [ ] P1-T4 `platform/` ports with in-memory fakes for tests (storage, alarms, notifications, messaging, badge)
-- [ ] P1-T4b add @types/firefox-webext-browser (types only) via D17, replace the ad-hoc `declare const browser` in src/background/index.ts, ask owner first
+- [x] P1-T4b add @types/firefox-webext-browser (types only) via D17, replace the ad-hoc `declare const browser` in src/background/index.ts, ask owner first *(evidence: commit 0d9e5c5; package installed via D17 with --before cutoff; src/platform/browser-types.d.ts deleted; tsconfig types configured; verified clean npm ci in temp dir, npm ls, npm audit --omit=dev, vitest, tsc, eslint)*
 - [ ] P1-T5 Redacting logger + diagnostics ring buffer, with unit tests
 - [ ] P1-T6 Typed message contracts (`shared/messages.ts`) validated with zod
 - [ ] P1-T7 `web-ext run` / `web-ext lint` scripts; empty add-on loads; popup placeholder renders
-- [ ] P1-T8 CI workflow (typecheck, lint, tests, build, web-ext lint, secret scan, audit)
+- [ ] P1-T8 CI workflow (typecheck, lint, tests, build, web-ext lint, secret scan, audit); commit scripts/check-lockfile-age.mjs (node only, no deps): for each package in package-lock.json read its publish time from the registry, report any newer than the install cutoff and any resolved URL not on registry.npmjs.org; CI runs it on dependency changes
 - [ ] P1-T9 Tailwind + design tokens (light/dark, focus ring, spacing) + base components
 - [ ] **P1 gate verified**
 
@@ -166,15 +166,15 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 | 2026-10-31 | D13 | Bulk import of past solutions remains in v1 | Full backfill capability from first release | Owner |
 | 2026-11-01 | D14 | Reject tsx external package dependency for repository scripts; use Node 22 native `--experimental-strip-types` | Zero extra runtime dependencies or unapproved package downloads | Agent / Owner |
 | 2026-11-06 | D16 | TypeScript 6.0.3, not 7, because `typescript-eslint` 8.72.0 allows `typescript: '>=4.8.4 <6.1.0'`; revisit when `typescript-eslint` supports TypeScript 7. Install rule: all packages pinned exactly, `--before` cutoff of 14 days, `--ignore-scripts`. | Peer dependency compatibility with ESLint tooling and supply-chain hardening | Owner |
-| 2026-11-06 | D17 | Package addition procedure: `npm install --legacy-peer-deps <pkg>@<exact> --before=<today-minus-14-days> --ignore-scripts` (where cutoff is today minus 14 days, computed at install time) for that command only, never in `.npmrc`. Verification in temp dir: `npm ci --ignore-scripts` without legacy-peer-deps, `npm ls` (no UNMET/invalid), lockfile publish date check, `npm audit --omit=dev`. CI runs `npm ci`, `npm ls`, `npm audit --omit=dev`. | Workaround for npm 10.9.7 Arborist `#loadPeerSet` crash on vitest optional peers during ideal-tree build, while maintaining strict peer checking project-wide and in CI. | Owner |
-| 2026-11-14 | D18 | Narrow HackerRank manifest host permission from `*://*.hackerrank.com/*` to `https://www.hackerrank.com/*` in `src/manifest.ts` | Empirical audit of all 78 `/rest/` requests across 7 private HARs (`errors.har`: 22, `history.har`: 28, `other_language.har`: 5, `partial.har`: 5, `problem_page.har`: 2, `raw-traffic.har`: 16) confirmed exclusive use of `www.hackerrank.com` over HTTPS. Zero requests used other subdomains or plain HTTP. Principle of least privilege. | Owner |
+| 2026-11-11 | D17 | Package addition procedure: `npm install --legacy-peer-deps <pkg>@<exact> --before=<today-minus-14-days> --ignore-scripts` (where cutoff is today minus 14 days, computed at install time) for that command only, never in `.npmrc`. Verification in temp dir: `npm ci --ignore-scripts` without legacy-peer-deps, `npm ls` (no UNMET/invalid), lockfile publish date check, `npm audit --omit=dev`. CI runs `npm ci`, `npm ls`, `npm audit --omit=dev`. | Workaround for npm 10.9.7 Arborist `#loadPeerSet` crash on vitest optional peers during ideal-tree build, while maintaining strict peer checking project-wide and in CI. | Owner |
+| 2026-11-20 | D18 | Narrow HackerRank manifest host permission from `*://*.hackerrank.com/*` to `https://www.hackerrank.com/*` in `src/manifest.ts` | Empirical audit of all 78 `/rest/` requests across 7 private HARs (`errors.har`: 22, `history.har`: 28, `other_language.har`: 5, `partial.har`: 5, `problem_page.har`: 2, `raw-traffic.har`: 16) confirmed exclusive use of `www.hackerrank.com` over HTTPS. Zero requests used other subdomains or plain HTTP. Principle of least privilege. | Owner |
 | 2026-11-20 | D19 | Type-only domain contracts (`Settings`, `Job`, `SyncRecord`, error codes) live in `src/shared/`; `core/` contains pure logic and imports types from `shared/`; `ui/` imports only `shared/` and `platform/messaging\|storage`. Implementation deferred to P1-T6. | Clean boundary architecture: UI needs shared contracts without depending on business logic in core. | Owner |
 
 ## Risk log
 | ID | Risk | Status | Notes |
 |----|------|--------|-------|
 | R1 | HackerRank API drift | open | Mitigation in PLAN §12 |
-| R2 | Submit response unreadable via filterResponseData | open | Covered by P0-S1 (ADR-001 polling fallback proposed) |
+| R2 | Submit response unreadable via filterResponseData | closed | Covered by P0-S1: submit response IS readable; S1 captured the stream on Firefox 158.0.1; ADR-0001 accepted with caveat (polling fallback retained for resilience) |
 | R3 | Assessment code leakage | open | Assessment guard + private default |
 | R4 | OAuth scope breadth | open | Covered by P0-S2 (ADR-002 clear disclosure + private default) |
 | R5 | minimatch ReDoS (GHSA-g3hv-75wg-m249) in dev tooling via eslint/typescript-eslint | accepted | Accepted for dev tooling only (no untrusted input reaches minimatch); revisit when upstream eslint/typescript-eslint updates; CI gates hard on `npm audit --omit=dev`, full audit non-blocking report |
@@ -191,6 +191,17 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 
 ## Session log
 Add one entry per session (newest first).
+
+### 2026-11-21 — session 9
+Worked on: P1-T4b (@types/firefox-webext-browser installation per D17), TRACKER reconciliation
+Done:
+- Installed `@types/firefox-webext-browser@143.0.1` per D17 procedure (`--legacy-peer-deps`, `--before=2026-11-07T07:47:18.000Z`, `--ignore-scripts`).
+- Removed `src/platform/browser-types.d.ts` and added package to `tsconfig.json` `compilerOptions.types`.
+- Verified D17 criteria in isolated clean temp directory (`/tmp/tmp.f6MlkaYouQ`): `npm ci --ignore-scripts` without `--legacy-peer-deps` passed in 8s; `npm ls` clean; `npm audit --omit=dev` reported 0 vulnerabilities.
+- Verified test suite: 37/37 tests pass across 5 test suites (`vitest run`), `tsc --noEmit` clean, `eslint . --max-warnings 0` clean, `prettier --check .` clean, `vite build` clean.
+- Committed P1-T4b as commit `0d9e5c5`.
+- Added `scripts/check-lockfile-age.mjs` requirement to P1-T8 task description in TRACKER.
+Next: P1-T4 (`platform/` ports with in-memory fakes for tests).
 
 ### 2026-11-20 — session 8
 Worked on: P1-T2 commit finalization, P1-T3 folder skeleton & ESLint import-boundary rules
@@ -220,7 +231,7 @@ Decisions:
 - P1-T3 implemented and boundary rules verified with programmatic test suite; awaiting owner approval to commit.
 Next: Owner approval to commit P1-T3, then proceed to P1-T4 (`platform/` ports with in-memory fakes).
 
-### 2026-11-14 — session 7
+### 2026-11-11 — session 7
 Worked on: Phase 1 cleanup, remote push of commits A & B, P1-T2 (Vite multi-entry build + manifest generator)
 Done:
 - Enforced hard rule in AGENT_SPEC §3 rejecting `npx`/`npm exec` for undeclared packages and requiring `node --experimental-strip-types` (Decision D14).

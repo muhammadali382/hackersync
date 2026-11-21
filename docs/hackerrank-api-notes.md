@@ -132,19 +132,24 @@ The following behaviors were **not** captured in any recorded traffic and must N
 3. **Full Language Map (UNKNOWN):**
    - Only 4 language IDs have been observed (`pypy3`, `cpp`, `cpp14`, `cpp20`). IDs for Python 2/3 (non-pypy), Java, C#, Go, Rust, Kotlin, Swift, Ruby, SQL dialects, etc., have not been recorded.
    - *Design mandate:* Unrecognized language IDs must map to `.txt` and emit a diagnostics log warning.
-4. **CSRF Token Requirement for Background Fetch (OBSERVED / FALLBACK ONLY):**
+4. **Rate Limits & Throttling (UNKNOWN):**
+   - HackerRank rate limits, HTTP status codes on throttle (429 vs 403), and retry headers (`Retry-After`) have not been observed.
+   - *Design mandate:* Conservative polling intervals with exponential backoff and jitter.
+5. **Editorial & Solution Unlock Endpoints (UNKNOWN):**
+   - `is_editorial_available` and `is_solution_unlocked` are present in `detail`, but editorial REST payload shapes remain unrecorded.
+
+---
+
+## 8a. Resolved since Phase 0 (OBSERVED, one session)
+
+1. **CSRF Token Requirement for Background Fetch (OBSERVED / FALLBACK ONLY):**
    - Single-submission GET and global history GET work with cookies only (observed, one session, one date: 2026-11-03, Firefox 158.0.1). No `x-csrf-token` header was required or sent to obtain HTTP 200 responses.
    - *Design mandate:* Background fetch sends cookie credentials (`credentials: "include"`). CSRF token capture via `webRequest.onBeforeSendHeaders` is a fallback only.
-5. **Standalone REST Challenge Details Endpoint (OBSERVED, with caveat):**
+2. **Standalone REST Challenge Details Endpoint (OBSERVED, with caveat):**
    - `GET /rest/contests/master/challenges/{slug}/` exists and returns `{ model, status: true }`.
    - *Evidence:* Observed in `history.har` entry 56 (`GET https://www.hackerrank.com/rest/contests/master/challenges/py-if-else/`).
    - *Shape comparison:* `model` contains 140 keys, including all key fields: `body_html`, `difficulty_name`, `track`, and `languages` are present. It shares 91 keys with `challenge-details.json` (100 keys); differences are language-specific starter template variations (49 extra templates in `model` vs 9 in `challenge-details.json`).
    - *Caveat:* Single-session observation; `history.har` was modified after recording (see Section 9). The adapter should support both embedded HTML initial-state parsing and REST endpoint fetching.
-6. **Rate Limits & Throttling (UNKNOWN):**
-   - HackerRank rate limits, HTTP status codes on throttle (429 vs 403), and retry headers (`Retry-After`) have not been observed.
-   - *Design mandate:* Conservative polling intervals with exponential backoff and jitter.
-7. **Editorial & Solution Unlock Endpoints (UNKNOWN):**
-   - `is_editorial_available` and `is_solution_unlocked` are present in `detail`, but editorial REST payload shapes remain unrecorded.
 
 ---
 

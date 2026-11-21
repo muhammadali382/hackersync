@@ -12,7 +12,7 @@
 
 ### Goals
 - G1. Automatic push on Accepted submission, one clean commit per problem.
-- G2. Output per problem: a code file (`Solution.<ext>`) and a `README.md` directly in `<slug>/` (or `<name_dir>/<slug>/` if configured).
+- G2. Output per problem: a code file (`Solution.<ext>`) and a `README.md` directly in `<folder>/` (or `<name_dir>/<folder>/` if configured), where `<folder>` is the normalized slug per D15.
 - G3. No backend, no third-party sync service, no secrets shipped in the extension.
 - G4. Firefox first (Firefox-specific APIs allowed and encouraged).
 - G5. React-based UI with a polished onboarding, popup and settings experience.
@@ -25,7 +25,7 @@
 
 ### Assumptions (confirm with the owner if any is wrong)
 - "Frontend on React for web" means the extension UI (popup, options, onboarding) is built with React. A separate hosted website is out of scope.
-- The `<name_dir>` is an optional user setting; default is empty (problems placed directly at the repo root: `<slug>/`).
+- The `<name_dir>` is an optional user setting; default is empty (problems placed directly at the repo root: `<folder>/`, where `<folder>` is the normalized slug per D15).
 - The owner will register the GitHub OAuth App themselves (the agent cannot).
 
 ---
@@ -57,7 +57,7 @@ Zero-config after onboarding. Never block the user's HackerRank work. Always tel
    1. Welcome + what it does + privacy summary (what is read, where it goes).
    2. Connect GitHub: show device code + "Open GitHub" button, live polling state, expiry countdown, retry.
    3. Choose repo: pick existing / create new (default private) + branch. Show a plain-language warning if public.
-   4. Folder & preferences: `name_dir` setting (default empty: repo root), README options, live **preview** of the resulting tree (`<slug>/Solution.<ext>`) and commit message. Finish → optional "Import past solutions".
+   4. Folder & preferences: `name_dir` setting (default empty: repo root), README options, live **preview** of the resulting tree (`<folder>/Solution.<ext>`) and commit message. Finish → optional "Import past solutions".
 2. **Popup (320–360 px)**: status header (Connected as @user → repo/branch), pause toggle, "Sync now / Import", last 5 syncs (title, language, time, link to commit), queue/attention banner with one-click action.
 3. **Options (full tab)**: Account, Repository, Output (templates with preview), Behavior (assessment guard, include statement, languages to skip), Advanced (diagnostics export, reset data), About/privacy.
 4. **In-page toast** on hackerrank.com (Shadow DOM so site CSS cannot interfere): "✓ Synced *Two Sum* to GitHub" with "View commit". States: syncing, success, queued, needs attention. Auto-dismiss, dismissable, `aria-live="polite"`.
@@ -210,11 +210,11 @@ All fixtures are sanitized recordings stored in `tests/fixtures/hackerrank/` (se
 ### Folder layout (D15)
 Problems are placed directly at the repository root by default (or under `<name_dir>/` if the optional setting is configured; default is empty):
 ```
-<slug>/
+<folder>/
   Solution.<ext>
   README.md
 ```
-(If `name_dir` is configured: `<name_dir>/<slug>/Solution.<ext>` and `<name_dir>/<slug>/README.md`.)
+(If `name_dir` is configured: `<name_dir>/<folder>/Solution.<ext>` and `<name_dir>/<folder>/README.md`.)
 
 Rules:
 - **Folder name:** HackerRank problem slug, normalized to safe folder format:
@@ -349,6 +349,6 @@ TypeScript strict, React 18, Vite (multi-entry), Tailwind, zod, turndown (+ sani
 ## 13. Open questions for the owner
 1. Final add-on name and `gecko.id` domain.
 2. Who registers the GitHub OAuth App (owner) and what is its client id?
-3. Default folder template: flat `{slug}` or grouped by domain `{domain}/{slug}`? (Resolved: D15 flat `<slug>/` at repo root; `name_dir` setting default empty).
+3. Default folder template: flat `{slug}` or grouped by domain `{domain}/{slug}`? (Resolved: D15 flat `<folder>/` at repo root, where `<folder>` is the normalized slug; `name_dir` setting default empty).
 4. Is a bulk import of *all* history required for v1, or can it follow in v1.1?
 5. Listed on AMO or self-distributed (unlisted)?

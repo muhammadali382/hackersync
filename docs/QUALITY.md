@@ -176,10 +176,22 @@ Run at every phase gate that touches runtime behavior, and before release.
 ---
 
 ## 7. CI pipeline (`.github/workflows/ci.yml`)
-1. Install (lockfile frozen) → typecheck → lint (incl. import boundaries) → unit/contract/integration/component tests with coverage thresholds.
-2. Build → `web-ext lint` → build test (dev flag absent, no `eval`, size budget) → secret scan → `npm audit`.
-3. Nightly: Firefox e2e vs mock servers.
-4. Release job (manual): build → `web-ext sign` with AMO credentials from CI secrets → attach XPI to release.
+The CI workflow executes the following checks on every pull request and push to `main`:
+1. **Dependency integrity:** `npm ci --ignore-scripts` followed by `npm ls` (verifying clean dependency tree with zero unmet peers).
+2. **Typecheck:** `tsc --noEmit`.
+3. **Linting:** `eslint . --max-warnings 0` (enforcing zero warnings, no `any` across `src/**`, and strict import boundaries).
+4. **Code style:** `prettier --check .`.
+5. **Automated tests:** `vitest run` (unit, contract, integration, component tests with coverage thresholds).
+6. **Fixture validation:** `node --experimental-strip-types scripts/test-fixture-security.ts` and `node --experimental-strip-types scripts/test-fixture-equivalence.ts`.
+   - *Note on identity leak audit:* `node --experimental-strip-types scripts/test-identity-leak.ts` is local-only; it skips cleanly when `private/` is absent (as in CI).
+7. **Extension build:** `npm run build` (Vite multi-entry bundling and manifest generation).
+8. **Add-on validation:** `web-ext lint` (validates built extension in `dist/` against Firefox AMO requirements).
+9. **Supply-chain age check:** `node scripts/check-lockfile-age.mjs` runs on dependency changes to verify package publish ages (≥ 14 days) and official npmjs registry origins.
+10. **Security & audit gates:**
+    - `npm audit --omit=dev`: hard blocking gate (zero vulnerabilities tolerated in production dependencies).
+    - Full `npm audit`: non-blocking report (due to accepted Risk R5 minimatch ReDoS in dev tooling).
+11. **Nightly:** Firefox e2e vs mock servers.
+12. **Release job (manual):** build → `web-ext sign` with AMO credentials from CI secrets → attach XPI to release.
 
 Performance budgets: popup JS ≤ 250 KB gzip, background ≤ 150 KB gzip, popup interactive < 150 ms from cache, sync pipeline overhead (excluding network) < 50 ms.
 

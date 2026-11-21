@@ -1,3 +1,5 @@
+> Historical: P0 spike test guide, spikes concluded.
+
 # HackerSync Spikes: 1-Page Test Guide (S3, S1, S2)
 
 > **Hard Rules**: No client secrets. Tokens are saved strictly in `storage.local` and never printed or logged. No scripted HackerRank traffic (user session only). Spikes never alter page traffic.

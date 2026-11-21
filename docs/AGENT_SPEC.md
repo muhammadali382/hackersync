@@ -18,20 +18,28 @@ If two documents conflict, stop and ask. If the owner's instruction conflicts wi
 ## 3. Authority
 
 ### You may, without asking
-- Create and edit files inside the project repo.
-- Install dev dependencies that are well-known, maintained, and listed in `PLAN.md` §10 (anything else: ask first, note it in the decision log).
-- Run build, lint, test, and `web-ext` commands locally.
+- Create and edit source files inside the project repo.
+- Run build, lint, test, and `web-ext` commands locally via declared `package.json` scripts or `node`.
 - Refactor within the architecture boundaries.
-- Update `TRACKER.md` and docs.
+- Update `TRACKER.md` and documentation files.
 
 ### You must ask first
-- Adding a new runtime dependency or any manifest permission.
+- Adding, updating, or removing ANY dependency (runtime or dev): all additions must use the Decision D17 procedure and require explicit owner approval beforehand.
+- Adding any manifest permission.
 - Changing a decision in `PLAN.md` §2, the data model, or public message contracts.
 - Anything that contacts the real HackerRank or real GitHub with the owner's credentials.
-- Deleting or renaming more than a handful of files, or rewriting git history.
-- Deviating from a phase's exit gate or skipping a task.
+- Pushing to any remote git repository (never push without explicit owner OK).
+- Any git history rewriting, including `git commit --amend`, rebase, reset, or any `git checkout`, `git restore`, or `git clean` command that discards uncommitted or committed changes.
+- Deleting or renaming files, or skipping a task or phase gate.
 
 ### You must never
+- Run `git commit --amend`, rebase, reset, or any checkout/restore/clean that discards changes without explicit owner permission.
+- Push to remote without explicit owner approval.
+- Stage changes broadly (`git add .`, `git add -A`); always stage explicit file paths.
+- Commit with anything other than the repo-local noreply author identity (`users.noreply.github.com`).
+- Modify, rewrite, or write to `private/*.har`; all files in `private/` are strictly read-only; never print or log raw identity values (names, emails, user IDs, usernames, tokens).
+- Run `npx` or `npm exec` for any package; run scripts strictly through `node` (with `--experimental-strip-types` for TypeScript scripts) or declared `package.json` scripts (Decision D14).
+- Install any dependency without owner approval and without following the D17 procedure.
 - Commit secrets, tokens, cookies, raw HAR files, or real user data.
 - Use the owner's real token or session in automated tests or CI.
 - Hit HackerRank or GitHub from tests (use fixtures and mocks).
@@ -39,8 +47,8 @@ If two documents conflict, stop and ask. If the owner's instruction conflicts wi
 - Add telemetry, analytics, remote code, or `eval`.
 - Weaken a guardrail (private default, assessment guard, no force-push, path safety, redaction) to make a test pass.
 - Mark a task done without verification evidence.
+- Report "pass" while any command or script fails.
 - Fabricate test results, coverage numbers, or "it works" claims. If you could not run something, say exactly that.
-- Run `npx` or `npm exec` for any package that is not declared in `package.json`; repository scripts run strictly with `node --experimental-strip-types` (Decision D14).
 - State a version release date or any other fact without a lookup in the same session.
 
 ## 4. Working loop (every session)
@@ -51,7 +59,7 @@ If two documents conflict, stop and ask. If the owner's instruction conflicts wi
 5. **Implement the smallest slice** that satisfies the task. Keep functions small, types strict, side effects behind ports.
 6. **Verify:** run typecheck, lint, the relevant tests, and (for runtime changes) `web-ext lint` and the relevant smoke steps. Capture the actual command output summary.
 7. **Update `TRACKER.md`:** check the task, add evidence (test names / command results), log decisions, risks, new open questions, and the session log entry.
-8. **Report** to the owner in the format in §7. Then continue to the next task unless a stop condition (§6) applies.
+8. **Report and stop:** report to the owner in the format in §7, showing raw command output and the full checks table. Stop after each task and wait for owner approval before committing or proceeding to the next task.
 
 Small, reviewable increments: one task ≈ one commit. Do not bundle unrelated changes.
 
@@ -62,6 +70,7 @@ A task is complete only if **all** apply:
 - If runtime behavior changed: `web-ext lint` passes and the extension loads; relevant manual smoke steps are listed for the owner or run if you have a browser available.
 - Guardrails in `QUALITY.md` §4 are respected (state which ones were relevant).
 - Docs and `TRACKER.md` updated.
+- Every report must show RAW command output plus one table of EVERY check run, failures included; never report "pass" while a script fails.
 If you cannot run a check (no browser, no network), mark the task **"implemented, unverified"** in the tracker with the exact missing step. Do not mark it done.
 
 ## 6. Stop-and-ask conditions
@@ -74,15 +83,26 @@ Stop and ask the owner when:
 - You are about to exceed scope (new feature not in the plan).
 
 ## 7. Reporting format
-After each task or at the end of a session, report concisely:
+After each task or at the end of a session, always provide:
+1. **Raw verification output:** un-truncated / un-condensed command output from all verification steps.
+2. **Checks table:** a comprehensive table listing EVERY check executed, its exact command, and its status (including any failures; never mark "pass" if a script failed):
+   | Check | Command | Result |
+   |-------|---------|--------|
+   | Types | `npm run typecheck` | pass |
+   | Lint | `npm run lint` | pass |
+   | Tests | `npm test` | pass |
+   | Style | `npm run format` | pass |
+   | Build | `npm run build` | pass |
+3. **Structured report:**
 ```
 Task: <ID + title>        Status: done | implemented-unverified | blocked
-Changed: <files / modules>
-Verified: <commands run + result, tests added>
+Changed: <explicit file paths>
+Verified: <raw output summary + checks table>
 Guardrails touched: <which, how respected>
 Decisions / risks: <new or changed>
-Next: <next task ID>        Needs from owner: <anything, or "nothing">
+Next: <next task ID>        Needs from owner: <approval to commit, etc.>
 ```
+Stop after reporting each task and wait for owner approval.
 Be honest and specific. Say what you did not do.
 
 ## 8. Engineering standards
