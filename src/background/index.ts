@@ -1,12 +1,6 @@
-declare const browser: {
-  alarms: {
-    onAlarm: {
-      addListener(callback: (alarm: { name: string }) => void): void;
-    };
-  };
-};
+import { addAlarmListener } from '../platform/alarms.ts';
 
 // Top-level synchronous listener registered for MV2 event page alarms lifecycle
-browser.alarms.onAlarm.addListener(() => {
+addAlarmListener(() => {
   // no-op listener placeholder
 });
