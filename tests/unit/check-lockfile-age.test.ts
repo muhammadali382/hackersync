@@ -145,7 +145,9 @@ describe('scripts/check-lockfile-age.mjs', () => {
 
     expect(result.ok).toBe(false);
     expect(result.errors.length).toBe(1);
-    expect(result.errors[0]).toContain('Package beta@2.0.0 was published at 2026-11-15T00:00:00.000Z, which is NEWER');
+    expect(result.errors[0]).toContain(
+      'Package beta@2.0.0 was published at 2026-11-15T00:00:00.000Z, which is NEWER'
+    );
   });
 
   it('retries transient failures up to maxRetries', async () => {

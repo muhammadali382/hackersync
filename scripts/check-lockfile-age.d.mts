@@ -45,7 +45,10 @@ export interface VerifyOptions {
 export const httpsAgent: Agent;
 
 export function extractPackagesFromLockfile(lockfile: {
-  packages?: Record<string, { name?: string; version?: string; link?: boolean; resolved?: string; integrity?: string }>;
+  packages?: Record<
+    string,
+    { name?: string; version?: string; link?: boolean; resolved?: string; integrity?: string }
+  >;
 }): LockfilePackage[];
 
 export function validatePackageOrigin(pkg: LockfilePackage): string[];
@@ -74,7 +77,12 @@ export function runWithConcurrency<T, R>(
 ): Promise<Array<R | { error: unknown }>>;
 
 export function verifyLockfile(
-  lockfile: { packages?: Record<string, { name?: string; version?: string; link?: boolean; resolved?: string; integrity?: string }> },
+  lockfile: {
+    packages?: Record<
+      string,
+      { name?: string; version?: string; link?: boolean; resolved?: string; integrity?: string }
+    >;
+  },
   options?: VerifyOptions
 ): Promise<VerificationResult>;
 
