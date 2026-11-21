@@ -58,7 +58,7 @@ Small, reviewable increments: one task ≈ one commit. Do not bundle unrelated c
 ## 5. Verification requirements
 A task is complete only if **all** apply:
 - Unit/contract/integration/component tests for the behavior exist and pass.
-- `tsc --noEmit`, ESLint (including import boundaries), and Prettier pass.
+- `tsc --noEmit`, ESLint (including import boundaries, executed with `--max-warnings 0`), and Prettier pass.
 - If runtime behavior changed: `web-ext lint` passes and the extension loads; relevant manual smoke steps are listed for the owner or run if you have a browser available.
 - Guardrails in `QUALITY.md` §4 are respected (state which ones were relevant).
 - Docs and `TRACKER.md` updated.

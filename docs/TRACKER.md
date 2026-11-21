@@ -7,11 +7,11 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 | Field | Value |
 |-------|-------|
 | Current phase | P1 — Scaffold & tooling |
-| Current task | P1-T2 (implemented, uncommitted pending owner review) |
-| Last updated | 2026-11-14 |
-| Overall | 1 / 9 phases complete (P0 done; P1 in progress) |
+| Current task | P1-T4 platform/ ports with in-memory fakes for tests |
+| Last updated | 2026-11-20 |
+| Overall | 1 / 9 phases complete (P0 done; P1 in progress: P1-T1, P1-T2, P1-T3 done) |
 | Blockers | none |
-| Needs from owner | Review P1-T2 diff and verification results. |
+| Needs from owner | none |
 
 ## Phase overview
 | Phase | Name | Status | Gate verified |
@@ -46,8 +46,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 **Gate:** `web-ext lint` clean, loads in Firefox, CI green, import-boundary lint active.
 
 - [x] P1-T1 Init repo: package.json, TypeScript strict, ESLint + Prettier, Vitest, lockfile *(evidence: package.json configured with strict scripts; tsconfig.json with strict flags; eslint.config.js and .prettierrc active; vitest.config.ts passing smoke test; tsc, eslint, vitest, prettier all clean)*
-- [~] P1-T2 Vite multi-entry build (background, content, popup, options, onboarding) + `src/manifest.ts` generator *(verifies build output only; loading in Firefox is P1-T7; implemented, uncommitted pending owner review; evidence: manifest invariant tests passing, build output invariant tests passing, clean npm ci in temp dir, 0 vulnerabilities)*
-- [ ] P1-T3 Folder skeleton per PLAN §9; ESLint import-boundary rules (core ← adapters ← background; ui limited)
+- [x] P1-T2 Vite multi-entry build (background, content, popup, options, onboarding) + `src/manifest.ts` generator *(verifies build output only; loading in Firefox is P1-T7; committed locally as commit e6be142; evidence: manifest invariant tests passing, build output invariant tests passing, clean npm ci in temp dir, 0 vulnerabilities)*
+- [x] P1-T3 Folder skeleton per PLAN §9; ESLint import-boundary rules (core ← adapters ← background; ui limited) *(evidence: 22 boundary tests in tests/unit/import-boundaries.test.ts passing; full layer isolation, noInlineConfig, timer restrictions, and syntax security rules verified)*
 - [ ] P1-T4 `platform/` ports with in-memory fakes for tests (storage, alarms, notifications, messaging, badge)
 - [ ] P1-T4b add @types/firefox-webext-browser (types only) via D17, replace the ad-hoc `declare const browser` in src/background/index.ts, ask owner first
 - [ ] P1-T5 Redacting logger + diagnostics ring buffer, with unit tests
@@ -168,6 +168,7 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 | 2026-11-06 | D16 | TypeScript 6.0.3, not 7, because `typescript-eslint` 8.72.0 allows `typescript: '>=4.8.4 <6.1.0'`; revisit when `typescript-eslint` supports TypeScript 7. Install rule: all packages pinned exactly, `--before` cutoff of 14 days, `--ignore-scripts`. | Peer dependency compatibility with ESLint tooling and supply-chain hardening | Owner |
 | 2026-11-06 | D17 | Package addition procedure: `npm install --legacy-peer-deps <pkg>@<exact> --before=<today-minus-14-days> --ignore-scripts` (where cutoff is today minus 14 days, computed at install time) for that command only, never in `.npmrc`. Verification in temp dir: `npm ci --ignore-scripts` without legacy-peer-deps, `npm ls` (no UNMET/invalid), lockfile publish date check, `npm audit --omit=dev`. CI runs `npm ci`, `npm ls`, `npm audit --omit=dev`. | Workaround for npm 10.9.7 Arborist `#loadPeerSet` crash on vitest optional peers during ideal-tree build, while maintaining strict peer checking project-wide and in CI. | Owner |
 | 2026-11-14 | D18 | Narrow HackerRank manifest host permission from `*://*.hackerrank.com/*` to `https://www.hackerrank.com/*` in `src/manifest.ts` | Empirical audit of all 78 `/rest/` requests across 7 private HARs (`errors.har`: 22, `history.har`: 28, `other_language.har`: 5, `partial.har`: 5, `problem_page.har`: 2, `raw-traffic.har`: 16) confirmed exclusive use of `www.hackerrank.com` over HTTPS. Zero requests used other subdomains or plain HTTP. Principle of least privilege. | Owner |
+| 2026-11-20 | D19 | Type-only domain contracts (`Settings`, `Job`, `SyncRecord`, error codes) live in `src/shared/`; `core/` contains pure logic and imports types from `shared/`; `ui/` imports only `shared/` and `platform/messaging\|storage`. Implementation deferred to P1-T6. | Clean boundary architecture: UI needs shared contracts without depending on business logic in core. | Owner |
 
 ## Risk log
 | ID | Risk | Status | Notes |
@@ -190,6 +191,34 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 
 ## Session log
 Add one entry per session (newest first).
+
+### 2026-11-20 — session 8
+Worked on: P1-T2 commit finalization, P1-T3 folder skeleton & ESLint import-boundary rules
+Done:
+- Configured local repo identity `git config --local user.email "204184612+muhammadali382@users.noreply.github.com"` without touching global config; audited committed files for identity leaks (0 gmail occurrences); created commit `e6be142` for P1-T2 (local only, no push).
+- Established folder skeleton per PLAN §4.4/§9: kept `.gitkeep` only in empty directories (`src/core`, `src/adapters/hackerrank`, `src/adapters/github`, `src/ui/components`, `src/ui/hooks`, `src/shared`); removed `.gitkeep` from folders with source code (`src/platform`, `src/background`, `src/content`, `src/ui/popup`, `src/ui/options`, `src/ui/onboarding`).
+- Created ambient browser types in `src/platform/browser-types.d.ts` (temporary until P1-T4b); refactored `src/background/index.ts` to consume `src/platform/alarms.ts` instead of declaring `browser` global directly.
+- Created placeholder files `src/platform/messaging.ts` and `src/platform/storage.ts`.
+- Configured error-level architecture and boundary rules in `eslint.config.js`:
+  - `src/**`: forbidden `eval`, `new Function`, `innerHTML`/`outerHTML`/`insertAdjacentHTML` assignments/calls, and imports of `tests/` or `scripts/`.
+  - `src/core/**`: restricted imports from `adapters`, `platform`, `background`, `content`, `ui`; restricted globals `browser`, `window`, `document`, `fetch`, `localStorage`, `XMLHttpRequest`, `setTimeout`, `setInterval`; restricted properties `Date.now`, `Math.random`.
+  - `src/adapters/**`: may import `core` and `shared`; restricted imports from `platform`, `background`, `content`, `ui`; only adapters may use `fetch`.
+  - `src/platform/**`: the only place permitted to use `browser` global; may import `shared` only.
+  - `src/background/**`: may import `core`, `adapters`, `platform`, `shared`; restricted imports from `ui`, `content`; no `browser` global directly (must use `platform`), no `fetch`.
+  - `src/ui/**`: may import only `shared`, `platform/messaging`, and `platform/storage`; restricted `browser` and `fetch`.
+  - `src/content/**`: may import `shared` only; restricted `browser` and `fetch`.
+  - `src/shared/**`: leaf layer; restricted from importing anything else in `src/`; restricted `browser` and `fetch`.
+- Added automated programmatic boundary tests in `tests/unit/import-boundaries.test.ts` verifying all 8 negative boundary violation scenarios and permitted positive cross-layer imports.
+Verified:
+- `tsc --noEmit` clean (0 errors).
+- `eslint .` clean (0 errors, 0 warnings).
+- `prettier --check .` clean.
+- `npx vitest run` passes 25/25 tests across 5 test suites.
+- `npm run build` succeeds (Vite multi-entry bundling background.js, content.js, popup.html, options.html, onboarding.html).
+- `npm ls` clean; `npm audit --omit=dev` reports 0 vulnerabilities.
+Decisions:
+- P1-T3 implemented and boundary rules verified with programmatic test suite; awaiting owner approval to commit.
+Next: Owner approval to commit P1-T3, then proceed to P1-T4 (`platform/` ports with in-memory fakes).
 
 ### 2026-11-14 — session 7
 Worked on: Phase 1 cleanup, remote push of commits A & B, P1-T2 (Vite multi-entry build + manifest generator)

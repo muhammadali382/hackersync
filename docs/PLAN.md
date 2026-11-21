@@ -126,15 +126,13 @@ DETECTED ─► AWAITING_VERDICT ─► ACCEPTED ─► FETCHING ─► BUILDING
 
 ### 4.4 Module map and ports
 ```
-core/        pure TypeScript, zero browser/network imports
-  domain.ts        types: Submission, Challenge, Job, SyncRecord, Settings
+core/        pure TypeScript, zero browser/network imports (imports types from shared)
   pathing.ts       folder/file naming, slugify, collision rules, path-safety
   languages.ts     HackerRank language id → { ext, label }
   readme.ts        README renderer (template + metadata)
   hash.ts          normalization + sha256
   jobs.ts          job state machine (pure reducer)
   retry.ts         backoff/jitter policy
-  errors.ts        typed error taxonomy (see QUALITY.md)
 adapters/hackerrank/
   client.ts        HTTP calls (cookies via credentials:"include")
   schema.ts        zod schemas, one per endpoint (single place to fix drift)
@@ -152,9 +150,9 @@ background/
   scheduler.ts     alarm-driven retry and polling
 content/toast.ts   Shadow DOM toast
 ui/                React apps: popup, options, onboarding, shared components/hooks
-shared/            message contracts, constants, redacting logger
+shared/            message contracts, constants, redacting logger, type-only domain contracts (Settings, Job, SyncRecord, error codes; D19)
 ```
-Dependency rule: `core` ← `adapters` ← `background`; `ui` depends only on `shared` and `platform/messaging|storage`. Enforce with an ESLint import-boundary rule.
+Dependency rule: `core` ← `adapters` ← `background`; `ui` depends only on `shared` and `platform/messaging|storage`. Per Decision D19, type-only domain contracts live in `shared/`, so `core` contains pure logic and imports types from `shared`. Enforce with an ESLint import-boundary rule.
 
 ---
 
