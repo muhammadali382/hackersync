@@ -1,0 +1,90 @@
+import { describe, it, expect, beforeAll } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { build } from 'vite';
+import { hasTopLevelModuleSyntax } from '../helpers/module-syntax.ts';
+
+describe('Vite Multi-Entry Build Output Invariants', () => {
+  const distDir = path.resolve(process.cwd(), 'dist');
+
+  beforeAll(async () => {
+    // Ensure clean build output exists
+    await build({
+      configFile: path.resolve(process.cwd(), 'vite.config.ts'),
+    });
+  }, 30000);
+
+  it('generates all required extension files in dist/', () => {
+    const requiredFiles = [
+      'manifest.json',
+      'background.js',
+      'content.js',
+      'popup.html',
+      'options.html',
+      'onboarding.html',
+    ];
+
+    for (const file of requiredFiles) {
+      const fullPath = path.join(distDir, file);
+      expect(fs.existsSync(fullPath), `Missing ${file} in dist/`).toBe(true);
+      const stat = fs.statSync(fullPath);
+      // content.js is a comment-only stub in P1-T2, other files must have size > 0
+      if (file !== 'content.js') {
+        expect(stat.size).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('ensures background.js and content.js contain no top-level import or export statements', () => {
+    const scripts = ['background.js', 'content.js'];
+
+    for (const script of scripts) {
+      const content = fs.readFileSync(path.join(distDir, script), 'utf-8');
+      expect(hasTopLevelModuleSyntax(content)).toBe(false);
+    }
+  });
+
+  it('proves that hasTopLevelModuleSyntax detects module syntax and allows classic scripts', () => {
+    const invalidScriptWithExport = 'export const test = 1;\nconsole.log(test);';
+    const invalidScriptWithImport = 'import { test } from "./module.js";\nconsole.log(test);';
+    const validClassicIife = '(function() {\n  const x = 1;\n  console.log(x);\n})();';
+
+    expect(hasTopLevelModuleSyntax(invalidScriptWithExport)).toBe(true);
+    expect(hasTopLevelModuleSyntax(invalidScriptWithImport)).toBe(true);
+    expect(hasTopLevelModuleSyntax(validClassicIife)).toBe(false);
+  });
+
+  it('ensures no output file in dist/ contains eval( or new Function', () => {
+    function scanDirectory(dir: string): void {
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          scanDirectory(fullPath);
+        } else if (entry.isFile() && (entry.name.endsWith('.js') || entry.name.endsWith('.html'))) {
+          const content = fs.readFileSync(fullPath, 'utf-8');
+          expect(content).not.toContain('eval(');
+          expect(content).not.toContain('new Function');
+        }
+      }
+    }
+
+    scanDirectory(distDir);
+  });
+
+  it('ensures HTML pages contain no inline scripts and no remote URLs', () => {
+    const htmlFiles = ['popup.html', 'options.html', 'onboarding.html'];
+
+    for (const htmlFile of htmlFiles) {
+      const content = fs.readFileSync(path.join(distDir, htmlFile), 'utf-8');
+      // No inline script contents: <script> should only have src attribute, not inline code
+      const inlineScriptMatches = content.match(
+        /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi
+      );
+      expect(inlineScriptMatches).toBeNull();
+
+      // No remote URLs
+      expect(content).not.toMatch(/https?:\/\//i);
+    }
+  });
+});
