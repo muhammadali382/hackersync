@@ -10,6 +10,9 @@ import { ErrorCode } from './errors.ts';
 import { SettingsSchema, type Settings } from './domain.ts';
 import { err, ok, type Result } from './result.ts';
 
+// Enforce jitless mode so Zod never attempts `new Function` under strict WebExtension CSP
+z.config({ jitless: true });
+
 // ============================================================================
 // Request Envelopes & Schemas
 // ============================================================================

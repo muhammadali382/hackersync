@@ -72,7 +72,7 @@ describe('Vite Multi-Entry Build Output Invariants', () => {
     scanDirectory(distDir);
   });
 
-  it('ensures HTML pages contain no inline scripts and no remote URLs', () => {
+  it('ensures HTML pages reference existing dist assets and contain no inline scripts or remote URLs', () => {
     const htmlFiles = ['popup.html', 'options.html', 'onboarding.html'];
 
     for (const htmlFile of htmlFiles) {
@@ -85,6 +85,23 @@ describe('Vite Multi-Entry Build Output Invariants', () => {
 
       // No remote URLs
       expect(content).not.toMatch(/https?:\/\//i);
+
+      // Verify that all script src attributes point to existing files in dist/
+      const srcMatches = Array.from(content.matchAll(/src=["'](\/assets\/[^"']+)["']/g));
+      expect(srcMatches.length).toBeGreaterThan(0);
+      for (const match of srcMatches) {
+        const assetUrl = match[1];
+        expect(assetUrl).toBeDefined();
+        if (!assetUrl) {
+          continue;
+        }
+        const relativeAssetPath = assetUrl.replace(/^\//, '');
+        const assetFullPath = path.join(distDir, relativeAssetPath);
+        expect(
+          fs.existsSync(assetFullPath),
+          `${htmlFile} references ${assetUrl} which does not exist in dist/`
+        ).toBe(true);
+      }
     }
   });
 });

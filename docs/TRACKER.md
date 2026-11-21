@@ -182,6 +182,7 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 | R4 | OAuth scope breadth | open | Covered by P0-S2 (ADR-002 clear disclosure + private default) |
 | R5 | minimatch ReDoS (GHSA-g3hv-75wg-m249) in dev tooling via eslint/typescript-eslint | accepted | Accepted for dev tooling only (no untrusted input reaches minimatch); revisit when upstream eslint/typescript-eslint updates; CI gates hard on `npm audit --omit=dev`, full audit non-blocking report |
 | R6 | `private/history.har` provenance anomaly | accepted | File was rewritten on 2026-11-05 00:31 (owner did not edit it; all 120 entries dated 2026-10-31 22:50-23:05 EDT); holds no global submissions request; fixture attributed to `errors.har` #261; allowlist source "history.har entry 56" carries same caveat; raw HARs now read-only and checksummed |
+| R7 | AMO data_collection_permissions required for listing | open | web-ext lint warning MISSING_DATA_COLLECTION_PERMISSIONS; decide when listing method is chosen in P8; do not guess a value |
 
 ## Open questions
 | # | Question | Owner | Status |
