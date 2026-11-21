@@ -8,7 +8,10 @@
     "test": "vitest run",
     "format": "prettier --check .",
     "format:fix": "prettier --write .",
-    "build": "vite build"
+    "build": "vite build",
+    "ext:lint": "web-ext lint --source-dir dist",
+    "ext:build": "web-ext build --source-dir dist --overwrite-dest",
+    "ext:run": "web-ext run --source-dir dist"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -9,6 +9,9 @@ import { z } from 'zod';
 import { ErrorCode } from './errors.ts';
 import { err, ok, type Result } from './result.ts';
 
+// Enforce jitless mode so Zod never attempts `new Function` under strict WebExtension CSP
+z.config({ jitless: true });
+
 // ============================================================================
 // Job State Machine (PLAN §4.2)
 // ============================================================================
