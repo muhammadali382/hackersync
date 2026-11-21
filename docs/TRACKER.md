@@ -206,7 +206,7 @@ Next: P1-T4 (`platform/` ports with in-memory fakes for tests).
 ### 2026-11-20 — session 8
 Worked on: P1-T2 commit finalization, P1-T3 folder skeleton & ESLint import-boundary rules
 Done:
-- Configured local repo identity `git config --local user.email "204184612+muhammadali382@users.noreply.github.com"` without touching global config; audited committed files for identity leaks (0 gmail occurrences); created commit `e6be142` for P1-T2 (local only, no push).
+- Configured local repo identity (`git config --local user.email` pointing to the GitHub noreply domain `users.noreply.github.com`) without touching global config; audited committed files for identity leaks (0 gmail occurrences); created commit `e6be142` for P1-T2 (local only, no push).
 - Established folder skeleton per PLAN §4.4/§9: kept `.gitkeep` only in empty directories (`src/core`, `src/adapters/hackerrank`, `src/adapters/github`, `src/ui/components`, `src/ui/hooks`, `src/shared`); removed `.gitkeep` from folders with source code (`src/platform`, `src/background`, `src/content`, `src/ui/popup`, `src/ui/options`, `src/ui/onboarding`).
 - Created ambient browser types in `src/platform/browser-types.d.ts` (temporary until P1-T4b); refactored `src/background/index.ts` to consume `src/platform/alarms.ts` instead of declaring `browser` global directly.
 - Created placeholder files `src/platform/messaging.ts` and `src/platform/storage.ts`.
