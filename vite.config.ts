@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from 'vite';
 import { resolve } from 'node:path';
 import * as fs from 'node:fs';
 import { generateManifest } from './src/manifest.ts';
+import { zodEvalPatchPlugin } from './build/plugins/zod-eval-patch.ts';
 
 function extensionBuildPlugin(): Plugin {
   return {
@@ -20,6 +21,7 @@ function extensionBuildPlugin(): Plugin {
         // 1. Build background.js as self-contained classic IIFE script
         await build({
           configFile: false,
+          plugins: [zodEvalPatchPlugin({ enforce: true })],
           build: {
             emptyOutDir: false,
             outDir: distDir,
@@ -66,7 +68,7 @@ function extensionBuildPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [extensionBuildPlugin()],
+  plugins: [zodEvalPatchPlugin(), extensionBuildPlugin()],
   build: {
     outDir: 'dist',
     emptyOutDir: true,

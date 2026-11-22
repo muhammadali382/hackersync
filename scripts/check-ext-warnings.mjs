@@ -11,10 +11,7 @@ import console from 'node:console';
 import { resolve } from 'node:path';
 import process from 'node:process';
 
-export const ALLOWED_WARNING_CODES = new Set([
-  'MISSING_DATA_COLLECTION_PERMISSIONS',
-  'DANGEROUS_EVAL',
-]);
+export const ALLOWED_WARNING_CODES = new Set(['MISSING_DATA_COLLECTION_PERMISSIONS']);
 
 export function verifyExtWarnings(distDir = resolve(process.cwd(), 'dist')) {
   const webExtBin = resolve(process.cwd(), 'node_modules', '.bin', 'web-ext');

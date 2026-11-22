@@ -1,6 +1,7 @@
 node_modules/
 dist/
-build/
+build/*
+!build/plugins/
 web-ext-artifacts/
 *.log
 .DS_Store
