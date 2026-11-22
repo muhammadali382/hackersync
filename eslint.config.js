@@ -18,7 +18,6 @@ export default tseslint.config(
     ignores: [
       'node_modules/**',
       'dist/**',
-      'build/**',
       'web-ext-artifacts/**',
       'spikes/**',
       'private/**',

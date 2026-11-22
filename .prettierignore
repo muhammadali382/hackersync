@@ -1,6 +1,5 @@
 node_modules/
 dist/
-build/
 web-ext-artifacts/
 spikes/
 private/
