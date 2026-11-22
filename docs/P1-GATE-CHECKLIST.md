@@ -11,7 +11,7 @@
 | **5. Strict dependency control** | **VERIFIED** | Zero unapproved packages installed. Only pre-approved dependencies installed under D17: `zod@4.6.7` (commit `79943e0`) and `web-ext@10.8.0` (commit `3549a89`). Total lockfile packages: 443 (well within ~800 limit). `npm ls` reports 0 unmet peers. |
 | **6. Supply-chain age check** | **VERIFIED** | `scripts/check-lockfile-age.mjs` (commit `605def0`) audited all 442 package dependencies against 14-day cutoff `2026-11-07T20:54:12Z`. 100% verified older than cutoff and resolved exclusively from `https://registry.npmjs.org/`. |
 | **7. Production security audit** | **VERIFIED** | `npm audit --omit=dev` reports 0 vulnerabilities in production dependencies. Repository secret audit `scripts/test-fixture-security.ts` scanned 109 files across `src/`, `tests/`, `scripts/`, `docs/`, `spikes/` with 0 leaks. Full audit notes 9 moderate dev dependencies from minimatch (Risk R5). |
-| **8. Automated test suite** | **VERIFIED (191/191)** | 191 unit, contract, and invariant tests passing across 16 test files with zero failures and zero skipped. |
+| **8. Automated test suite** | **VERIFIED (190 passed \| 1 skipped / 191 total)** | 190 unit, contract, and invariant tests passing across 16 test files with zero failures and 1 test skipped in clean archive (HAR-dependent identity allowlist audit requires `private/`; 191/191 pass when `private/` is present). |
 
 ---
 
