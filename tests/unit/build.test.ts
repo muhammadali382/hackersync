@@ -63,7 +63,10 @@ describe('Vite Multi-Entry Build Output Invariants', () => {
           const fullPath = path.join(dir, entry.name);
           if (entry.isDirectory()) {
             scanDirectory(fullPath);
-          } else if (entry.isFile() && (entry.name.endsWith('.js') || entry.name.endsWith('.html'))) {
+          } else if (
+            entry.isFile() &&
+            (entry.name.endsWith('.js') || entry.name.endsWith('.html'))
+          ) {
             const content = fs.readFileSync(fullPath, 'utf-8');
             expect(content).not.toContain('eval(');
             expect(content).not.toContain('new Function');
