@@ -40,7 +40,17 @@ import { fileURLToPath } from 'node:url';
 export function parseVitestJson(rawJson) {
   let data;
   try {
-    data = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
+    if (typeof rawJson === 'string') {
+      const firstBrace = rawJson.indexOf('{');
+      const lastBrace = rawJson.lastIndexOf('}');
+      if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+        data = JSON.parse(rawJson.slice(firstBrace, lastBrace + 1));
+      } else {
+        data = JSON.parse(rawJson);
+      }
+    } else {
+      data = rawJson;
+    }
   } catch (err) {
     return {
       totalFiles: 0,
