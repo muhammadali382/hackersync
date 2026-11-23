@@ -531,8 +531,10 @@ export function createMockGitHub(options: { clock?: { now: () => number } } = {}
     // Spike 4 evidence (ADR-0004): Reads HEAD commit SHA
     // UNVERIFIED: On empty repo, real GitHub returns 404 or 409 "Git Repository is empty."
     // ------------------------------------------------------------------------
-    if (subPath.startsWith('/git/ref/heads/') && method === 'GET') {
-      const branch = subPath.slice('/git/ref/heads/'.length);
+    if ((subPath.startsWith('/git/ref/heads/') || subPath.startsWith('/git/refs/heads/')) && method === 'GET') {
+      const branch = subPath.startsWith('/git/refs/heads/')
+        ? subPath.slice('/git/refs/heads/'.length)
+        : subPath.slice('/git/ref/heads/'.length);
       const commitSha = repo.branches.get(branch);
 
       if (!commitSha) {
@@ -665,8 +667,10 @@ export function createMockGitHub(options: { clock?: { now: () => number } } = {}
     // Route 11: PATCH /repos/{owner}/{repo}/git/refs/heads/{branch}
     // Spike 4 evidence (ADR-0004): Updates branch ref with force:false
     // ------------------------------------------------------------------------
-    if (subPath.startsWith('/git/refs/heads/') && method === 'PATCH') {
-      const branch = subPath.slice('/git/refs/heads/'.length);
+    if ((subPath.startsWith('/git/refs/heads/') || subPath.startsWith('/git/ref/heads/')) && method === 'PATCH') {
+      const branch = subPath.startsWith('/git/refs/heads/')
+        ? subPath.slice('/git/refs/heads/'.length)
+        : subPath.slice('/git/ref/heads/'.length);
       const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}');
       const newCommitSha = body.sha;
       const force = Boolean(body.force);
