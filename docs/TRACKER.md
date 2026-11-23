@@ -6,19 +6,19 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 ## Status snapshot
 | Field | Value |
 |-------|-------|
-| Current phase | P1 — Scaffold & tooling |
-| Current task | Phase 1 gate verification (awaiting owner manual check in Firefox + CI run) |
-| Last updated | 2026-11-22 |
-| Overall | 1 / 9 phases complete (P0 done with S1 and S2 caveats; P1 tasks P1-T1..P1-T8 all complete; gate ready for verification) |
+| Current phase | P2 — GitHub integration |
+| Current task | Phase 2 gate verification (awaiting owner manual smoke in Firefox per docs/P2-GATE-CHECKLIST.md) |
+| Last updated | 2026-11-23 |
+| Overall | P0 verified; P1 & P2 fully implemented and automated tests 100% green; awaiting owner manual smoke runs in Firefox |
 | Blockers | none |
-| Needs from owner | Review docs/P1-GATE-CHECKLIST.md; run Firefox manual verification; push to trigger CI on GitHub. |
+| Needs from owner | Review docs/P2-GATE-CHECKLIST.md; run Firefox manual smoke in hackersync-dev profile; push to trigger CI on GitHub |
 
 ## Phase overview
 | Phase | Name | Status | Gate verified |
 |-------|------|--------|---------------|
 | P0 | Discovery & spikes | done | yes (with S1 and S2 caveats) |
-| P1 | Scaffold & tooling | in progress | no |
-| P2 | GitHub integration | not started | no |
+| P1 | Scaffold & tooling | implementation done | unverified (manual check pending) |
+| P2 | GitHub integration | implementation done | unverified (manual smoke pending) |
 | P3 | HackerRank adapter | not started | no |
 | P4 | Sync pipeline | not started | no |
 | P5 | React UI | not started | no |
