@@ -69,7 +69,12 @@ export interface MockToken {
 
 export interface MockGitHubInject {
   failNext(status: number, headers?: Record<string, string>, body?: unknown): void;
-  failRoute(pattern: RegExp | string, status: number, headers?: Record<string, string>, body?: unknown): void;
+  failRoute(
+    pattern: RegExp | string,
+    status: number,
+    headers?: Record<string, string>,
+    body?: unknown
+  ): void;
   throwNextNetworkError(message?: string): void;
   conflictOnNthRefUpdate(n: number): void;
   setRateLimit(remaining: number, resetTimeSeconds: number, retryAfterSeconds?: number): void;
@@ -127,7 +132,10 @@ export function createMockGitHub(options: { clock?: { now: () => number } } = {}
 
   // Fault Injection State
   let nextFailure: { status: number; headers: Record<string, string>; body: unknown } | null = null;
-  const routeFailures = new Map<string | RegExp, { status: number; headers: Record<string, string>; body: unknown }>();
+  const routeFailures = new Map<
+    string | RegExp,
+    { status: number; headers: Record<string, string>; body: unknown }
+  >();
   let nextNetworkError: string | null = null;
   let refUpdateCount = 0;
   let conflictOnRefUpdateN: number | null = null;
@@ -178,7 +186,11 @@ export function createMockGitHub(options: { clock?: { now: () => number } } = {}
   };
 
   // Helper response builder
-  function jsonResponse(data: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
+  function jsonResponse(
+    data: unknown,
+    status = 200,
+    extraHeaders: Record<string, string> = {}
+  ): Response {
     const headers = new Headers({
       'Content-Type': 'application/json',
       ...rateLimitHeaders,
@@ -220,7 +232,8 @@ export function createMockGitHub(options: { clock?: { now: () => number } } = {}
       return jsonResponse(fail.body, fail.status, fail.headers);
     }
 
-    const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    const urlStr =
+      typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     const url = new URL(urlStr, 'https://api.github.com');
     const method = (init?.method || 'GET').toUpperCase();
     const reqHeaders = new Headers(init?.headers);
@@ -237,7 +250,11 @@ export function createMockGitHub(options: { clock?: { now: () => number } } = {}
     // Route 1: POST https://github.com/login/device/code
     // Spike 2 evidence (ADR-0002): Initiates device flow with client_id and scope
     // ------------------------------------------------------------------------
-    if (url.hostname === 'github.com' && url.pathname === '/login/device/code' && method === 'POST') {
+    if (
+      url.hostname === 'github.com' &&
+      url.pathname === '/login/device/code' &&
+      method === 'POST'
+    ) {
       let clientId = 'Ov23liq07czKZzdMe8yA';
       let scope = 'repo';
 
@@ -283,7 +300,11 @@ export function createMockGitHub(options: { clock?: { now: () => number } } = {}
     // Route 2: POST https://github.com/login/oauth/access_token
     // Spike 2 evidence (ADR-0002): Polls device token (pending, slow_down, expired, denied, success)
     // ------------------------------------------------------------------------
-    if (url.hostname === 'github.com' && url.pathname === '/login/oauth/access_token' && method === 'POST') {
+    if (
+      url.hostname === 'github.com' &&
+      url.pathname === '/login/oauth/access_token' &&
+      method === 'POST'
+    ) {
       let deviceCode = '';
       const bodyText = typeof init?.body === 'string' ? init.body : '';
       if (bodyText) {
@@ -531,7 +552,10 @@ export function createMockGitHub(options: { clock?: { now: () => number } } = {}
     // Spike 4 evidence (ADR-0004): Reads HEAD commit SHA
     // UNVERIFIED: On empty repo, real GitHub returns 404 or 409 "Git Repository is empty."
     // ------------------------------------------------------------------------
-    if ((subPath.startsWith('/git/ref/heads/') || subPath.startsWith('/git/refs/heads/')) && method === 'GET') {
+    if (
+      (subPath.startsWith('/git/ref/heads/') || subPath.startsWith('/git/refs/heads/')) &&
+      method === 'GET'
+    ) {
       const branch = subPath.startsWith('/git/refs/heads/')
         ? subPath.slice('/git/refs/heads/'.length)
         : subPath.slice('/git/ref/heads/'.length);
@@ -578,7 +602,12 @@ export function createMockGitHub(options: { clock?: { now: () => number } } = {}
           url: `https://api.github.com/repos/${repoKey}/git/trees/${commit.treeSha}`,
         },
         parents: commit.parentSha
-          ? [{ sha: commit.parentSha, url: `https://api.github.com/repos/${repoKey}/git/commits/${commit.parentSha}` }]
+          ? [
+              {
+                sha: commit.parentSha,
+                url: `https://api.github.com/repos/${repoKey}/git/commits/${commit.parentSha}`,
+              },
+            ]
           : [],
       });
     }
@@ -637,7 +666,10 @@ export function createMockGitHub(options: { clock?: { now: () => number } } = {}
       const parents = Array.isArray(body.parents) ? body.parents : [];
       const parentSha = parents[0] as string | undefined;
 
-      const commitSha = deterministicSha('cmt', `${treeSha}-${parentSha || ''}-${message}-${clock.now()}`);
+      const commitSha = deterministicSha(
+        'cmt',
+        `${treeSha}-${parentSha || ''}-${message}-${clock.now()}`
+      );
       const newCommit: MockCommit = {
         sha: commitSha,
         message,
@@ -667,7 +699,10 @@ export function createMockGitHub(options: { clock?: { now: () => number } } = {}
     // Route 11: PATCH /repos/{owner}/{repo}/git/refs/heads/{branch}
     // Spike 4 evidence (ADR-0004): Updates branch ref with force:false
     // ------------------------------------------------------------------------
-    if ((subPath.startsWith('/git/refs/heads/') || subPath.startsWith('/git/ref/heads/')) && method === 'PATCH') {
+    if (
+      (subPath.startsWith('/git/refs/heads/') || subPath.startsWith('/git/ref/heads/')) &&
+      method === 'PATCH'
+    ) {
       const branch = subPath.startsWith('/git/refs/heads/')
         ? subPath.slice('/git/refs/heads/'.length)
         : subPath.slice('/git/ref/heads/'.length);
@@ -686,7 +721,10 @@ export function createMockGitHub(options: { clock?: { now: () => number } } = {}
       refUpdateCount++;
       if (conflictOnRefUpdateN !== null && refUpdateCount === conflictOnRefUpdateN) {
         return jsonResponse(
-          { message: 'Update is not a fast forward', documentation_url: 'https://docs.github.com/rest' },
+          {
+            message: 'Update is not a fast forward',
+            documentation_url: 'https://docs.github.com/rest',
+          },
           422
         );
       }
@@ -780,7 +818,10 @@ export function createMockGitHub(options: { clock?: { now: () => number } } = {}
     }
 
     // Fallback 404 for unknown route
-    return jsonResponse({ message: `Route not implemented in mock: ${method} ${url.pathname}` }, 404);
+    return jsonResponse(
+      { message: `Route not implemented in mock: ${method} ${url.pathname}` },
+      404
+    );
   };
 
   return {

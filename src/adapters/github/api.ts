@@ -87,10 +87,14 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
   const clock = options.clock;
   const tokenProvider = options.tokenProvider;
 
-  async function request<T>(pathOrUrl: string, init?: RequestInit): Promise<Result<T, GitHubError>> {
-    const url = pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')
-      ? pathOrUrl
-      : `${baseUrl}${pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`}`;
+  async function request<T>(
+    pathOrUrl: string,
+    init?: RequestInit
+  ): Promise<Result<T, GitHubError>> {
+    const url =
+      pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')
+        ? pathOrUrl
+        : `${baseUrl}${pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`}`;
 
     let token: string | null;
     try {

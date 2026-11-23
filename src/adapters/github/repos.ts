@@ -144,7 +144,9 @@ export async function verifyRepo(
   owner: string,
   name: string
 ): Promise<Result<RepoVerification, GitHubError>> {
-  const repoRes = await client.get<RawGitHubRepo>(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`);
+  const repoRes = await client.get<RawGitHubRepo>(
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`
+  );
 
   if (!repoRes.ok) {
     if (repoRes.error.code === ErrorCode.REPO_MISSING || repoRes.error.status === 404) {
@@ -172,7 +174,12 @@ export async function verifyRepo(
   let isEmpty = false;
   if (!refRes.ok) {
     // 404 or 409 (Git Repository is empty) indicates zero commits exist
-    if (refRes.error.status === 404 || refRes.error.status === 409 || refRes.error.code === ErrorCode.REPO_MISSING || refRes.error.code === ErrorCode.REF_CONFLICT) {
+    if (
+      refRes.error.status === 404 ||
+      refRes.error.status === 409 ||
+      refRes.error.code === ErrorCode.REPO_MISSING ||
+      refRes.error.code === ErrorCode.REF_CONFLICT
+    ) {
       isEmpty = true;
     } else {
       // Other error (rate limit, network, auth) fails verification

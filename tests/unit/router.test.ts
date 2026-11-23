@@ -299,7 +299,9 @@ describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
       });
       expect(cancelRes).toEqual({ ok: true, data: { ok: true } });
 
-      const flowAfterCancel = (await storage.get(['authFlow'])) as { authFlow?: { status: string } };
+      const flowAfterCancel = (await storage.get(['authFlow'])) as {
+        authFlow?: { status: string };
+      };
       expect(flowAfterCancel.authFlow?.status).toBe('idle');
 
       // Setup auth and logout
