@@ -25,10 +25,10 @@ export interface GitHubError {
 export type TokenProvider = () => Promise<string | null> | string | null;
 
 export interface GitHubClientOptions {
-  fetch?: typeof globalThis.fetch;
+  fetch?: typeof globalThis.fetch | undefined;
   clock: ClockPort;
   tokenProvider: TokenProvider;
-  baseUrl?: string;
+  baseUrl?: string | undefined;
 }
 
 export interface GitHubClient {
