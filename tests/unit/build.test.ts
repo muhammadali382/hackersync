@@ -114,4 +114,33 @@ describe('Vite Multi-Entry Build Output Invariants', () => {
       }
     }
   });
+
+  it('ensures zero dev harness strings or dev messages exist in production dist/', () => {
+    const forbiddenDevStrings = [
+      'DEV_PUSH_SMOKE',
+      'HackerSync GitHub Smoke Harness',
+      'Push Smoke Files (Sandbox)',
+      'p2-smoke/Solution.py',
+    ];
+
+    function scanDirForDevStrings(dir: string): void {
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          scanDirForDevStrings(fullPath);
+        } else if (entry.isFile() && (entry.name.endsWith('.js') || entry.name.endsWith('.html'))) {
+          const content = fs.readFileSync(fullPath, 'utf-8');
+          for (const str of forbiddenDevStrings) {
+            expect(
+              content.includes(str),
+              `Found dev harness string '${str}' in production bundle ${entry.name}`
+            ).toBe(false);
+          }
+        }
+      }
+    }
+
+    scanDirForDevStrings(distDir);
+  });
 });

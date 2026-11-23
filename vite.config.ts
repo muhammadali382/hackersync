@@ -18,9 +18,14 @@ function extensionBuildPlugin(): Plugin {
         const { build } = await import('vite');
         const distDir = resolve(process.cwd(), 'dist');
 
+        const isDev = process.env['HACKERSYNC_DEV'] === '1';
+
         // 1. Build background.js as self-contained classic IIFE script
         await build({
           configFile: false,
+          define: {
+            __HACKERSYNC_DEV__: JSON.stringify(isDev),
+          },
           plugins: [zodEvalPatchPlugin({ enforce: true })],
           build: {
             emptyOutDir: false,
@@ -39,6 +44,9 @@ function extensionBuildPlugin(): Plugin {
         // 2. Build content.js as self-contained classic IIFE script
         await build({
           configFile: false,
+          define: {
+            __HACKERSYNC_DEV__: JSON.stringify(isDev),
+          },
           build: {
             emptyOutDir: false,
             outDir: distDir,
@@ -68,6 +76,9 @@ function extensionBuildPlugin(): Plugin {
 }
 
 export default defineConfig({
+  define: {
+    __HACKERSYNC_DEV__: JSON.stringify(process.env['HACKERSYNC_DEV'] === '1'),
+  },
   plugins: [zodEvalPatchPlugin(), extensionBuildPlugin()],
   build: {
     outDir: 'dist',
