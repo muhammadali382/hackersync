@@ -11,7 +11,8 @@
     "build": "vite build",
     "ext:lint": "web-ext lint --source-dir dist",
     "ext:build": "web-ext build --source-dir dist --overwrite-dest",
-    "ext:run": "web-ext run --source-dir dist"
+    "ext:run": "web-ext run --source-dir dist",
+    "verify": "node scripts/verify-all.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
