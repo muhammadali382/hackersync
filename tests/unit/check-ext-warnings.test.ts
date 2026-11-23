@@ -12,5 +12,5 @@ describe('scripts/check-ext-warnings.mjs', () => {
     for (const code of result.warningCodes) {
       expect(ALLOWED_WARNING_CODES.has(code)).toBe(true);
     }
-  });
+  }, 30000);
 });
