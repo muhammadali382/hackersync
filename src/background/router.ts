@@ -39,6 +39,8 @@ import {
 } from './auth-flow.ts';
 import { createGitHubClient, type GitHubClient } from '../adapters/github/api.ts';
 import { createRepo, listRepos, verifyRepo } from '../adapters/github/repos.ts';
+import { createGitDataCommitter } from '../adapters/github/committer.ts';
+import { OWNERSHIP_MARKER } from '../core/pathing.ts';
 
 export interface RouterDependencies {
   storage: StoragePort;
@@ -92,6 +94,58 @@ export function createRouter(
     }
 
     // 2. Validate known type
+    if (typeof __HACKERSYNC_DEV__ !== 'undefined' && __HACKERSYNC_DEV__) {
+      if (envelopeResult.data.type === 'DEV_PUSH_SMOKE') {
+        const client = await getGitHubClient();
+        if (!client) {
+          return responseErr(ErrorCode.NEEDS_AUTH, 'GitHub authentication required');
+        }
+        const selected = (await storage.get(['selectedRepo'])) as {
+          selectedRepo?: { owner: string; name: string; branch?: string };
+        };
+        const payload =
+          (message as { payload?: { owner?: string; repo?: string; branch?: string } })?.payload || {};
+        const targetOwner = payload.owner || selected.selectedRepo?.owner;
+        const targetRepo = payload.repo || selected.selectedRepo?.name;
+        const targetBranch = payload.branch || selected.selectedRepo?.branch || 'main';
+
+        if (!targetOwner || !targetRepo) {
+          return responseErr(ErrorCode.BAD_REQUEST, 'No repository selected for smoke push');
+        }
+
+        if (!targetRepo.toLowerCase().includes('sandbox')) {
+          return responseErr(ErrorCode.BAD_REQUEST, 'Smoke push aborted: target repo must contain "sandbox"');
+        }
+
+        const committer = createGitDataCommitter(client);
+
+        const smokeFiles = [
+          {
+            path: 'p2-smoke/Solution.py',
+            content: '# HackerSync Phase 2 Dev Smoke\nprint("Hello from Phase 2 smoke test")\n',
+          },
+          {
+            path: 'p2-smoke/README.md',
+            content: `${OWNERSHIP_MARKER}\n# P2 Smoke Test\n\nVerified push from HackerSync dev harness.\n`,
+          },
+        ];
+
+        const pushRes = await committer.commit({
+          owner: targetOwner,
+          repo: targetRepo,
+          branch: targetBranch,
+          files: smokeFiles,
+          message: 'test(smoke): phase 2 dev verification',
+        });
+
+        if (!pushRes.ok) {
+          return responseErr(pushRes.error, 'Smoke push failed');
+        }
+
+        return responseOk({ ok: true, result: pushRes.value });
+      }
+    }
+
     if (!KNOWN_REQUEST_TYPES.includes(envelopeResult.data.type as KnownRequestType)) {
       logger.warn('IPC request unknown type', {
         type: envelopeResult.data.type,

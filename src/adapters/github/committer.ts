@@ -10,7 +10,6 @@
  * - Unowned directory collision protection (OWNERSHIP_MARKER checked on existing READMEs)
  */
 
-import { Buffer } from 'node:buffer';
 import { type Result, ok, err } from '../../shared/result.ts';
 import { ErrorCode } from '../../shared/errors.ts';
 import type {
@@ -20,6 +19,31 @@ import type {
 } from '../../shared/ports.ts';
 import { assertAllowedPath, OWNERSHIP_MARKER } from '../../core/pathing.ts';
 import type { GitHubClient } from './api.ts';
+
+function toBase64(text: string): string {
+  if (typeof globalThis.Buffer !== 'undefined') {
+    return globalThis.Buffer.from(text, 'utf8').toString('base64');
+  }
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]!);
+  }
+  return btoa(binary);
+}
+
+function fromBase64(base64: string): string {
+  const clean = base64.replace(/\s+/g, '');
+  if (typeof globalThis.Buffer !== 'undefined') {
+    return globalThis.Buffer.from(clean, 'base64').toString('utf8');
+  }
+  const binary = atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
 
 export const MAX_REF_CONFLICT_RETRIES = 3;
 
@@ -68,9 +92,9 @@ export class GitDataCommitter implements Committer {
     defaultBranch?: string | undefined;
   }): Promise<Result<void, ErrorCode>> {
     const branch = repo.defaultBranch || 'main';
-    const content = Buffer.from(
+    const content = toBase64(
       '# HackerSync Solutions\n\nInitial repository bootstrap by HackerSync.\n'
-    ).toString('base64');
+    );
 
     const res = await this.client.put<{ content?: unknown }>(
       `/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}/contents/README.md`,
@@ -133,7 +157,7 @@ export class GitDataCommitter implements Committer {
       );
 
       if (checkRes.ok && checkRes.value.content) {
-        const decoded = Buffer.from(checkRes.value.content, 'base64').toString('utf8');
+        const decoded = fromBase64(checkRes.value.content);
         const firstLine = decoded.split(/\r?\n/)[0]?.trim() ?? '';
         if (firstLine !== OWNERSHIP_MARKER) {
           return err(ErrorCode.COLLISION_UNOWNED_PATH);

@@ -1,0 +1,195 @@
+/**
+ * src/ui/options/dev-harness.ts
+ *
+ * Developer smoke harness rendered in Options UI only when HACKERSYNC_DEV=1.
+ * Bound by QUALITY §4.3: Enforces sandbox repo check before allowing smoke push.
+ */
+
+import { messagingPort } from '../../platform/messaging.ts';
+
+export function mountDevHarness(container: HTMLElement): void {
+  const root = document.createElement('div');
+  root.id = 'dev-smoke-harness';
+  root.setAttribute(
+    'style',
+    'margin-top: 2rem; padding: 1rem; border: 2px dashed #f59e0b; background: #fffbeb; border-radius: 8px; font-family: monospace;'
+  );
+
+  const title = document.createElement('h2');
+  title.textContent = 'HackerSync GitHub Smoke Harness (DEV BUILD)';
+  title.setAttribute('style', 'margin-top: 0; color: #b45309;');
+  root.appendChild(title);
+
+  const statusBox = document.createElement('pre');
+  statusBox.id = 'dev-harness-status';
+  statusBox.setAttribute(
+    'style',
+    'padding: 0.5rem; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 4px; min-height: 48px; max-height: 200px; overflow: auto;'
+  );
+  statusBox.textContent = 'Ready. Click a dev action below.';
+  root.appendChild(statusBox);
+
+  const controls = document.createElement('div');
+  controls.setAttribute('style', 'display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem;');
+
+  function log(msg: string) {
+    statusBox.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  }
+
+  // 1. Connect GitHub
+  const btnConnect = document.createElement('button');
+  btnConnect.textContent = 'Connect GitHub';
+  btnConnect.onclick = async () => {
+    log('Initiating GitHub Device Flow...');
+    const res = (await messagingPort.send({
+      v: 1,
+      id: `dev-${Date.now()}`,
+      type: 'GITHUB_LOGIN_START',
+      payload: { scope: 'repo' },
+    })) as { ok: boolean; data?: { verificationUri?: string; displayCode?: string }; error?: { message: string } };
+    if (res.ok && res.data) {
+      log(`Device code issued! Open ${res.data.verificationUri} and enter code: ${res.data.displayCode}`);
+    } else {
+      log(`Error: ${res.error?.message ?? 'unknown'}`);
+    }
+  };
+  controls.appendChild(btnConnect);
+
+  // 2. Check Login Status
+  const btnStatus = document.createElement('button');
+  btnStatus.textContent = 'Check Login Status';
+  btnStatus.onclick = async () => {
+    log('Checking auth status...');
+    const authRes = (await messagingPort.send({
+      v: 1,
+      id: `dev-${Date.now()}`,
+      type: 'GET_AUTH_STATUS',
+      payload: {},
+    })) as { ok: boolean; data?: { authenticated: boolean; user?: { username: string; scope: string } } };
+    if (authRes.ok && authRes.data?.authenticated && authRes.data.user) {
+      log(`Authenticated as @${authRes.data.user.username} (scope: ${authRes.data.user.scope})`);
+    } else {
+      const flowRes = (await messagingPort.send({
+        v: 1,
+        id: `dev-${Date.now()}`,
+        type: 'GITHUB_LOGIN_STATUS',
+        payload: {},
+      })) as { ok: boolean; data?: { status: string } };
+      log(`Flow status: ${flowRes.data?.status || 'idle'}`);
+    }
+  };
+  controls.appendChild(btnStatus);
+
+  // 3. List Repos
+  const repoSelect = document.createElement('select');
+  repoSelect.id = 'dev-repo-select';
+  repoSelect.setAttribute('style', 'max-width: 200px;');
+  const defaultOption = document.createElement('option');
+  defaultOption.textContent = '-- Select Repo --';
+  defaultOption.value = '';
+  repoSelect.appendChild(defaultOption);
+
+  const btnList = document.createElement('button');
+  btnList.textContent = 'List Repos';
+  btnList.onclick = async () => {
+    log('Fetching repositories...');
+    const res = (await messagingPort.send({
+      v: 1,
+      id: `dev-${Date.now()}`,
+      type: 'LIST_REPOS',
+      payload: {},
+    })) as { ok: boolean; data?: { repos: Array<{ name: string; owner: string; fullName: string; private: boolean }> }; error?: { message: string } };
+    if (res.ok && res.data) {
+      repoSelect.replaceChildren(defaultOption);
+      for (const r of res.data.repos) {
+        const opt = document.createElement('option');
+        opt.value = `${r.owner}/${r.name}`;
+        opt.textContent = `${r.fullName} (${r.private ? 'private' : 'public'})`;
+        repoSelect.appendChild(opt);
+      }
+      log(`Loaded ${res.data.repos.length} repositories.`);
+    } else {
+      log(`Error: ${res.error?.message ?? 'unknown'}`);
+    }
+  };
+  controls.appendChild(btnList);
+  controls.appendChild(repoSelect);
+
+  // 4. Select Repo
+  const btnSelect = document.createElement('button');
+  btnSelect.textContent = 'Select Repo';
+  btnSelect.onclick = async () => {
+    const val = repoSelect.value;
+    if (!val) {
+      log('Please select a repository from the list first.');
+      return;
+    }
+    const [owner, name] = val.split('/');
+    if (!owner || !name) return;
+    log(`Selecting repo ${val}...`);
+    const res = (await messagingPort.send({
+      v: 1,
+      id: `dev-${Date.now()}`,
+      type: 'SELECT_REPO',
+      payload: { owner, name },
+    })) as { ok: boolean; data?: { repo: { isEmpty: boolean; canPush: boolean } }; error?: { message: string } };
+    if (res.ok && res.data) {
+      log(`Selected repo: ${val} (empty: ${res.data.repo.isEmpty}, push: ${res.data.repo.canPush})`);
+    } else {
+      log(`Error: ${res.error?.message ?? 'unknown'}`);
+    }
+  };
+  controls.appendChild(btnSelect);
+
+  // 5. Push Smoke Files (Sandbox Only)
+  const btnPushSmoke = document.createElement('button');
+  btnPushSmoke.textContent = 'Push Smoke Files (Sandbox)';
+  btnPushSmoke.setAttribute('style', 'font-weight: bold; background: #d97706; color: white;');
+  btnPushSmoke.onclick = async () => {
+    const val = repoSelect.value;
+    if (!val) {
+      log('Select a sandbox repository first.');
+      return;
+    }
+    const parts = val.split('/');
+    const owner = parts[0];
+    const name = parts[1];
+    if (!name || !name.toLowerCase().includes('sandbox')) {
+      log(`ABORTED: Repository '${val}' does not contain 'sandbox' in its name. Safety guardrail enforced.`);
+      return;
+    }
+    log(`Pushing smoke files to ${val}...`);
+    const res = (await messagingPort.send({
+      v: 1,
+      id: `dev-${Date.now()}`,
+      type: 'DEV_PUSH_SMOKE',
+      payload: { owner, repo: name },
+    })) as { ok: boolean; data?: { result: { status: string; commitSha?: string } }; error?: { message: string } };
+    if (res.ok && res.data) {
+      log(
+        `Smoke files pushed successfully! Status: ${res.data.result.status}, commitSha: ${res.data.result.commitSha || 'noop'}`
+      );
+    } else {
+      log(`Push error: ${res.error?.message ?? 'unknown'}`);
+    }
+  };
+  controls.appendChild(btnPushSmoke);
+
+  // 6. Logout
+  const btnLogout = document.createElement('button');
+  btnLogout.textContent = 'Logout';
+  btnLogout.onclick = async () => {
+    log('Logging out...');
+    await messagingPort.send({
+      v: 1,
+      id: `dev-${Date.now()}`,
+      type: 'GITHUB_LOGOUT',
+      payload: {},
+    });
+    log('Logged out. Credentials cleared.');
+  };
+  controls.appendChild(btnLogout);
+
+  root.appendChild(controls);
+  container.appendChild(root);
+}
