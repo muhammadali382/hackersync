@@ -9,6 +9,9 @@
 // - No imports from other src/ layers.
 // ============================================================================
 
+import type { Result } from './result.ts';
+import type { ErrorCode } from './errors.ts';
+
 // ----------------------------------------------------------------------------
 // Storage Port
 // ----------------------------------------------------------------------------
@@ -101,4 +104,34 @@ export interface ClockPort {
 
 export interface RandomPort {
   randomId(): string;
+}
+
+// ----------------------------------------------------------------------------
+// Committer Port (Git Data / GitHub Commit Engine)
+// ----------------------------------------------------------------------------
+
+export interface CommitParams {
+  owner: string;
+  repo: string;
+  branch?: string | undefined;
+  files: Array<{ path: string; content: string }>;
+  message: string;
+  nameDir?: string | undefined;
+  ownedFolders?: Set<string> | undefined;
+}
+
+export interface CommitResult {
+  status: 'committed' | 'noop';
+  commitSha?: string | undefined;
+  treeSha?: string | undefined;
+  url?: string | undefined;
+}
+
+export interface Committer {
+  commit(params: CommitParams): Promise<Result<CommitResult, ErrorCode>>;
+  bootstrapEmptyRepo(repo: {
+    owner: string;
+    name: string;
+    defaultBranch?: string | undefined;
+  }): Promise<Result<void, ErrorCode>>;
 }
