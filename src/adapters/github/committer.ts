@@ -12,11 +12,7 @@
 
 import { type Result, ok, err } from '../../shared/result.ts';
 import { ErrorCode } from '../../shared/errors.ts';
-import type {
-  Committer,
-  CommitParams,
-  CommitResult,
-} from '../../shared/ports.ts';
+import type { Committer, CommitParams, CommitResult } from '../../shared/ports.ts';
 import { assertAllowedPath, OWNERSHIP_MARKER } from '../../core/pathing.ts';
 import type { GitHubClient } from './api.ts';
 
@@ -150,7 +146,9 @@ export class GitDataCommitter implements Committer {
         continue;
       }
 
-      const readmeRelPath = params.nameDir ? `${params.nameDir}/${folder}/README.md` : `${folder}/README.md`;
+      const readmeRelPath = params.nameDir
+        ? `${params.nameDir}/${folder}/README.md`
+        : `${folder}/README.md`;
       const checkRes = await this.client.get<RawContentResponse>(
         `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodeURIComponent(readmeRelPath)}`,
         { cache: 'no-store' }
@@ -186,13 +184,19 @@ export class GitDataCommitter implements Committer {
         initialRefRes.error.code === ErrorCode.REPO_MISSING ||
         initialRefRes.error.code === ErrorCode.REF_CONFLICT
       ) {
-        const bootstrapRes = await this.bootstrapEmptyRepo({ owner, name: repo, defaultBranch: branch });
+        const bootstrapRes = await this.bootstrapEmptyRepo({
+          owner,
+          name: repo,
+          defaultBranch: branch,
+        });
         if (!bootstrapRes.ok) {
           return err(bootstrapRes.error);
         }
 
         // Re-read branch ref after bootstrap
-        const postBootstrapRef = await this.client.get<RawRefResponse>(refEndpoint, { cache: 'no-store' });
+        const postBootstrapRef = await this.client.get<RawRefResponse>(refEndpoint, {
+          cache: 'no-store',
+        });
         if (!postBootstrapRef.ok || !postBootstrapRef.value.object?.sha) {
           return err(postBootstrapRef.ok ? ErrorCode.UNKNOWN : postBootstrapRef.error.code);
         }

@@ -111,9 +111,7 @@ export async function startDeviceFlow(
   }
 }
 
-export async function pollDeviceFlow(
-  options: PollDeviceFlowOptions
-): Promise<DevicePollResult> {
+export async function pollDeviceFlow(options: PollDeviceFlowOptions): Promise<DevicePollResult> {
   const fetchFn = options.fetch ?? globalThis.fetch;
   const clientId = options.clientId ?? GITHUB_CLIENT_ID;
   const url = options.tokenUrl ?? DEFAULT_ACCESS_TOKEN_URL;
@@ -146,9 +144,7 @@ export async function pollDeviceFlow(
     };
 
     if (data.access_token) {
-      const expiresAt = data.expires_in
-        ? clock.now() + data.expires_in * 1000
-        : undefined;
+      const expiresAt = data.expires_in ? clock.now() + data.expires_in * 1000 : undefined;
 
       return {
         status: 'success',

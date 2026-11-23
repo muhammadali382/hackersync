@@ -104,7 +104,8 @@ export function createRouter(
           selectedRepo?: { owner: string; name: string; branch?: string };
         };
         const payload =
-          (message as { payload?: { owner?: string; repo?: string; branch?: string } })?.payload || {};
+          (message as { payload?: { owner?: string; repo?: string; branch?: string } })?.payload ||
+          {};
         const targetOwner = payload.owner || selected.selectedRepo?.owner;
         const targetRepo = payload.repo || selected.selectedRepo?.name;
         const targetBranch = payload.branch || selected.selectedRepo?.branch || 'main';
@@ -114,7 +115,10 @@ export function createRouter(
         }
 
         if (!targetRepo.toLowerCase().includes('sandbox')) {
-          return responseErr(ErrorCode.BAD_REQUEST, 'Smoke push aborted: target repo must contain "sandbox"');
+          return responseErr(
+            ErrorCode.BAD_REQUEST,
+            'Smoke push aborted: target repo must contain "sandbox"'
+          );
         }
 
         const committer = createGitDataCommitter(client);

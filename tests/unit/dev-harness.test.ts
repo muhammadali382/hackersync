@@ -122,16 +122,16 @@ describe('src/ui/options/dev-harness.ts (Dev Smoke Harness UI)', () => {
 
     const sendSpy = vi.spyOn(messagingPort, 'send');
 
-    const pushBtn = container.querySelectorAll('button').find((b) =>
-      b.textContent.includes('Push Smoke Files')
-    );
+    const pushBtn = container
+      .querySelectorAll('button')
+      .find((b) => b.textContent.includes('Push Smoke Files'));
     expect(pushBtn).toBeDefined();
 
     pushBtn?.click();
 
     const statusBox = container.querySelector('#dev-harness-status');
     expect(statusBox?.textContent).toContain('ABORTED');
-    expect(statusBox?.textContent).toContain('does not contain \'sandbox\'');
+    expect(statusBox?.textContent).toContain("does not contain 'sandbox'");
 
     // Assert that DEV_PUSH_SMOKE was never sent to background
     const devPushCalls = sendSpy.mock.calls.filter(
@@ -159,9 +159,9 @@ describe('src/ui/options/dev-harness.ts (Dev Smoke Harness UI)', () => {
       data: { result: { status: 'committed', commitSha: 'sha123' } },
     } as any);
 
-    const pushBtn = container.querySelectorAll('button').find((b) =>
-      b.textContent.includes('Push Smoke Files')
-    );
+    const pushBtn = container
+      .querySelectorAll('button')
+      .find((b) => b.textContent.includes('Push Smoke Files'));
 
     pushBtn?.click();
 

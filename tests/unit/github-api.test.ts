@@ -320,7 +320,9 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
     if (!resThrow.ok) {
       const serialized = JSON.stringify(resThrow.error);
       expect(serialized).not.toContain(FAKE_TOKEN);
-      logger.error('Network threw', { error: resThrow.error as unknown as Record<string, unknown> });
+      logger.error('Network threw', {
+        error: resThrow.error as unknown as Record<string, unknown>,
+      });
     }
 
     // Inspect all logger entries: FAKE_TOKEN must never appear anywhere in logged entries

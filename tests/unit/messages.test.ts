@@ -99,13 +99,35 @@ describe('Typed Message Contracts and Invariants', () => {
 
     it('parses valid GitHub auth and repo requests', () => {
       expect(parseRequest({ v: 1, id: '1', type: 'GET_AUTH_STATUS', payload: {} }).ok).toBe(true);
-      expect(parseRequest({ v: 1, id: '2', type: 'GITHUB_LOGIN_START', payload: { scope: 'repo' } }).ok).toBe(true);
-      expect(parseRequest({ v: 1, id: '3', type: 'GITHUB_LOGIN_STATUS', payload: {} }).ok).toBe(true);
-      expect(parseRequest({ v: 1, id: '4', type: 'GITHUB_LOGIN_CANCEL', payload: {} }).ok).toBe(true);
+      expect(
+        parseRequest({ v: 1, id: '2', type: 'GITHUB_LOGIN_START', payload: { scope: 'repo' } }).ok
+      ).toBe(true);
+      expect(parseRequest({ v: 1, id: '3', type: 'GITHUB_LOGIN_STATUS', payload: {} }).ok).toBe(
+        true
+      );
+      expect(parseRequest({ v: 1, id: '4', type: 'GITHUB_LOGIN_CANCEL', payload: {} }).ok).toBe(
+        true
+      );
       expect(parseRequest({ v: 1, id: '5', type: 'GITHUB_LOGOUT', payload: {} }).ok).toBe(true);
-      expect(parseRequest({ v: 1, id: '6', type: 'LIST_REPOS', payload: { page: 1, perPage: 50 } }).ok).toBe(true);
-      expect(parseRequest({ v: 1, id: '7', type: 'SELECT_REPO', payload: { owner: 'octocat', name: 'repo' } }).ok).toBe(true);
-      expect(parseRequest({ v: 1, id: '8', type: 'CREATE_REPO', payload: { name: 'new-repo', private: true } }).ok).toBe(true);
+      expect(
+        parseRequest({ v: 1, id: '6', type: 'LIST_REPOS', payload: { page: 1, perPage: 50 } }).ok
+      ).toBe(true);
+      expect(
+        parseRequest({
+          v: 1,
+          id: '7',
+          type: 'SELECT_REPO',
+          payload: { owner: 'octocat', name: 'repo' },
+        }).ok
+      ).toBe(true);
+      expect(
+        parseRequest({
+          v: 1,
+          id: '8',
+          type: 'CREATE_REPO',
+          payload: { name: 'new-repo', private: true },
+        }).ok
+      ).toBe(true);
     });
 
     it('rejects unsupported version', () => {

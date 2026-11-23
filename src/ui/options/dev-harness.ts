@@ -46,9 +46,15 @@ export function mountDevHarness(container: HTMLElement): void {
       id: `dev-${Date.now()}`,
       type: 'GITHUB_LOGIN_START',
       payload: { scope: 'repo' },
-    })) as { ok: boolean; data?: { verificationUri?: string; displayCode?: string }; error?: { message: string } };
+    })) as {
+      ok: boolean;
+      data?: { verificationUri?: string; displayCode?: string };
+      error?: { message: string };
+    };
     if (res.ok && res.data) {
-      log(`Device code issued! Open ${res.data.verificationUri} and enter code: ${res.data.displayCode}`);
+      log(
+        `Device code issued! Open ${res.data.verificationUri} and enter code: ${res.data.displayCode}`
+      );
     } else {
       log(`Error: ${res.error?.message ?? 'unknown'}`);
     }
@@ -65,7 +71,10 @@ export function mountDevHarness(container: HTMLElement): void {
       id: `dev-${Date.now()}`,
       type: 'GET_AUTH_STATUS',
       payload: {},
-    })) as { ok: boolean; data?: { authenticated: boolean; user?: { username: string; scope: string } } };
+    })) as {
+      ok: boolean;
+      data?: { authenticated: boolean; user?: { username: string; scope: string } };
+    };
     if (authRes.ok && authRes.data?.authenticated && authRes.data.user) {
       log(`Authenticated as @${authRes.data.user.username} (scope: ${authRes.data.user.scope})`);
     } else {
@@ -98,7 +107,11 @@ export function mountDevHarness(container: HTMLElement): void {
       id: `dev-${Date.now()}`,
       type: 'LIST_REPOS',
       payload: {},
-    })) as { ok: boolean; data?: { repos: Array<{ name: string; owner: string; fullName: string; private: boolean }> }; error?: { message: string } };
+    })) as {
+      ok: boolean;
+      data?: { repos: Array<{ name: string; owner: string; fullName: string; private: boolean }> };
+      error?: { message: string };
+    };
     if (res.ok && res.data) {
       repoSelect.replaceChildren(defaultOption);
       for (const r of res.data.repos) {
@@ -132,9 +145,15 @@ export function mountDevHarness(container: HTMLElement): void {
       id: `dev-${Date.now()}`,
       type: 'SELECT_REPO',
       payload: { owner, name },
-    })) as { ok: boolean; data?: { repo: { isEmpty: boolean; canPush: boolean } }; error?: { message: string } };
+    })) as {
+      ok: boolean;
+      data?: { repo: { isEmpty: boolean; canPush: boolean } };
+      error?: { message: string };
+    };
     if (res.ok && res.data) {
-      log(`Selected repo: ${val} (empty: ${res.data.repo.isEmpty}, push: ${res.data.repo.canPush})`);
+      log(
+        `Selected repo: ${val} (empty: ${res.data.repo.isEmpty}, push: ${res.data.repo.canPush})`
+      );
     } else {
       log(`Error: ${res.error?.message ?? 'unknown'}`);
     }
@@ -155,7 +174,9 @@ export function mountDevHarness(container: HTMLElement): void {
     const owner = parts[0];
     const name = parts[1];
     if (!name || !name.toLowerCase().includes('sandbox')) {
-      log(`ABORTED: Repository '${val}' does not contain 'sandbox' in its name. Safety guardrail enforced.`);
+      log(
+        `ABORTED: Repository '${val}' does not contain 'sandbox' in its name. Safety guardrail enforced.`
+      );
       return;
     }
     log(`Pushing smoke files to ${val}...`);
@@ -164,7 +185,11 @@ export function mountDevHarness(container: HTMLElement): void {
       id: `dev-${Date.now()}`,
       type: 'DEV_PUSH_SMOKE',
       payload: { owner, repo: name },
-    })) as { ok: boolean; data?: { result: { status: string; commitSha?: string } }; error?: { message: string } };
+    })) as {
+      ok: boolean;
+      data?: { result: { status: string; commitSha?: string } };
+      error?: { message: string };
+    };
     if (res.ok && res.data) {
       log(
         `Smoke files pushed successfully! Status: ${res.data.result.status}, commitSha: ${res.data.result.commitSha || 'noop'}`

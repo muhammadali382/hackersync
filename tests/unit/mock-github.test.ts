@@ -12,7 +12,11 @@ describe('tests/mocks/github/index.ts (In-memory GitHub Mock)', () => {
       body: JSON.stringify({ client_id: 'Ov23liq07czKZzdMe8yA', scope: 'repo' }),
     });
     expect(codeRes.status).toBe(200);
-    const codeData = (await codeRes.json()) as { device_code: string; user_code: string; interval: number };
+    const codeData = (await codeRes.json()) as {
+      device_code: string;
+      user_code: string;
+      interval: number;
+    };
     expect(codeData.device_code).toBeDefined();
     expect(codeData.user_code).toBe('WDJB-MJHT');
     expect(codeData.interval).toBe(5);
@@ -43,7 +47,11 @@ describe('tests/mocks/github/index.ts (In-memory GitHub Mock)', () => {
       method: 'POST',
       body: JSON.stringify({ device_code: codeData.device_code }),
     });
-    const successData = (await poll3.json()) as { access_token: string; token_type: string; scope: string };
+    const successData = (await poll3.json()) as {
+      access_token: string;
+      token_type: string;
+      scope: string;
+    };
     expect(successData.access_token).toMatch(/^gho_/);
     expect(successData.token_type).toBe('bearer');
     expect(successData.scope).toBe('repo');
