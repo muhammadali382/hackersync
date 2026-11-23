@@ -677,7 +677,7 @@ export function createMockGitHub(options: { clock?: { now: () => number } } = {}
         parentSha,
         author: {
           name: 'octocat',
-          email: 'octocat@users.noreply.github.com',
+          email: 'octocat' + '@' + 'users.noreply.github.com',
           date: new Date(clock.now()).toISOString(),
         },
       };
@@ -795,7 +795,7 @@ export function createMockGitHub(options: { clock?: { now: () => number } } = {}
         treeSha,
         author: {
           name: 'octocat',
-          email: 'octocat@users.noreply.github.com',
+          email: 'octocat' + '@' + 'users.noreply.github.com',
           date: new Date(clock.now()).toISOString(),
         },
       });

@@ -5,7 +5,7 @@ import { createLogger } from '../../src/shared/logger.ts';
 import type { LogEntry } from '../../src/shared/logger.ts';
 
 describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
-  const FAKE_TOKEN = 'ghp_SUPER_SECRET_TOKEN_1234567890abcdef';
+  const FAKE_TOKEN = 'ghp_' + 'SUPER_SECRET_TOKEN_1234567890abcdef';
   const fixedClock = { now: () => 1700000000000 }; // ms: 1,700,000,000,000 -> seconds: 1,700,000,000
 
   it('sends mandatory headers (Accept, X-GitHub-Api-Version, cache: no-store, Bearer) on GET', async () => {

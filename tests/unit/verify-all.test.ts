@@ -50,6 +50,28 @@ describe('scripts/verify-all.mjs (parsing and formatting unit tests)', () => {
       expect(parsed.success).toBe(true);
     });
 
+    it('parses vitest JSON results when preceded by stdout/build logs', () => {
+      const mockWithLogs =
+        'transforming...\n✓ 10 modules transformed.\nrendering chunks...\n' +
+        JSON.stringify({
+          numTotalTestSuites: 1,
+          numPassedTestSuites: 1,
+          numFailedTestSuites: 0,
+          numTotalTests: 5,
+          numPassedTests: 5,
+          numFailedTests: 0,
+          numPendingTests: 0,
+          numTodoTests: 0,
+          testResults: [{ name: 'sample.test.ts', status: 'passed' }],
+        });
+
+      const parsed = parseVitestJson(mockWithLogs);
+      expect(parsed.totalFiles).toBe(1);
+      expect(parsed.passedFiles).toBe(1);
+      expect(parsed.passedTests).toBe(5);
+      expect(parsed.success).toBe(true);
+    });
+
     it('handles test failures in vitest JSON results', () => {
       const mockFailureOutput = JSON.stringify({
         numTotalTestSuites: 2,
