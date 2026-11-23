@@ -56,6 +56,14 @@ We also evaluated scope breadth (`repo` vs `public_repo` vs fine-grained permiss
   7. **Repo Scope:** S4 tested committing using a fine-grained PAT; verification that an OAuth Device Flow token with the narrowest scope can commit to a private repo is deferred to P2-T9 (repo scope: verify in P2-T9).
   8. **GitHub App Comparison:** GitHub App (fine-grained Contents read/write) comparison deferred to P7.
 
+## Phase 2 Implementation Details
+
+- **Device Flow Client:** Implemented in `src/adapters/github/auth.ts` (`GitHubAuthClient`) covering RFC 8628 `/login/device/code` and `/login/oauth/access_token` with typed parsing and error mapping (`authorization_pending`, `slow_down`, `expired_token`, `access_denied`).
+- **Alarm-Driven Coordinator:** Implemented in `src/background/auth-flow.ts` (`GitHubAuthFlowCoordinator`) using `alarmsPort` (`github_auth_poll`) at GitHub's required polling interval, respecting the +5-second slowdown interval extension when `slow_down` is returned.
+- **Ephemeral Storage Hygiene:** The temporary `deviceCode` is permanently removed from `storagePort` immediately when the flow reaches any terminal state (`success`, `expired`, `denied`, `error`, `cancelled`).
+- **Token Expiry Policy:** Tracked under Risk R9. GitHub OAuth tokens created with token expiration disabled remain valid indefinitely unless revoked. If a token is revoked or expires, `api.ts` maps HTTP 401 to `ErrorCode.GITHUB_UNAUTHORIZED`, prompting re-authentication.
+- **Manual Smoke Verification:** Runbook documented in `docs/P2-GATE-CHECKLIST.md` and deferred to owner smoke testing (P2-T9).
+
 ## Consequences
 
 - **Pros:**
