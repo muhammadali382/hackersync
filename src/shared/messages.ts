@@ -21,6 +21,14 @@ export const KNOWN_REQUEST_TYPES = [
   'GET_SETTINGS',
   'UPDATE_SETTINGS',
   'GET_DIAGNOSTICS',
+  'GET_AUTH_STATUS',
+  'GITHUB_LOGIN_START',
+  'GITHUB_LOGIN_STATUS',
+  'GITHUB_LOGIN_CANCEL',
+  'GITHUB_LOGOUT',
+  'LIST_REPOS',
+  'SELECT_REPO',
+  'CREATE_REPO',
 ] as const;
 
 export type KnownRequestType = (typeof KNOWN_REQUEST_TYPES)[number];
@@ -74,12 +82,96 @@ export const GetDiagnosticsRequestSchema = BaseEnvelopeSchema.extend({
 
 export type GetDiagnosticsRequest = z.infer<typeof GetDiagnosticsRequestSchema>;
 
+export const GetAuthStatusRequestSchema = BaseEnvelopeSchema.extend({
+  type: z.literal('GET_AUTH_STATUS'),
+  payload: z.object({}).strict(),
+}).strict();
+
+export type GetAuthStatusRequest = z.infer<typeof GetAuthStatusRequestSchema>;
+
+export const GitHubLoginStartRequestSchema = BaseEnvelopeSchema.extend({
+  type: z.literal('GITHUB_LOGIN_START'),
+  payload: z
+    .object({
+      scope: z.string().optional(),
+    })
+    .strict(),
+}).strict();
+
+export type GitHubLoginStartRequest = z.infer<typeof GitHubLoginStartRequestSchema>;
+
+export const GitHubLoginStatusRequestSchema = BaseEnvelopeSchema.extend({
+  type: z.literal('GITHUB_LOGIN_STATUS'),
+  payload: z.object({}).strict(),
+}).strict();
+
+export type GitHubLoginStatusRequest = z.infer<typeof GitHubLoginStatusRequestSchema>;
+
+export const GitHubLoginCancelRequestSchema = BaseEnvelopeSchema.extend({
+  type: z.literal('GITHUB_LOGIN_CANCEL'),
+  payload: z.object({}).strict(),
+}).strict();
+
+export type GitHubLoginCancelRequest = z.infer<typeof GitHubLoginCancelRequestSchema>;
+
+export const GitHubLogoutRequestSchema = BaseEnvelopeSchema.extend({
+  type: z.literal('GITHUB_LOGOUT'),
+  payload: z.object({}).strict(),
+}).strict();
+
+export type GitHubLogoutRequest = z.infer<typeof GitHubLogoutRequestSchema>;
+
+export const ListReposRequestSchema = BaseEnvelopeSchema.extend({
+  type: z.literal('LIST_REPOS'),
+  payload: z
+    .object({
+      page: z.number().int().min(1).optional(),
+      perPage: z.number().int().min(1).max(100).optional(),
+    })
+    .strict(),
+}).strict();
+
+export type ListReposRequest = z.infer<typeof ListReposRequestSchema>;
+
+export const SelectRepoRequestSchema = BaseEnvelopeSchema.extend({
+  type: z.literal('SELECT_REPO'),
+  payload: z
+    .object({
+      owner: z.string().min(1),
+      name: z.string().min(1),
+      branch: z.string().min(1).optional(),
+    })
+    .strict(),
+}).strict();
+
+export type SelectRepoRequest = z.infer<typeof SelectRepoRequestSchema>;
+
+export const CreateRepoRequestSchema = BaseEnvelopeSchema.extend({
+  type: z.literal('CREATE_REPO'),
+  payload: z
+    .object({
+      name: z.string().min(1),
+      private: z.boolean().optional(),
+    })
+    .strict(),
+}).strict();
+
+export type CreateRepoRequest = z.infer<typeof CreateRepoRequestSchema>;
+
 export const RequestMessageSchema = z.discriminatedUnion('type', [
   PingRequestSchema,
   GetStatusRequestSchema,
   GetSettingsRequestSchema,
   UpdateSettingsRequestSchema,
   GetDiagnosticsRequestSchema,
+  GetAuthStatusRequestSchema,
+  GitHubLoginStartRequestSchema,
+  GitHubLoginStatusRequestSchema,
+  GitHubLoginCancelRequestSchema,
+  GitHubLogoutRequestSchema,
+  ListReposRequestSchema,
+  SelectRepoRequestSchema,
+  CreateRepoRequestSchema,
 ]);
 
 export type RequestMessage = z.infer<typeof RequestMessageSchema>;
@@ -151,4 +243,72 @@ export type SettingsResponseData = Settings;
 
 export interface DiagnosticsResponseData {
   entries: unknown[];
+}
+
+export interface AuthStatusResponseData {
+  authenticated: boolean;
+  user?:
+    | {
+        username: string;
+        name?: string | undefined;
+        avatarUrl?: string | undefined;
+        scope: string;
+        expiresAt?: number | undefined;
+      }
+    | undefined;
+}
+
+export interface GitHubLoginStartResponseData {
+  status: string;
+  displayCode?: string | undefined;
+  verificationUri?: string | undefined;
+  expiresIn: number;
+  interval: number;
+}
+
+export interface GitHubLoginStatusResponseData {
+  status: string;
+  displayCode?: string | undefined;
+  verificationUri?: string | undefined;
+  error?: string | undefined;
+}
+
+export interface SimpleOkResponseData {
+  ok: true;
+}
+
+export interface ListReposResponseData {
+  repos: Array<{
+    id: number;
+    name: string;
+    fullName: string;
+    owner: string;
+    private: boolean;
+    defaultBranch: string;
+    canPush: boolean;
+  }>;
+}
+
+export interface SelectRepoResponseData {
+  ok: true;
+  repo: {
+    exists: boolean;
+    private: boolean;
+    defaultBranch: string;
+    canPush: boolean;
+    isEmpty: boolean;
+  };
+}
+
+export interface CreateRepoResponseData {
+  ok: true;
+  repo: {
+    id: number;
+    name: string;
+    fullName: string;
+    owner: string;
+    private: boolean;
+    defaultBranch: string;
+    canPush: boolean;
+  };
 }

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createRouter } from '../../src/background/router.ts';
-import { FakeClock, FakeStorage } from '../fakes/index.ts';
+import { FakeAlarms, FakeClock, FakeStorage } from '../fakes/index.ts';
+import { createMockGitHub, type MockGitHub } from '../mocks/github/index.ts';
 import { DiagnosticsRingBuffer } from '../../src/shared/diagnostics.ts';
 import { createLogger, type LogEntry } from '../../src/shared/logger.ts';
 import { ErrorCode } from '../../src/shared/errors.ts';
@@ -8,14 +9,18 @@ import type { Settings } from '../../src/shared/domain.ts';
 
 describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
   let storage: FakeStorage;
+  let alarms: FakeAlarms;
   let clock: FakeClock;
+  let mockGitHub: MockGitHub;
   let diagnostics: DiagnosticsRingBuffer;
   let logEntries: LogEntry[];
   let router: (msg: unknown) => Promise<any>;
 
   beforeEach(() => {
     storage = new FakeStorage();
+    alarms = new FakeAlarms();
     clock = new FakeClock(1000);
+    mockGitHub = createMockGitHub({ clock: { now: () => clock.now() } });
     diagnostics = new DiagnosticsRingBuffer(50);
     logEntries = [];
 
@@ -29,10 +34,12 @@ describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
 
     router = createRouter({
       storage,
+      alarms,
       clock,
       logger,
       diagnostics,
       version: '0.1.0',
+      fetch: mockGitHub.fetch,
     });
   });
 
@@ -210,6 +217,179 @@ describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
       expect(response.ok).toBe(true);
       expect(Array.isArray(response.data.entries)).toBe(true);
       expect(response.data.entries.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('GitHub Auth & Repo Messages', () => {
+    it('handles GET_AUTH_STATUS for unauthenticated and authenticated users', async () => {
+      // Unauthenticated
+      const resUnauth = await router({
+        v: 1,
+        id: 'auth-1',
+        type: 'GET_AUTH_STATUS',
+        payload: {},
+      });
+      expect(resUnauth).toEqual({
+        ok: true,
+        data: { authenticated: false },
+      });
+
+      // Authenticated
+      await storage.set({
+        auth: {
+          token: 'mock-token',
+          username: 'octocat',
+          name: 'The Octocat',
+          avatarUrl: 'https://avatars.githubusercontent.com/u/583231',
+          scope: 'repo',
+        },
+      });
+
+      const resAuth = await router({
+        v: 1,
+        id: 'auth-2',
+        type: 'GET_AUTH_STATUS',
+        payload: {},
+      });
+      expect(resAuth.ok).toBe(true);
+      expect(resAuth.data.authenticated).toBe(true);
+      expect(resAuth.data.user.username).toBe('octocat');
+      expect(resAuth.data.user.scope).toBe('repo');
+    });
+
+    it('handles GITHUB_LOGIN_START and GITHUB_LOGIN_STATUS', async () => {
+      const startRes = await router({
+        v: 1,
+        id: 'login-start',
+        type: 'GITHUB_LOGIN_START',
+        payload: { scope: 'repo' },
+      });
+
+      expect(startRes.ok).toBe(true);
+      expect(startRes.data.status).toBe('pending');
+      expect(startRes.data.displayCode).toBe('WDJB-MJHT');
+      expect(startRes.data.verificationUri).toBe('https://github.com/login/device');
+
+      const statusRes = await router({
+        v: 1,
+        id: 'login-status',
+        type: 'GITHUB_LOGIN_STATUS',
+        payload: {},
+      });
+
+      expect(statusRes.ok).toBe(true);
+      expect(statusRes.data.status).toBe('pending');
+      expect(statusRes.data.displayCode).toBe('WDJB-MJHT');
+    });
+
+    it('handles GITHUB_LOGIN_CANCEL and GITHUB_LOGOUT', async () => {
+      // Start flow then cancel
+      await router({
+        v: 1,
+        id: 'start-cancel',
+        type: 'GITHUB_LOGIN_START',
+        payload: { scope: 'repo' },
+      });
+
+      const cancelRes = await router({
+        v: 1,
+        id: 'cancel-1',
+        type: 'GITHUB_LOGIN_CANCEL',
+        payload: {},
+      });
+      expect(cancelRes).toEqual({ ok: true, data: { ok: true } });
+
+      const flowAfterCancel = (await storage.get(['authFlow'])) as { authFlow?: { status: string } };
+      expect(flowAfterCancel.authFlow?.status).toBe('idle');
+
+      // Setup auth and logout
+      await storage.set({
+        auth: { token: 'tok', username: 'user', scope: 'repo' },
+        selectedRepo: { owner: 'user', name: 'repo' },
+      });
+
+      const logoutRes = await router({
+        v: 1,
+        id: 'logout-1',
+        type: 'GITHUB_LOGOUT',
+        payload: {},
+      });
+      expect(logoutRes).toEqual({ ok: true, data: { ok: true } });
+
+      const stored = await storage.get();
+      expect(stored.auth).toBeUndefined();
+      expect(stored.selectedRepo).toBeUndefined();
+    });
+
+    it('rejects LIST_REPOS, SELECT_REPO, CREATE_REPO when unauthenticated', async () => {
+      const listRes = await router({
+        v: 1,
+        id: 'list-unauth',
+        type: 'LIST_REPOS',
+        payload: {},
+      });
+      expect(listRes.ok).toBe(false);
+      expect(listRes.error.code).toBe(ErrorCode.NEEDS_AUTH);
+
+      const selectRes = await router({
+        v: 1,
+        id: 'select-unauth',
+        type: 'SELECT_REPO',
+        payload: { owner: 'octocat', name: 'my-repo' },
+      });
+      expect(selectRes.ok).toBe(false);
+      expect(selectRes.error.code).toBe(ErrorCode.NEEDS_AUTH);
+
+      const createRes = await router({
+        v: 1,
+        id: 'create-unauth',
+        type: 'CREATE_REPO',
+        payload: { name: 'my-repo' },
+      });
+      expect(createRes.ok).toBe(false);
+      expect(createRes.error.code).toBe(ErrorCode.NEEDS_AUTH);
+    });
+
+    it('creates, lists, and selects repos when authenticated', async () => {
+      await storage.set({
+        auth: { token: 'mock-token', username: 'octocat', scope: 'repo' },
+      });
+
+      // 1. Create repo
+      const createRes = await router({
+        v: 1,
+        id: 'create-1',
+        type: 'CREATE_REPO',
+        payload: { name: 'hackersync-solutions', private: true },
+      });
+      expect(createRes.ok).toBe(true);
+      expect(createRes.data.repo.name).toBe('hackersync-solutions');
+      expect(createRes.data.repo.private).toBe(true);
+
+      // 2. List repos
+      const listRes = await router({
+        v: 1,
+        id: 'list-1',
+        type: 'LIST_REPOS',
+        payload: {},
+      });
+      expect(listRes.ok).toBe(true);
+      expect(listRes.data.repos.some((r: any) => r.name === 'hackersync-solutions')).toBe(true);
+
+      // 3. Select repo
+      const selectRes = await router({
+        v: 1,
+        id: 'select-1',
+        type: 'SELECT_REPO',
+        payload: { owner: 'octocat', name: 'hackersync-solutions' },
+      });
+      expect(selectRes.ok).toBe(true);
+      expect(selectRes.data.repo.exists).toBe(true);
+
+      // Verify stored in storage
+      const stored = (await storage.get(['selectedRepo'])) as { selectedRepo?: { name: string } };
+      expect(stored.selectedRepo).toBeDefined();
+      expect(stored.selectedRepo?.name).toBe('hackersync-solutions');
     });
   });
 

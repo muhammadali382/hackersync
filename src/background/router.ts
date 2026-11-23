@@ -15,21 +15,39 @@ import {
   parseRequest,
   responseErr,
   responseOk,
+  type AuthStatusResponseData,
+  type CreateRepoResponseData,
   type DiagnosticsResponseData,
+  type GitHubLoginStartResponseData,
+  type GitHubLoginStatusResponseData,
   type KnownRequestType,
+  type ListReposResponseData,
   type PingResponseData,
   type ResponseMessage,
+  type SelectRepoResponseData,
   type SettingsResponseData,
+  type SimpleOkResponseData,
   type StatusResponseData,
 } from '../shared/messages.ts';
-import type { ClockPort, StoragePort } from '../shared/ports.ts';
+import type { AlarmsPort, ClockPort, StoragePort } from '../shared/ports.ts';
+import {
+  cancelAuthFlow,
+  getAuthFlowState,
+  getAuthState,
+  logout,
+  startAuthFlow,
+} from './auth-flow.ts';
+import { createGitHubClient, type GitHubClient } from '../adapters/github/api.ts';
+import { createRepo, listRepos, verifyRepo } from '../adapters/github/repos.ts';
 
 export interface RouterDependencies {
   storage: StoragePort;
+  alarms: AlarmsPort;
   clock: ClockPort;
   logger: Logger;
   diagnostics: DiagnosticsRingBuffer;
   version: string;
+  fetch?: typeof globalThis.fetch | undefined;
 }
 
 export async function getSettingsFromStorage(storage: StoragePort): Promise<Settings> {
@@ -46,7 +64,19 @@ export async function getSettingsFromStorage(storage: StoragePort): Promise<Sett
 export function createRouter(
   deps: RouterDependencies
 ): (message: unknown) => Promise<ResponseMessage> {
-  const { storage, clock, logger, diagnostics, version } = deps;
+  const { storage, alarms, clock, logger, diagnostics, version } = deps;
+
+  async function getGitHubClient(): Promise<GitHubClient | null> {
+    const auth = await getAuthState(storage);
+    if (!auth || !auth.token) {
+      return null;
+    }
+    return createGitHubClient({
+      fetch: deps.fetch,
+      clock,
+      tokenProvider: () => auth.token,
+    });
+  }
 
   return async (message: unknown): Promise<ResponseMessage> => {
     // 1. Validate envelope shape (v, id, type)
@@ -135,6 +165,124 @@ export function createRouter(
         const data: DiagnosticsResponseData = {
           entries: diagnostics.snapshot(),
         };
+        return responseOk(data);
+      }
+
+      case 'GET_AUTH_STATUS': {
+        const auth = await getAuthState(storage);
+        const data: AuthStatusResponseData = {
+          authenticated: Boolean(auth?.token),
+          ...(auth && auth.token
+            ? {
+                user: {
+                  username: auth.username,
+                  name: auth.name,
+                  avatarUrl: auth.avatarUrl,
+                  scope: auth.scope,
+                  expiresAt: auth.expiresAt,
+                },
+              }
+            : {}),
+        };
+        return responseOk(data);
+      }
+
+      case 'GITHUB_LOGIN_START': {
+        const res = await startAuthFlow(
+          { storage, alarms, clock, fetch: deps.fetch },
+          req.payload.scope || 'repo'
+        );
+        if (!res.ok) {
+          logger.warn('Failed to start GitHub device flow', { error: res.error.message });
+          return responseErr(res.error.code, res.error.message);
+        }
+        const data: GitHubLoginStartResponseData = {
+          status: res.value.status,
+          displayCode: res.value.displayCode,
+          verificationUri: res.value.verificationUri,
+          expiresIn: Math.max(0, Math.round((res.value.expiresAt - clock.now()) / 1000)),
+          interval: res.value.intervalSeconds,
+        };
+        return responseOk(data);
+      }
+
+      case 'GITHUB_LOGIN_STATUS': {
+        const flow = await getAuthFlowState(storage);
+        const data: GitHubLoginStatusResponseData = {
+          status: flow.status,
+          displayCode: flow.displayCode,
+          verificationUri: flow.verificationUri,
+          error: flow.error,
+        };
+        return responseOk(data);
+      }
+
+      case 'GITHUB_LOGIN_CANCEL': {
+        await cancelAuthFlow({ storage, alarms, clock, fetch: deps.fetch });
+        const data: SimpleOkResponseData = { ok: true };
+        return responseOk(data);
+      }
+
+      case 'GITHUB_LOGOUT': {
+        await logout({ storage, alarms, clock, fetch: deps.fetch });
+        const data: SimpleOkResponseData = { ok: true };
+        return responseOk(data);
+      }
+
+      case 'LIST_REPOS': {
+        const client = await getGitHubClient();
+        if (!client) {
+          return responseErr(ErrorCode.NEEDS_AUTH, 'GitHub authentication required');
+        }
+        const reposRes = await listRepos(client, req.payload);
+        if (!reposRes.ok) {
+          logger.warn('Failed to list GitHub repositories', { error: reposRes.error.message });
+          return responseErr(reposRes.error.code, reposRes.error.message);
+        }
+        const data: ListReposResponseData = { repos: reposRes.value };
+        return responseOk(data);
+      }
+
+      case 'SELECT_REPO': {
+        const client = await getGitHubClient();
+        if (!client) {
+          return responseErr(ErrorCode.NEEDS_AUTH, 'GitHub authentication required');
+        }
+        const { owner, name, branch } = req.payload;
+        const verifyRes = await verifyRepo(client, owner, name);
+        if (!verifyRes.ok) {
+          logger.warn('Failed to verify GitHub repository', { error: verifyRes.error.message });
+          return responseErr(verifyRes.error.code, verifyRes.error.message);
+        }
+        if (!verifyRes.value.exists) {
+          return responseErr(ErrorCode.REPO_MISSING, 'Repository does not exist');
+        }
+        if (!verifyRes.value.canPush) {
+          return responseErr(ErrorCode.REPO_MISSING, 'User lacks push access to repository');
+        }
+        await storage.set({
+          selectedRepo: {
+            owner,
+            name,
+            branch: branch || verifyRes.value.defaultBranch,
+            private: verifyRes.value.private,
+          },
+        });
+        const data: SelectRepoResponseData = { ok: true, repo: verifyRes.value };
+        return responseOk(data);
+      }
+
+      case 'CREATE_REPO': {
+        const client = await getGitHubClient();
+        if (!client) {
+          return responseErr(ErrorCode.NEEDS_AUTH, 'GitHub authentication required');
+        }
+        const createRes = await createRepo(client, req.payload);
+        if (!createRes.ok) {
+          logger.warn('Failed to create GitHub repository', { error: createRes.error.message });
+          return responseErr(createRes.error.code, createRes.error.message);
+        }
+        const data: CreateRepoResponseData = { ok: true, repo: createRes.value };
         return responseOk(data);
       }
 
