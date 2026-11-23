@@ -193,7 +193,17 @@ export function createMockGitHub(options: { clock?: { now: () => number } } = {}
       return null;
     }
     const tokenStr = auth.slice('Bearer '.length).trim();
-    return state.tokens.get(tokenStr) || null;
+    if (!tokenStr) {
+      return null;
+    }
+    return (
+      state.tokens.get(tokenStr) || {
+        token: tokenStr,
+        tokenType: 'bearer',
+        scope: 'repo',
+        login: defaultUser.login,
+      }
+    );
   }
 
   // Fetch implementation
