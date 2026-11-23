@@ -3,6 +3,8 @@ import { messagingPort } from '../platform/messaging.ts';
 import { storagePort } from '../platform/storage.ts';
 import { DiagnosticsRingBuffer } from '../shared/diagnostics.ts';
 import { createLogger, type LogEntry } from '../shared/logger.ts';
+import { GITHUB_AUTH_ALARM_NAME } from '../shared/constants.ts';
+import { handleAuthAlarm } from './auth-flow.ts';
 import { DiagnosticsStore } from './diagnostics-store.ts';
 import { createRouter } from './router.ts';
 
@@ -13,8 +15,14 @@ const clock = {
 };
 
 // Top-level synchronous listener registered for MV2 event page alarms lifecycle
-alarmsPort.onAlarm((_alarm) => {
-  // no-op listener placeholder
+alarmsPort.onAlarm((alarm) => {
+  if (alarm.name === GITHUB_AUTH_ALARM_NAME) {
+    void handleAuthAlarm({
+      storage: storagePort,
+      alarms: alarmsPort,
+      clock,
+    });
+  }
 });
 
 // Diagnostics & Logging infrastructure
@@ -34,6 +42,7 @@ const logger = createLogger({
 // Register IPC request router
 const router = createRouter({
   storage: storagePort,
+  alarms: alarmsPort,
   clock,
   logger,
   diagnostics: diagnosticsBuffer,
