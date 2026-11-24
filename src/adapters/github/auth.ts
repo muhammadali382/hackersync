@@ -3,13 +3,16 @@
  *
  * GitHub OAuth Device Flow (RFC 8628) client implementation.
  * Grounded in empirical Spike 2 evidence (ADR-0002).
+ * Validates responses using strict Zod schemas (D8).
  */
 
+import '../../shared/zod-config.ts';
 import { type Result, ok, err } from '../../shared/result.ts';
 import { ErrorCode } from '../../shared/errors.ts';
 import type { ClockPort } from '../../shared/ports.ts';
 import { GITHUB_CLIENT_ID } from '../../shared/constants.ts';
 import { redactString } from '../../shared/logger.ts';
+import { DeviceCodeResponseSchema, TokenPollResponseSchema } from './schemas.ts';
 
 export interface DeviceCodeInit {
   deviceCode: string;
@@ -81,21 +84,28 @@ export async function startDeviceFlow(
       });
     }
 
-    const data = (await res.json()) as {
-      device_code?: string;
-      user_code?: string;
-      verification_uri?: string;
-      expires_in?: number;
-      interval?: number;
-    };
-
-    if (!data.device_code || !data.user_code || !data.verification_uri) {
+    let rawJson: unknown;
+    try {
+      rawJson = await res.json();
+    } catch {
       return err({
         code: ErrorCode.ADAPTER_SCHEMA_MISMATCH,
-        message: 'Invalid response from GitHub device code endpoint',
+        message: 'Invalid JSON response from device code endpoint',
       });
     }
 
+    const parsed = DeviceCodeResponseSchema.safeParse(rawJson);
+    if (!parsed.success) {
+      const fieldPaths = parsed.error.issues
+        .map((i) => (i.path.length > 0 ? i.path.join('.') : 'root'))
+        .join(', ');
+      return err({
+        code: ErrorCode.ADAPTER_SCHEMA_MISMATCH,
+        message: `Invalid response from GitHub device code endpoint at: ${fieldPaths}`,
+      });
+    }
+
+    const data = parsed.data;
     return ok({
       deviceCode: data.device_code,
       userCode: data.user_code,
@@ -133,15 +143,30 @@ export async function pollDeviceFlow(options: PollDeviceFlowOptions): Promise<De
       cache: 'no-store',
     });
 
-    const data = (await res.json()) as {
-      access_token?: string;
-      token_type?: string;
-      scope?: string;
-      expires_in?: number;
-      refresh_token?: string;
-      error?: string;
-      interval?: number;
-    };
+    let rawJson: unknown;
+    try {
+      rawJson = await res.json();
+    } catch {
+      return {
+        status: 'error',
+        code: ErrorCode.ADAPTER_SCHEMA_MISMATCH,
+        message: 'Invalid JSON response from token endpoint',
+      };
+    }
+
+    const parsed = TokenPollResponseSchema.safeParse(rawJson);
+    if (!parsed.success) {
+      const fieldPaths = parsed.error.issues
+        .map((i) => (i.path.length > 0 ? i.path.join('.') : 'root'))
+        .join(', ');
+      return {
+        status: 'error',
+        code: ErrorCode.ADAPTER_SCHEMA_MISMATCH,
+        message: `Invalid response from token endpoint at: ${fieldPaths}`,
+      };
+    }
+
+    const data = parsed.data;
 
     if (data.access_token) {
       const expiresAt = data.expires_in ? clock.now() + data.expires_in * 1000 : undefined;

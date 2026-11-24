@@ -3,12 +3,15 @@
  *
  * Typed GitHub REST API client using fetch and AbortSignal.
  * Strictly adheres to QUALITY.md §4.1, §4.3, §5 and ADR-0002 / ADR-0004:
- * - Uses fetch owned by adapter.
+ * - Accepts absolute URLs only if their origin matches baseUrl.origin.
  * - Standard headers: Accept, X-GitHub-Api-Version, cache: 'no-store', AbortSignal.timeout(20000).
- * - Maps HTTP errors to ErrorCode taxonomy.
+ * - Maps HTTP errors to ErrorCode taxonomy (RATE_LIMITED vs FORBIDDEN vs REF_CONFLICT vs VALIDATION_FAILED).
+ * - Validates response JSON with Zod schemas; schema errors report field paths only.
  * - Guarantees tokens and response bodies are never leaked in error objects.
  */
 
+import '../../shared/zod-config.ts';
+import type { z } from 'zod';
 import { type Result, ok, err } from '../../shared/result.ts';
 import { ErrorCode } from '../../shared/errors.ts';
 import type { ClockPort } from '../../shared/ports.ts';
@@ -32,11 +35,34 @@ export interface GitHubClientOptions {
 }
 
 export interface GitHubClient {
-  request<T>(pathOrUrl: string, init?: RequestInit): Promise<Result<T, GitHubError>>;
-  get<T>(pathOrUrl: string, init?: RequestInit): Promise<Result<T, GitHubError>>;
-  post<T>(pathOrUrl: string, body?: unknown, init?: RequestInit): Promise<Result<T, GitHubError>>;
-  patch<T>(pathOrUrl: string, body?: unknown, init?: RequestInit): Promise<Result<T, GitHubError>>;
-  put<T>(pathOrUrl: string, body?: unknown, init?: RequestInit): Promise<Result<T, GitHubError>>;
+  request<T>(
+    pathOrUrl: string,
+    init?: RequestInit,
+    schema?: z.ZodType<T>
+  ): Promise<Result<T, GitHubError>>;
+  get<T>(
+    pathOrUrl: string,
+    init?: RequestInit,
+    schema?: z.ZodType<T>
+  ): Promise<Result<T, GitHubError>>;
+  post<T>(
+    pathOrUrl: string,
+    body?: unknown,
+    init?: RequestInit,
+    schema?: z.ZodType<T>
+  ): Promise<Result<T, GitHubError>>;
+  patch<T>(
+    pathOrUrl: string,
+    body?: unknown,
+    init?: RequestInit,
+    schema?: z.ZodType<T>
+  ): Promise<Result<T, GitHubError>>;
+  put<T>(
+    pathOrUrl: string,
+    body?: unknown,
+    init?: RequestInit,
+    schema?: z.ZodType<T>
+  ): Promise<Result<T, GitHubError>>;
 }
 
 const DEFAULT_BASE_URL = 'https://api.github.com';
@@ -47,35 +73,48 @@ function parseRateLimit(
   clock: ClockPort
 ): { isRateLimited: boolean; retryAfterMs?: number | undefined } {
   const retryAfterHeader = res.headers.get('retry-after');
+  let retryAfterSeconds: number | null = null;
   if (retryAfterHeader) {
     const seconds = parseInt(retryAfterHeader, 10);
     if (!isNaN(seconds)) {
-      return { isRateLimited: true, retryAfterMs: Math.max(0, seconds * 1000) };
-    }
-    const parsedDate = Date.parse(retryAfterHeader);
-    if (!isNaN(parsedDate)) {
-      return { isRateLimited: true, retryAfterMs: Math.max(0, parsedDate - clock.now()) };
+      retryAfterSeconds = Math.max(0, seconds);
+    } else {
+      const parsedDate = Date.parse(retryAfterHeader);
+      if (!isNaN(parsedDate)) {
+        retryAfterSeconds = Math.max(0, Math.round((parsedDate - clock.now()) / 1000));
+      }
     }
   }
 
   const resetHeader = res.headers.get('x-ratelimit-reset');
-  const remainingHeader = res.headers.get('x-ratelimit-remaining');
-
+  let resetWaitMs: number | undefined;
   if (resetHeader) {
     const resetEpochSeconds = parseInt(resetHeader, 10);
     if (!isNaN(resetEpochSeconds)) {
-      const waitMs = Math.max(0, resetEpochSeconds * 1000 - clock.now());
-      if (res.status === 429 || remainingHeader === '0') {
-        return { isRateLimited: true, retryAfterMs: waitMs };
-      }
-      if (res.status === 403) {
-        return { isRateLimited: true, retryAfterMs: waitMs };
-      }
+      resetWaitMs = Math.max(0, resetEpochSeconds * 1000 - clock.now());
     }
   }
 
+  const remainingHeader = res.headers.get('x-ratelimit-remaining');
+
+  // Rule: RATE_LIMITED only if status 429, or status 403 AND (retry-after present OR x-ratelimit-remaining === "0").
   if (res.status === 429) {
-    return { isRateLimited: true, retryAfterMs: 60000 };
+    const waitMs =
+      retryAfterSeconds !== null
+        ? retryAfterSeconds * 1000
+        : resetWaitMs !== undefined
+          ? resetWaitMs
+          : 60000;
+    return { isRateLimited: true, retryAfterMs: waitMs };
+  }
+
+  if (res.status === 403) {
+    if (retryAfterSeconds !== null) {
+      return { isRateLimited: true, retryAfterMs: retryAfterSeconds * 1000 };
+    }
+    if (remainingHeader === '0') {
+      return { isRateLimited: true, retryAfterMs: resetWaitMs ?? 60000 };
+    }
   }
 
   return { isRateLimited: false, retryAfterMs: undefined };
@@ -89,12 +128,39 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
 
   async function request<T>(
     pathOrUrl: string,
-    init?: RequestInit
+    init?: RequestInit,
+    schema?: z.ZodType<T>
   ): Promise<Result<T, GitHubError>> {
-    const url =
-      pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')
-        ? pathOrUrl
-        : `${baseUrl}${pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`}`;
+    let finalUrl: string;
+    let baseOrigin: string;
+    try {
+      baseOrigin = new URL(baseUrl).origin;
+    } catch {
+      return err({
+        code: ErrorCode.UNKNOWN,
+        message: 'Invalid base URL configured',
+      });
+    }
+
+    if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')) {
+      try {
+        const parsedUrl = new URL(pathOrUrl);
+        if (parsedUrl.origin !== baseOrigin) {
+          return err({
+            code: ErrorCode.UNKNOWN,
+            message: 'Refusing request to foreign origin',
+          });
+        }
+        finalUrl = pathOrUrl;
+      } catch {
+        return err({
+          code: ErrorCode.UNKNOWN,
+          message: 'Invalid request URL',
+        });
+      }
+    } else {
+      finalUrl = `${baseUrl}${pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`}`;
+    }
 
     let token: string | null;
     try {
@@ -124,7 +190,7 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
 
     let res: Response;
     try {
-      res = await fetchFn(url, {
+      res = await fetchFn(finalUrl, {
         ...init,
         headers,
         cache: 'no-store',
@@ -140,14 +206,37 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
 
     if (res.ok) {
       if (res.status === 204) {
-        return ok(undefined as T);
+        return ok(undefined as unknown as T);
       }
+      let rawData: unknown;
       try {
-        const data = (await res.json()) as T;
-        return ok(data);
+        rawData = await res.json();
       } catch {
-        return ok(undefined as T);
+        return err({
+          code: ErrorCode.ADAPTER_SCHEMA_MISMATCH,
+          status: res.status,
+          message: 'GitHub response is not valid JSON',
+          detail: 'json.syntax_error',
+        });
       }
+
+      if (schema) {
+        const parsed = schema.safeParse(rawData);
+        if (!parsed.success) {
+          const fieldPaths = parsed.error.issues
+            .map((issue) => (issue.path.length > 0 ? issue.path.join('.') : 'root'))
+            .join(', ');
+          return err({
+            code: ErrorCode.ADAPTER_SCHEMA_MISMATCH,
+            status: res.status,
+            message: `GitHub response failed schema validation at: ${fieldPaths}`,
+            detail: fieldPaths,
+          });
+        }
+        return ok(parsed.data);
+      }
+
+      return ok(rawData as T);
     }
 
     // Handle error responses without exposing raw bodies or credentials
@@ -171,6 +260,14 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
       });
     }
 
+    if (status === 403) {
+      return err({
+        code: ErrorCode.FORBIDDEN,
+        status,
+        message: 'GitHub resource access forbidden',
+      });
+    }
+
     if (status === 404) {
       return err({
         code: ErrorCode.REPO_MISSING,
@@ -179,11 +276,30 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
       });
     }
 
+    const method = (init?.method || 'GET').toUpperCase();
+    const urlObj = new URL(finalUrl);
+    const isGitPath = urlObj.pathname.includes('/git/');
+    const isGitPatchOrPost = isGitPath && (method === 'PATCH' || method === 'POST');
+
     if (status === 409 || status === 422) {
+      if (isGitPatchOrPost) {
+        return err({
+          code: ErrorCode.REF_CONFLICT,
+          status,
+          message: 'GitHub reference conflict or unprocessable update',
+        });
+      }
+      if (status === 422) {
+        return err({
+          code: ErrorCode.VALIDATION_FAILED,
+          status,
+          message: 'GitHub validation failed for request',
+        });
+      }
       return err({
-        code: ErrorCode.REF_CONFLICT,
+        code: ErrorCode.UNKNOWN,
         status,
-        message: 'GitHub reference conflict or unprocessable update',
+        message: `GitHub API request failed with status ${status}`,
       });
     }
 
@@ -204,41 +320,53 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
 
   return {
     request,
-    get<T>(pathOrUrl: string, init?: RequestInit) {
-      return request<T>(pathOrUrl, { ...init, method: 'GET' });
+    get<T>(pathOrUrl: string, init?: RequestInit, schema?: z.ZodType<T>) {
+      return request<T>(pathOrUrl, { ...init, method: 'GET' }, schema);
     },
-    post<T>(pathOrUrl: string, body?: unknown, init?: RequestInit) {
-      return request<T>(pathOrUrl, {
-        ...init,
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(init?.headers ? Object.fromEntries(new Headers(init.headers)) : {}),
+    post<T>(pathOrUrl: string, body?: unknown, init?: RequestInit, schema?: z.ZodType<T>) {
+      return request<T>(
+        pathOrUrl,
+        {
+          ...init,
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(init?.headers ? Object.fromEntries(new Headers(init.headers)) : {}),
+          },
+          ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
         },
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-      });
+        schema
+      );
     },
-    patch<T>(pathOrUrl: string, body?: unknown, init?: RequestInit) {
-      return request<T>(pathOrUrl, {
-        ...init,
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(init?.headers ? Object.fromEntries(new Headers(init.headers)) : {}),
+    patch<T>(pathOrUrl: string, body?: unknown, init?: RequestInit, schema?: z.ZodType<T>) {
+      return request<T>(
+        pathOrUrl,
+        {
+          ...init,
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(init?.headers ? Object.fromEntries(new Headers(init.headers)) : {}),
+          },
+          ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
         },
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-      });
+        schema
+      );
     },
-    put<T>(pathOrUrl: string, body?: unknown, init?: RequestInit) {
-      return request<T>(pathOrUrl, {
-        ...init,
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(init?.headers ? Object.fromEntries(new Headers(init.headers)) : {}),
+    put<T>(pathOrUrl: string, body?: unknown, init?: RequestInit, schema?: z.ZodType<T>) {
+      return request<T>(
+        pathOrUrl,
+        {
+          ...init,
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(init?.headers ? Object.fromEntries(new Headers(init.headers)) : {}),
+          },
+          ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
         },
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-      });
+        schema
+      );
     },
   };
 }

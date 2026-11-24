@@ -149,4 +149,23 @@ describe('src/adapters/github/repos.ts (GitHub Repo Operations)', () => {
       expect(res.error.code).toBe(ErrorCode.NEEDS_AUTH);
     }
   });
+
+  it('maps 422 name taken on createRepo to VALIDATION_FAILED', async () => {
+    const mock = createMockGitHub({ clock });
+    const client = createGitHubClient({
+      fetch: mock.fetch,
+      clock,
+      tokenProvider: () => 'mock-token',
+    });
+
+    const first = await createRepo(client, { name: 'duplicate-repo' });
+    expect(first.ok).toBe(true);
+
+    const second = await createRepo(client, { name: 'duplicate-repo' });
+    expect(second.ok).toBe(false);
+    if (!second.ok) {
+      expect(second.error.code).toBe(ErrorCode.VALIDATION_FAILED);
+      expect(second.error.status).toBe(422);
+    }
+  });
 });

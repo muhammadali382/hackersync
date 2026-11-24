@@ -159,7 +159,89 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
     }
   });
 
-  it('maps 403 without rate limit headers to UNKNOWN', async () => {
+  it('maps 403 with reset header and remaining "4999" to FORBIDDEN', async () => {
+    const mockFetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ message: 'Resource forbidden' }), {
+          status: 403,
+          headers: {
+            'Content-Type': 'application/json',
+            'x-ratelimit-remaining': '4999',
+            'x-ratelimit-reset': '1700000060',
+          },
+        })
+    );
+
+    const client = createGitHubClient({
+      fetch: mockFetch as unknown as typeof globalThis.fetch,
+      clock: fixedClock,
+      tokenProvider: () => FAKE_TOKEN,
+    });
+
+    const res = await client.get('/some-forbidden-resource');
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error.code).toBe(ErrorCode.FORBIDDEN);
+      expect(res.error.status).toBe(403);
+    }
+  });
+
+  it('maps 403 with remaining "0" to RATE_LIMITED with wait from reset', async () => {
+    const mockFetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ message: 'API rate limit exceeded' }), {
+          status: 403,
+          headers: {
+            'Content-Type': 'application/json',
+            'x-ratelimit-remaining': '0',
+            'x-ratelimit-reset': '1700000060',
+          },
+        })
+    );
+
+    const client = createGitHubClient({
+      fetch: mockFetch as unknown as typeof globalThis.fetch,
+      clock: fixedClock,
+      tokenProvider: () => FAKE_TOKEN,
+    });
+
+    const res = await client.get('/user');
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error.code).toBe(ErrorCode.RATE_LIMITED);
+      expect(res.error.status).toBe(403);
+      expect(res.error.retryAfterMs).toBe(60000);
+    }
+  });
+
+  it('maps 403 with retry-after to RATE_LIMITED', async () => {
+    const mockFetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ message: 'Too many requests' }), {
+          status: 403,
+          headers: {
+            'Content-Type': 'application/json',
+            'retry-after': '30',
+          },
+        })
+    );
+
+    const client = createGitHubClient({
+      fetch: mockFetch as unknown as typeof globalThis.fetch,
+      clock: fixedClock,
+      tokenProvider: () => FAKE_TOKEN,
+    });
+
+    const res = await client.get('/user');
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error.code).toBe(ErrorCode.RATE_LIMITED);
+      expect(res.error.status).toBe(403);
+      expect(res.error.retryAfterMs).toBe(30000);
+    }
+  });
+
+  it('maps 403 without rate limit headers to FORBIDDEN', async () => {
     const mockFetch = vi.fn(
       async () =>
         new Response(JSON.stringify({ message: 'Resource forbidden' }), {
@@ -176,9 +258,51 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
     const res = await client.get('/some-forbidden-resource');
     expect(res.ok).toBe(false);
     if (!res.ok) {
-      expect(res.error.code).toBe(ErrorCode.UNKNOWN);
+      expect(res.error.code).toBe(ErrorCode.FORBIDDEN);
       expect(res.error.status).toBe(403);
     }
+  });
+
+  it('rejects foreign origin absolute URLs without calling fetch', async () => {
+    const mockFetch = vi.fn(
+      async () => new Response(JSON.stringify({ ok: true }), { status: 200 })
+    );
+
+    const client = createGitHubClient({
+      fetch: mockFetch as unknown as typeof globalThis.fetch,
+      clock: fixedClock,
+      tokenProvider: () => FAKE_TOKEN,
+    });
+
+    const res = await client.get('https://evil.com/steal-token');
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error.code).toBe(ErrorCode.UNKNOWN);
+    }
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('allows same-origin absolute URLs and attaches Bearer token', async () => {
+    let capturedUrl = '';
+    let capturedInit: RequestInit | undefined;
+    const mockFetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      capturedUrl = url.toString();
+      capturedInit = init;
+      return new Response(JSON.stringify({ login: 'octocat' }), { status: 200 });
+    });
+
+    const client = createGitHubClient({
+      fetch: mockFetch as unknown as typeof globalThis.fetch,
+      clock: fixedClock,
+      tokenProvider: () => FAKE_TOKEN,
+    });
+
+    const res = await client.get<{ login: string }>('https://api.github.com/user');
+    expect(res.ok).toBe(true);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(capturedUrl).toBe('https://api.github.com/user');
+    const headers = new Headers(capturedInit?.headers);
+    expect(headers.get('Authorization')).toBe(`Bearer ${FAKE_TOKEN}`);
   });
 
   it('maps 404 to REPO_MISSING', async () => {
@@ -203,7 +327,7 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
     }
   });
 
-  it('maps 409 and 422 to REF_CONFLICT', async () => {
+  it('maps 409 and 422 on PATCH/POST under /git/ to REF_CONFLICT', async () => {
     const mockFetch409 = vi.fn(async () => new Response('Conflict', { status: 409 }));
     const mockFetch422 = vi.fn(async () => new Response('Unprocessable', { status: 422 }));
 
@@ -231,6 +355,89 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
     if (!res422.ok) {
       expect(res422.error.code).toBe(ErrorCode.REF_CONFLICT);
       expect(res422.error.status).toBe(422);
+    }
+  });
+
+  it('maps 422 elsewhere to VALIDATION_FAILED and 409 elsewhere to UNKNOWN', async () => {
+    const mockFetch422 = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ message: 'Repository creation failed.' }), { status: 422 })
+    );
+    const mockFetch409 = vi.fn(
+      async () => new Response(JSON.stringify({ message: 'Conflict occurred' }), { status: 409 })
+    );
+
+    const client422 = createGitHubClient({
+      fetch: mockFetch422 as unknown as typeof globalThis.fetch,
+      clock: fixedClock,
+      tokenProvider: () => FAKE_TOKEN,
+    });
+    const client409 = createGitHubClient({
+      fetch: mockFetch409 as unknown as typeof globalThis.fetch,
+      clock: fixedClock,
+      tokenProvider: () => FAKE_TOKEN,
+    });
+
+    const res422 = await client422.post('/user/repos', { name: 'existing-repo' });
+    expect(res422.ok).toBe(false);
+    if (!res422.ok) {
+      expect(res422.error.code).toBe(ErrorCode.VALIDATION_FAILED);
+      expect(res422.error.status).toBe(422);
+    }
+
+    const res409 = await client409.get('/user/orgs');
+    expect(res409.ok).toBe(false);
+    if (!res409.ok) {
+      expect(res409.error.code).toBe(ErrorCode.UNKNOWN);
+      expect(res409.error.status).toBe(409);
+    }
+  });
+
+  it('validates 2xx responses with zod schema and extracts field paths only on mismatch', async () => {
+    const mockFetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            invalid_field: 'secret_leak_attempt_value',
+            missing_login: 123,
+          }),
+          { status: 200 }
+        )
+    );
+
+    const client = createGitHubClient({
+      fetch: mockFetch as unknown as typeof globalThis.fetch,
+      clock: fixedClock,
+      tokenProvider: () => FAKE_TOKEN,
+    });
+
+    const { UserResponseSchema } = await import('../../src/adapters/github/schemas.ts');
+    const res = await client.get('/user', undefined, UserResponseSchema);
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error.code).toBe(ErrorCode.ADAPTER_SCHEMA_MISMATCH);
+      expect(res.error.detail).toContain('login');
+      // Must NOT contain response body or secret values
+      expect(res.error.message).not.toContain('secret_leak_attempt_value');
+      expect(res.error.detail).not.toContain('secret_leak_attempt_value');
+    }
+  });
+
+  it('maps unparseable 2xx JSON body to ADAPTER_SCHEMA_MISMATCH', async () => {
+    const mockFetch = vi.fn(async () => new Response('not valid json', { status: 200 }));
+
+    const client = createGitHubClient({
+      fetch: mockFetch as unknown as typeof globalThis.fetch,
+      clock: fixedClock,
+      tokenProvider: () => FAKE_TOKEN,
+    });
+
+    const res = await client.get('/user');
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error.code).toBe(ErrorCode.ADAPTER_SCHEMA_MISMATCH);
+      expect(res.error.status).toBe(200);
     }
   });
 

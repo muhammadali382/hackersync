@@ -467,6 +467,16 @@ export function createMockGitHub(options: { clock?: { now: () => number } } = {}
       const isPrivate = body.private !== undefined ? Boolean(body.private) : false;
       const key = `${token.login}/${name}`;
 
+      if (state.repos.has(key)) {
+        return jsonResponse(
+          {
+            message: 'Repository creation failed.',
+            errors: [{ resource: 'Repository', field: 'name', code: 'already_exists' }],
+          },
+          422
+        );
+      }
+
       const newRepo: MockRepo = {
         owner: token.login,
         name,
