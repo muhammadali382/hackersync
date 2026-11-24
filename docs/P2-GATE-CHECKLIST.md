@@ -139,7 +139,7 @@ npm run ext:run -- --firefox-profile hackersync-dev
 ### 11. Author Identity & Noreply Check (Step c)
 1. After a successful smoke push to the sandbox repo, inspect the commit on `github.com`.
 2. Inspect the commit author details:
-   - Confirm the commit records the GitHub user's noreply identity (`octocat@users.noreply.github.com` or configured GitHub noreply address).
+   - Confirm the commit records the GitHub user's noreply identity (configured GitHub noreply address ending in `users.noreply.github.com`, e.g. `204184612+muhammadali382@users.noreply.github.com`).
    - Confirm personal/private email addresses are NEVER leaked in commit metadata (UNVERIFIED on live GitHub; verified via mock).
 
 ### 12. Timing & Sub-minute Alarm Verification (Step d, Risk R10)
