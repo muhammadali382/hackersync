@@ -12,6 +12,7 @@ import type { AlarmsPort, ClockPort, StoragePort } from '../shared/ports.ts';
 import { GITHUB_AUTH_ALARM_NAME, GITHUB_CLIENT_ID } from '../shared/constants.ts';
 import { startDeviceFlow, pollDeviceFlow } from '../adapters/github/auth.ts';
 import { createGitHubClient } from '../adapters/github/api.ts';
+import { UserResponseSchema } from '../adapters/github/schemas.ts';
 
 export interface AuthFlowState {
   status: 'idle' | 'pending' | 'slow_down' | 'success' | 'expired' | 'denied' | 'error';
@@ -26,11 +27,13 @@ export interface AuthFlowState {
 
 export interface AuthState {
   token: string;
-  username: string;
+  username: string | null;
   name?: string | undefined;
   avatarUrl?: string | undefined;
   scope: string;
+  tokenType?: string | undefined;
   expiresAt?: number | undefined;
+  verified: boolean;
 }
 
 export interface AuthFlowContext {
@@ -182,6 +185,18 @@ export async function handleAuthAlarm(ctx: AuthFlowContext): Promise<void> {
   }
 
   if (pollRes.status === 'success') {
+    // 1. Write initial auth key with verified: false and username: null FIRST (Item 7)
+    const initialAuth: AuthState = {
+      token: pollRes.token,
+      username: null,
+      scope: pollRes.scope,
+      tokenType: pollRes.tokenType || 'bearer',
+      verified: false,
+      ...(pollRes.expiresAt !== undefined ? { expiresAt: pollRes.expiresAt } : {}),
+    };
+    await ctx.storage.set({ auth: initialAuth });
+
+    // 2. Clear device-flow state and alarm (Item 7)
     const successState: AuthFlowState = {
       status: 'success',
       intervalSeconds: flow.intervalSeconds,
@@ -190,29 +205,47 @@ export async function handleAuthAlarm(ctx: AuthFlowContext): Promise<void> {
     await ctx.storage.set({ authFlow: successState });
     await ctx.alarms.clear(GITHUB_AUTH_ALARM_NAME);
 
-    // Verify token and fetch user identity
+    // 3. Call /user: verify token and fetch user identity
     const client = createGitHubClient({
       fetch: ctx.fetch,
       clock: ctx.clock,
       tokenProvider: () => pollRes.token,
     });
 
-    const userRes = await client.get<{
-      login: string;
-      name?: string | null;
-      avatar_url?: string | null;
-    }>('/user');
+    let userRes;
+    try {
+      userRes = await client.get('/user', {}, UserResponseSchema);
+    } catch {
+      // Network error: keep auth with verified: false (never 'user')
+      return;
+    }
 
-    const authData: AuthState = {
-      token: pollRes.token,
-      username: userRes.ok ? userRes.value.login : 'user',
-      ...(userRes.ok && userRes.value.name ? { name: userRes.value.name } : {}),
-      ...(userRes.ok && userRes.value.avatar_url ? { avatarUrl: userRes.value.avatar_url } : {}),
-      scope: pollRes.scope,
-      ...(pollRes.expiresAt !== undefined ? { expiresAt: pollRes.expiresAt } : {}),
+    if (!userRes.ok) {
+      if (userRes.error.status === 401 || userRes.error.code === ErrorCode.NEEDS_AUTH) {
+        // If 401: remove auth and set error NEEDS_AUTH
+        await ctx.storage.remove(['auth']);
+        const errorState: AuthFlowState = {
+          status: 'error',
+          intervalSeconds: flow.intervalSeconds,
+          expiresAt: flow.expiresAt,
+          error: ErrorCode.NEEDS_AUTH,
+        };
+        await ctx.storage.set({ authFlow: errorState });
+        return;
+      }
+      // Other error (network error or 5xx): keep auth with verified: false (never 'user')
+      return;
+    }
+
+    // 200 OK: update auth with username and verified: true
+    const updatedAuth: AuthState = {
+      ...initialAuth,
+      username: userRes.value.login,
+      name: userRes.value.name ?? undefined,
+      avatarUrl: userRes.value.avatar_url ?? undefined,
+      verified: true,
     };
-
-    await ctx.storage.set({ auth: authData });
+    await ctx.storage.set({ auth: updatedAuth });
   }
 }
 
@@ -227,6 +260,13 @@ export async function cancelAuthFlow(ctx: AuthFlowContext): Promise<void> {
 }
 
 export async function logout(ctx: AuthFlowContext): Promise<void> {
+  // Clear settings.repo (keeping other settings) in addition to auth (Item 8)
+  const settingsData = await ctx.storage.get(['settings']);
+  if (settingsData['settings']) {
+    const currentSettings = { ...(settingsData['settings'] as Record<string, unknown>) };
+    delete currentSettings['repo'];
+    await ctx.storage.set({ settings: currentSettings });
+  }
   await ctx.storage.remove(['auth', 'authFlow', 'selectedRepo']);
   await ctx.alarms.clear(GITHUB_AUTH_ALARM_NAME);
 }

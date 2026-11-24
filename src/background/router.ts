@@ -76,7 +76,12 @@ export function createRouter(
     return createGitHubClient({
       fetch: deps.fetch,
       clock,
-      tokenProvider: () => auth.token,
+      tokenProvider: () => {
+        if (auth.expiresAt !== undefined && clock.now() >= auth.expiresAt) {
+          return null;
+        }
+        return auth.token;
+      },
     });
   }
 
@@ -100,15 +105,17 @@ export function createRouter(
         if (!client) {
           return responseErr(ErrorCode.NEEDS_AUTH, 'GitHub authentication required');
         }
+        const settings = await getSettingsFromStorage(storage);
         const selected = (await storage.get(['selectedRepo'])) as {
           selectedRepo?: { owner: string; name: string; branch?: string };
         };
         const payload =
           (message as { payload?: { owner?: string; repo?: string; branch?: string } })?.payload ||
           {};
-        const targetOwner = payload.owner || selected.selectedRepo?.owner;
-        const targetRepo = payload.repo || selected.selectedRepo?.name;
-        const targetBranch = payload.branch || selected.selectedRepo?.branch || 'main';
+        const targetOwner = payload.owner || settings.repo?.owner || selected.selectedRepo?.owner;
+        const targetRepo = payload.repo || settings.repo?.name || selected.selectedRepo?.name;
+        const targetBranch =
+          payload.branch || settings.repo?.branch || selected.selectedRepo?.branch || 'main';
 
         if (!targetOwner || !targetRepo) {
           return responseErr(ErrorCode.BAD_REQUEST, 'No repository selected for smoke push');
@@ -230,6 +237,8 @@ export function createRouter(
         const auth = await getAuthState(storage);
         const data: AuthStatusResponseData = {
           authenticated: Boolean(auth?.token),
+          verified: Boolean(auth?.verified),
+          username: auth?.username ?? null,
           ...(auth && auth.token
             ? {
                 user: {
@@ -318,13 +327,19 @@ export function createRouter(
         if (!verifyRes.value.canPush) {
           return responseErr(ErrorCode.REPO_MISSING, 'User lacks push access to repository');
         }
+        const repoSetting = {
+          owner,
+          name,
+          branch: branch || verifyRes.value.defaultBranch,
+          private: verifyRes.value.private,
+        };
+        const currentSettings = await getSettingsFromStorage(storage);
         await storage.set({
-          selectedRepo: {
-            owner,
-            name,
-            branch: branch || verifyRes.value.defaultBranch,
-            private: verifyRes.value.private,
+          settings: {
+            ...currentSettings,
+            repo: repoSetting,
           },
+          selectedRepo: repoSetting,
         });
         const data: SelectRepoResponseData = { ok: true, repo: verifyRes.value };
         return responseOk(data);

@@ -12,6 +12,7 @@ import { FakeAlarms } from '../fakes/FakeAlarms.ts';
 import { FakeStorage } from '../fakes/FakeStorage.ts';
 import { createMockGitHub } from '../mocks/github/index.ts';
 import { GITHUB_AUTH_ALARM_NAME, GITHUB_CLIENT_ID } from '../../src/shared/constants.ts';
+import { ErrorCode } from '../../src/shared/errors.ts';
 
 describe('src/adapters/github/auth.ts & src/background/auth-flow.ts (GitHub Device Flow)', () => {
   let currentTime = 1700000000000;
@@ -267,5 +268,98 @@ describe('src/adapters/github/auth.ts & src/background/auth-flow.ts (GitHub Devi
     expect(data['authFlow']).toBeUndefined();
     expect(data['selectedRepo']).toBeUndefined();
     expect(await alarms.get(GITHUB_AUTH_ALARM_NAME)).toBeUndefined();
+  });
+
+  it('preserves token on crash after initial auth write (Item 7 storage order)', async () => {
+    const storage = new FakeStorage();
+    const alarms = new FakeAlarms();
+    const mock = createMockGitHub({ clock });
+
+    const ctx = { storage, alarms, clock, fetch: mock.fetch };
+
+    const startRes = await startAuthFlow(ctx, 'repo');
+    expect(startRes.ok).toBe(true);
+
+    mock.inject.scriptPoll(['success']);
+
+    // Hook storage to throw on the auth write, simulating crash right after write
+    let authWritten = false;
+    const originalSet = storage.set.bind(storage);
+    storage.set = async (items: Record<string, unknown>) => {
+      await originalSet(items);
+      if (items.auth) {
+        authWritten = true;
+        throw new Error('Simulated browser/extension unload crash');
+      }
+    };
+
+    try {
+      await handleAuthAlarm(ctx);
+    } catch (e: unknown) {
+      expect((e as Error).message).toBe('Simulated browser/extension unload crash');
+    }
+
+    expect(authWritten).toBe(true);
+    const auth = await getAuthState(storage);
+    expect(auth).not.toBeNull();
+    expect(auth?.token.startsWith('gho_')).toBe(true);
+    expect(auth?.verified).toBe(false);
+    expect(auth?.username).toBeNull();
+  });
+
+  it('removes auth and sets error to NEEDS_AUTH when /user returns 401 (Item 7)', async () => {
+    const storage = new FakeStorage();
+    const alarms = new FakeAlarms();
+    const mock = createMockGitHub({ clock });
+
+    const ctx = { storage, alarms, clock, fetch: mock.fetch };
+
+    const startRes = await startAuthFlow(ctx, 'repo');
+    expect(startRes.ok).toBe(true);
+
+    mock.inject.scriptPoll(['success']);
+    mock.inject.failRoute('/user', 401, { message: 'Bad credentials' });
+
+    await handleAuthAlarm(ctx);
+
+    const auth = await getAuthState(storage);
+    expect(auth).toBeNull();
+
+    const flow = await getAuthFlowState(storage);
+    expect(flow.status).toBe('error');
+    expect(flow.error).toBe(ErrorCode.NEEDS_AUTH);
+  });
+
+  it('leaves auth with verified: false and username: null on /user network error (Item 7)', async () => {
+    const storage = new FakeStorage();
+    const alarms = new FakeAlarms();
+    const mock = createMockGitHub({ clock });
+
+    const ctx = {
+      storage,
+      alarms,
+      clock,
+      fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+        const urlStr =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        if (urlStr.includes('/user')) {
+          throw new TypeError('Network error reaching /user');
+        }
+        return mock.fetch(input, init);
+      },
+    };
+
+    const startRes = await startAuthFlow(ctx, 'repo');
+    expect(startRes.ok).toBe(true);
+
+    mock.inject.scriptPoll(['success']);
+
+    await handleAuthAlarm(ctx);
+
+    const auth = await getAuthState(storage);
+    expect(auth).not.toBeNull();
+    expect(auth?.token.startsWith('gho_')).toBe(true);
+    expect(auth?.verified).toBe(false);
+    expect(auth?.username).toBeNull();
   });
 });

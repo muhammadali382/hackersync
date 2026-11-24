@@ -50,10 +50,13 @@ describe('Zod Configuration (jitless mode)', () => {
         `Expected ${file} to have import statement for zod-config.ts`
       ).toBeDefined();
 
-      const zodConfigImport = "import './zod-config.ts';";
+      const relPath = path
+        .relative(path.dirname(file), path.join(srcDir, 'shared', 'zod-config.ts'))
+        .replace(/\\/g, '/');
+      const zodConfigImport = `import '${relPath.startsWith('.') ? relPath : './' + relPath}';`;
       expect(
         firstCodeLine,
-        `File ${path.relative(process.cwd(), file)} must import './zod-config.ts' as its first import statement before importing zod`
+        `File ${path.relative(process.cwd(), file)} must import '${relPath}' as its first import statement before importing zod`
       ).toBe(zodConfigImport);
     }
   });
