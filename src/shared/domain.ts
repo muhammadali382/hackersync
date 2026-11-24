@@ -96,6 +96,71 @@ export const SyncRecordSchema = z
 export type SyncRecord = z.infer<typeof SyncRecordSchema>;
 
 // ============================================================================
+// Slug Normalization & Safety (PLAN §7, §8, D15)
+// ============================================================================
+
+export const RESERVED_SLUGS = new Set<string>([
+  'docs',
+  'src',
+  'tests',
+  'scripts',
+  'spikes',
+  'build',
+  'dist',
+  'node_modules',
+  '.github',
+  '.git',
+]);
+
+export const SLUG_STRICT_REGEX = /^[a-z0-9][a-z0-9-]*$/;
+
+/**
+ * Normalizes a raw HackerRank problem slug into a safe repository folder name.
+ * - If matches ^[a-z0-9][a-z0-9-]*$, returned as-is (up to max 100 chars).
+ * - Otherwise: lowercase, '_' and '.' to '-', collapse repeat hyphens, strip edge hyphens.
+ * - Enforces max length 100 and final strict regex ^[a-z0-9][a-z0-9-]*$.
+ */
+export function normalizeSlug(rawSlug: string): Result<string, ErrorCode> {
+  if (typeof rawSlug !== 'string' || rawSlug.length === 0 || rawSlug.length > 100) {
+    return err(ErrorCode.PATH_REJECTED);
+  }
+
+  // Reject NUL bytes, percent escapes, backslashes, non-ASCII upfront
+  if (
+    rawSlug.includes('\0') ||
+    rawSlug.includes('\\') ||
+    /%[0-9a-fA-F]{2}/.test(rawSlug) ||
+    /[^\x20-\x7E]/.test(rawSlug)
+  ) {
+    return err(ErrorCode.PATH_REJECTED);
+  }
+
+  if (SLUG_STRICT_REGEX.test(rawSlug)) {
+    if (RESERVED_SLUGS.has(rawSlug)) {
+      return err(ErrorCode.PATH_REJECTED);
+    }
+    return ok(rawSlug);
+  }
+
+  const normalized = rawSlug
+    .toLowerCase()
+    .replace(/[_.]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+  if (
+    normalized.length === 0 ||
+    normalized.length > 100 ||
+    !SLUG_STRICT_REGEX.test(normalized) ||
+    RESERVED_SLUGS.has(normalized)
+  ) {
+    return err(ErrorCode.PATH_REJECTED);
+  }
+
+  return ok(normalized);
+}
+
+// ============================================================================
 // Settings Schema & NameDir Validation (PLAN §5, D15)
 // ============================================================================
 

@@ -40,7 +40,7 @@ import {
 import { createGitHubClient, type GitHubClient } from '../adapters/github/api.ts';
 import { createRepo, listRepos, verifyRepo } from '../adapters/github/repos.ts';
 import { createGitDataCommitter } from '../adapters/github/committer.ts';
-import { OWNERSHIP_MARKER } from '../core/pathing.ts';
+import { OWNERSHIP_MARKER, normalizeSlug } from '../core/pathing.ts';
 
 export interface RouterDependencies {
   storage: StoragePort;
@@ -128,16 +128,24 @@ export function createRouter(
           );
         }
 
+        // Validate and normalize problem slug (defaulting to 'p2-smoke') (Item 10)
+        const rawSlug = (payload as { slug?: string }).slug || 'p2-smoke';
+        const normSlug = normalizeSlug(rawSlug);
+        if (!normSlug.ok) {
+          return responseErr(normSlug.error, `Invalid smoke push slug: ${rawSlug}`);
+        }
+        const smokeSlug = normSlug.value;
+
         const committer = createGitDataCommitter(client);
 
         const smokeFiles = [
           {
-            path: 'p2-smoke/Solution.py',
-            content: '# HackerSync Phase 2 Dev Smoke\nprint("Hello from Phase 2 smoke test")\n',
+            path: `${smokeSlug}/Solution.py`,
+            content: `# HackerSync Phase 2 Dev Smoke\nprint("Hello from Phase 2 smoke test for ${smokeSlug}")\n`,
           },
           {
-            path: 'p2-smoke/README.md',
-            content: `${OWNERSHIP_MARKER}\n# P2 Smoke Test\n\nVerified push from HackerSync dev harness.\n`,
+            path: `${smokeSlug}/README.md`,
+            content: `${OWNERSHIP_MARKER}\n# P2 Smoke Test (${smokeSlug})\n\nVerified push from HackerSync dev harness.\n`,
           },
         ];
 
@@ -146,7 +154,7 @@ export function createRouter(
           repo: targetRepo,
           branch: targetBranch,
           files: smokeFiles,
-          message: 'test(smoke): phase 2 dev verification',
+          message: `test(smoke): phase 2 dev verification for ${smokeSlug}`,
         });
 
         if (!pushRes.ok) {

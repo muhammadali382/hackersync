@@ -138,7 +138,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 - [ ] P7-T7 Dependency audit, license notices
 - [ ] P7-T8 Full manual smoke checklist on release Firefox
 - [ ] P7-T9 GitHub App comparison: evaluate GitHub App (fine-grained Contents read/write) vs OAuth App device flow (deferred from P0-S2)
-- [ ] P7-T10 Re-verify alarm behavior (sub-minute alarms) in a signed release build; S3 only tested a temporary add-on
+- [ ] P7-T10 Re-verify alarm behavior (sub-minute alarms) in a signed release build; S3 only tested a temporary add-on (Risk R10)
 - [ ] **P7 gate verified**
 
 ## P8 — Release
@@ -191,6 +191,7 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 | R7 | AMO data_collection_permissions required for listing | open | web-ext lint warning MISSING_DATA_COLLECTION_PERMISSIONS; decide when listing method is chosen in P8; do not guess a value |
 | R8 | zod Function constructor in the bundle | closed | Option (a) implemented via build/plugins/zod-eval-patch.ts (ADR-0005); rewrites allowsEval probe and Doc.compile in pinned zod@4.6.7 at build time with exact-match count assertions; dist/background.js contains zero Function constructors; web-ext lint emits zero DANGEROUS_EVAL warnings; build invariant test passes |
 | R9 | GitHub token expiry without refresh | open | OAuth app configured with "Expire user access tokens" OFF per Spike 2; if user toggles expiry or uses expiring PAT, API returns 401 and UI prompts re-authentication (mapped to GITHUB_UNAUTHORIZED) |
+| R10 | Login polling relies on sub-minute alarms | open | Unverified in a signed release build; the temporary add-on may behave differently; alternative: poll from an open extension page; decide after the P2 smoke and P7-T10. |
 
 ## Open questions
 | # | Question | Owner | Status |
