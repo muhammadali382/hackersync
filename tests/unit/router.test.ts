@@ -229,10 +229,10 @@ describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
         type: 'GET_AUTH_STATUS',
         payload: {},
       });
-      expect(resUnauth).toEqual({
-        ok: true,
-        data: { authenticated: false },
-      });
+      expect(resUnauth.ok).toBe(true);
+      expect(resUnauth.data.authenticated).toBe(false);
+      expect(resUnauth.data.verified).toBe(false);
+      expect(resUnauth.data.username).toBeNull();
 
       // Authenticated
       await storage.set({
@@ -242,6 +242,7 @@ describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
           name: 'The Octocat',
           avatarUrl: 'https://avatars.githubusercontent.com/u/583231',
           scope: 'repo',
+          verified: true,
         },
       });
 
@@ -253,6 +254,8 @@ describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
       });
       expect(resAuth.ok).toBe(true);
       expect(resAuth.data.authenticated).toBe(true);
+      expect(resAuth.data.verified).toBe(true);
+      expect(resAuth.data.username).toBe('octocat');
       expect(resAuth.data.user.username).toBe('octocat');
       expect(resAuth.data.user.scope).toBe('repo');
     });
@@ -389,9 +392,75 @@ describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
       expect(selectRes.data.repo.exists).toBe(true);
 
       // Verify stored in storage
-      const stored = (await storage.get(['selectedRepo'])) as { selectedRepo?: { name: string } };
+      const stored = (await storage.get(['selectedRepo', 'settings'])) as {
+        selectedRepo?: { name: string };
+        settings?: Settings;
+      };
       expect(stored.selectedRepo).toBeDefined();
       expect(stored.selectedRepo?.name).toBe('hackersync-solutions');
+      expect(stored.settings?.repo?.name).toBe('hackersync-solutions');
+    });
+
+    it('clears settings.repo on GITHUB_LOGOUT while preserving other settings (Item 8)', async () => {
+      await storage.set({
+        auth: { token: 'mock-token', username: 'octocat', scope: 'repo', verified: true },
+        settings: {
+          nameDir: 'hackerrank',
+          commitTemplate: 'Add: {title}',
+          includeReadme: true,
+          includeStatement: 'auto',
+          assessmentGuard: true,
+          paused: false,
+          skipLanguages: [],
+          repo: {
+            owner: 'octocat',
+            name: 'my-solutions',
+            branch: 'main',
+            private: true,
+          },
+        },
+      });
+
+      const logoutRes = await router({
+        v: 1,
+        id: 'logout-1',
+        type: 'GITHUB_LOGOUT',
+        payload: {},
+      });
+      expect(logoutRes.ok).toBe(true);
+
+      const stored = (await storage.get(['auth', 'settings'])) as {
+        auth?: unknown;
+        settings?: Settings;
+      };
+      expect(stored.auth).toBeUndefined();
+      expect(stored.settings).toBeDefined();
+      expect(stored.settings?.repo).toBeUndefined();
+      expect(stored.settings?.nameDir).toBe('hackerrank');
+      expect(stored.settings?.commitTemplate).toBe('Add: {title}');
+    });
+
+    it('returns NEEDS_AUTH and does not send expired token when token is expired (Item 9)', async () => {
+      // Set auth with expired token (expiresAt 500, clock is 1000)
+      await storage.set({
+        auth: {
+          token: 'expired-token',
+          username: 'octocat',
+          scope: 'repo',
+          expiresAt: 500,
+          verified: true,
+        },
+      });
+
+      const listRes = await router({
+        v: 1,
+        id: 'list-expired',
+        type: 'LIST_REPOS',
+        payload: {},
+      });
+
+      expect(listRes.ok).toBe(false);
+      expect(listRes.error.code).toBe(ErrorCode.NEEDS_AUTH);
     });
   });
 

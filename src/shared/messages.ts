@@ -247,9 +247,11 @@ export interface DiagnosticsResponseData {
 
 export interface AuthStatusResponseData {
   authenticated: boolean;
+  verified?: boolean | undefined;
+  username?: string | null | undefined;
   user?:
     | {
-        username: string;
+        username: string | null;
         name?: string | undefined;
         avatarUrl?: string | undefined;
         scope: string;
