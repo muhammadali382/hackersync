@@ -265,4 +265,102 @@ describe('src/adapters/github/committer.ts (Git Data Committer)', () => {
     if (!res.ok) return;
     expect(res.value.status).toBe('committed');
   });
+
+  it('encodes paths per-segment and does not send %2F for multi-segment paths (Item 5)', async () => {
+    const mock = createMockGitHub({ clock });
+    const client = createGitHubClient({
+      fetch: mock.fetch,
+      clock,
+      tokenProvider: () => 'mock-token',
+    });
+    const committer = createGitDataCommitter(client);
+
+    await committer.bootstrapEmptyRepo({ owner: 'octocat', name: 'segment-repo' });
+
+    // Seed existing problem folder with an unowned README without marker
+    await client.put('/repos/octocat/segment-repo/contents/algorithms/warmup/README.md', {
+      message: 'Seed readme without marker',
+      content: Buffer.from('# Unowned Warmup\nNo marker here.').toString('base64'),
+    });
+
+    // If committer encodes path as algorithms%2Fwarmup%2FREADME.md, mock returns 404,
+    // and a buggy committer treats 404 as safe and commits instead of detecting collision!
+    const res = await committer.commit({
+      owner: 'octocat',
+      repo: 'segment-repo',
+      nameDir: 'algorithms',
+      files: [
+        { path: 'algorithms/warmup/Solution.py', content: 'print("warmup")' },
+        { path: 'algorithms/warmup/README.md', content: `${OWNERSHIP_MARKER}\n# Warmup` },
+      ],
+      message: 'Sync: Warmup',
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error).toBe(ErrorCode.COLLISION_UNOWNED_PATH);
+    }
+  });
+
+  it('refuses commit with COLLISION_UNOWNED_PATH if foreign folder exists without README (Item 6)', async () => {
+    const mock = createMockGitHub({ clock });
+    const client = createGitHubClient({
+      fetch: mock.fetch,
+      clock,
+      tokenProvider: () => 'mock-token',
+    });
+    const committer = createGitDataCommitter(client);
+
+    await committer.bootstrapEmptyRepo({ owner: 'octocat', name: 'collision-noreadme' });
+
+    // User pre-created foreign file in problem folder without a README
+    await client.put('/repos/octocat/collision-noreadme/contents/unowned-folder/script.py', {
+      message: 'Foreign file',
+      content: Buffer.from('print("foreign")').toString('base64'),
+    });
+
+    const res = await committer.commit({
+      owner: 'octocat',
+      repo: 'collision-noreadme',
+      files: [
+        { path: 'unowned-folder/Solution.py', content: 'print("sol")' },
+        { path: 'unowned-folder/README.md', content: `${OWNERSHIP_MARKER}\n# Solution` },
+      ],
+      message: 'Sync: unowned',
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error).toBe(ErrorCode.COLLISION_UNOWNED_PATH);
+    }
+  });
+
+  it('fails closed when folder ownership check encounters a 5xx error (Item 6)', async () => {
+    const mock = createMockGitHub({ clock });
+    const client = createGitHubClient({
+      fetch: mock.fetch,
+      clock,
+      tokenProvider: () => 'mock-token',
+    });
+    const committer = createGitDataCommitter(client);
+
+    await committer.bootstrapEmptyRepo({ owner: 'octocat', name: 'server-err-repo' });
+
+    mock.inject.failRoute('/contents/some-problem', 500, { message: 'Internal Server Error' });
+
+    const res = await committer.commit({
+      owner: 'octocat',
+      repo: 'server-err-repo',
+      files: [
+        { path: 'some-problem/Solution.py', content: 'print("sol")' },
+        { path: 'some-problem/README.md', content: `${OWNERSHIP_MARKER}\n# Solution` },
+      ],
+      message: 'Sync: error',
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error).toBe(ErrorCode.NETWORK);
+    }
+  });
 });

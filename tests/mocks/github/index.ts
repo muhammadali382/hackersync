@@ -760,32 +760,64 @@ export function createMockGitHub(options: { clock?: { now: () => number } } = {}
 
     // ------------------------------------------------------------------------
     // Route 12: GET /repos/{owner}/{repo}/contents/{path}
-    // Spike 4 evidence (ADR-0004): Reads file content (base64)
+    // Spike 4 evidence (ADR-0004): Reads file content (base64) or directory listing
+    // Returns 404 if raw path contains %2F (must encode per-segment)
     // ------------------------------------------------------------------------
     if (subPath.startsWith('/contents/') && method === 'GET') {
-      const filePath = decodeURIComponent(subPath.slice('/contents/'.length));
-      const content = repo.files.get(filePath);
-
-      if (content === undefined) {
+      const rawPath = subPath.slice('/contents/'.length);
+      if (rawPath.includes('%2F') || rawPath.includes('%2f')) {
         return jsonResponse({ message: 'Not Found' }, 404);
       }
+      const filePath = decodeURIComponent(rawPath);
+      const content = repo.files.get(filePath);
 
-      return jsonResponse({
-        name: filePath.split('/').pop(),
-        path: filePath,
-        sha: deterministicSha('blob', content),
-        size: Buffer.byteLength(content, 'utf-8'),
-        content: Buffer.from(content, 'utf-8').toString('base64'),
-        encoding: 'base64',
-      });
+      if (content !== undefined) {
+        return jsonResponse({
+          name: filePath.split('/').pop(),
+          path: filePath,
+          sha: deterministicSha('blob', content),
+          size: Buffer.byteLength(content, 'utf-8'),
+          content: Buffer.from(content, 'utf-8').toString('base64'),
+          encoding: 'base64',
+        });
+      }
+
+      // Check if filePath is a directory containing files
+      const prefix = filePath === '' ? '' : `${filePath}/`;
+      const matchingFiles = Array.from(repo.files.keys()).filter((p) => p.startsWith(prefix));
+      if (matchingFiles.length > 0) {
+        const directEntries = new Set<string>();
+        const listing = [];
+        for (const fullPath of matchingFiles) {
+          const rel = fullPath.slice(prefix.length);
+          const segment = rel.split('/')[0]!;
+          if (!directEntries.has(segment)) {
+            directEntries.add(segment);
+            const isDir = rel.includes('/');
+            listing.push({
+              name: segment,
+              path: prefix ? `${prefix}${segment}` : segment,
+              type: isDir ? 'dir' : 'file',
+            });
+          }
+        }
+        return jsonResponse(listing);
+      }
+
+      return jsonResponse({ message: 'Not Found' }, 404);
     }
 
     // ------------------------------------------------------------------------
     // Route 13: PUT /repos/{owner}/{repo}/contents/{path}
     // Spike 4 evidence (ADR-0004): Creates initial file (bootstrap empty repo)
+    // Returns 404 if raw path contains %2F (must encode per-segment)
     // ------------------------------------------------------------------------
     if (subPath.startsWith('/contents/') && method === 'PUT') {
-      const filePath = decodeURIComponent(subPath.slice('/contents/'.length));
+      const rawPath = subPath.slice('/contents/'.length);
+      if (rawPath.includes('%2F') || rawPath.includes('%2f')) {
+        return jsonResponse({ message: 'Not Found' }, 404);
+      }
+      const filePath = decodeURIComponent(rawPath);
       const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}');
       const base64Content = body.content || '';
       const message = body.message || 'Initialize repository';

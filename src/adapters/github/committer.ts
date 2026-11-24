@@ -41,6 +41,14 @@ function fromBase64(base64: string): string {
   return new TextDecoder().decode(bytes);
 }
 
+function encodePathSegments(path: string): string {
+  return path
+    .split('/')
+    .filter((segment) => segment.length > 0)
+    .map(encodeURIComponent)
+    .join('/');
+}
+
 export const MAX_REF_CONFLICT_RETRIES = 3;
 
 interface RawRefResponse {
@@ -131,7 +139,7 @@ export class GitDataCommitter implements Committer {
     const repo = params.repo;
 
     // ------------------------------------------------------------------------
-    // Guard 2: Unowned Directory Collision Check (QUALITY §4.3)
+    // Guard 2: Unowned Directory Collision Check (QUALITY §4.3 & Item 6)
     // ------------------------------------------------------------------------
     const problemFolders = new Set<string>();
     for (const file of params.files) {
@@ -146,26 +154,49 @@ export class GitDataCommitter implements Committer {
         continue;
       }
 
-      const readmeRelPath = params.nameDir
-        ? `${params.nameDir}/${folder}/README.md`
-        : `${folder}/README.md`;
-      const checkRes = await this.client.get<RawContentResponse>(
-        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodeURIComponent(readmeRelPath)}`,
+      const folderRelPath = params.nameDir ? `${params.nameDir}/${folder}` : folder;
+      const encodedFolder = encodePathSegments(folderRelPath);
+
+      // 1. Check if folder exists: GET /repos/{owner}/{repo}/contents/{encodedFolder}
+      const folderCheck = await this.client.get<unknown>(
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedFolder}`,
         { cache: 'no-store' }
       );
 
-      if (checkRes.ok && checkRes.value.content) {
-        const decoded = fromBase64(checkRes.value.content);
+      if (!folderCheck.ok) {
+        // If 404 / REPO_MISSING: safe (folder does not exist yet)
+        if (folderCheck.error.code === ErrorCode.REPO_MISSING || folderCheck.error.status === 404) {
+          continue;
+        }
+        // Other error (5xx, 401, network, etc.): fail closed!
+        return err(folderCheck.error.code);
+      }
+
+      // 2. Folder exists (200 / array). Check contents/{encodedFolder}/README.md
+      const readmeRelPath = `${folderRelPath}/README.md`;
+      const encodedReadme = encodePathSegments(readmeRelPath);
+      const readmeCheck = await this.client.get<RawContentResponse>(
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedReadme}`,
+        { cache: 'no-store' }
+      );
+
+      if (readmeCheck.ok && readmeCheck.value.content) {
+        const decoded = fromBase64(readmeCheck.value.content);
         const firstLine = decoded.split(/\r?\n/)[0]?.trim() ?? '';
         if (firstLine !== OWNERSHIP_MARKER) {
           return err(ErrorCode.COLLISION_UNOWNED_PATH);
         }
-      } else if (!checkRes.ok) {
-        // If 404 / REPO_MISSING, path doesn't exist yet, which is safe.
-        // For other fatal errors (auth, network), abort.
-        if (checkRes.error.code !== ErrorCode.REPO_MISSING && checkRes.error.status !== 404) {
-          return err(checkRes.error.code);
+        // Marker matches -> allowed
+      } else if (!readmeCheck.ok) {
+        // 404 on README when folder exists -> foreign folder without HackerSync README!
+        if (readmeCheck.error.code === ErrorCode.REPO_MISSING || readmeCheck.error.status === 404) {
+          return err(ErrorCode.COLLISION_UNOWNED_PATH);
         }
+        // Other error (5xx, 401, network, etc.): fail closed!
+        return err(readmeCheck.error.code);
+      } else {
+        // OK but empty / no content
+        return err(ErrorCode.COLLISION_UNOWNED_PATH);
       }
     }
 
