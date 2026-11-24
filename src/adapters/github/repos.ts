@@ -2,16 +2,18 @@
  * src/adapters/github/repos.ts
  *
  * GitHub Repository operations: listRepos, createRepo, verifyRepo.
- *
- * UNVERIFIED: Full production response shapes for GET /user/repos, POST /user/repos,
- * and GET /repos/{owner}/{repo} are based on GitHub REST v3 API documentation;
- * unverified against live browser profile (deferred to P2-T9 owner smoke).
- * Defensive property access and fallback defaults are enforced.
+ * Validates payloads with Zod schemas from schemas.ts (D8).
  */
 
 import { type Result, ok, err } from '../../shared/result.ts';
 import { ErrorCode } from '../../shared/errors.ts';
 import type { GitHubClient, GitHubError } from './api.ts';
+import {
+  RepoListResponseSchema,
+  RepoResponseSchema,
+  RefResponseSchema,
+  type RepoResponse,
+} from './schemas.ts';
 
 export interface RepoSummary {
   id: number;
@@ -42,16 +44,6 @@ export interface ListReposOptions {
   perPage?: number | undefined;
 }
 
-interface RawGitHubRepo {
-  id?: number;
-  name?: string;
-  full_name?: string;
-  owner?: { login?: string };
-  private?: boolean;
-  default_branch?: string;
-  permissions?: { push?: boolean; admin?: boolean };
-}
-
 /**
  * Lists repositories where the authenticated user has push access (owner and collaborator).
  * Capped at 100 repositories per page.
@@ -64,7 +56,7 @@ export async function listRepos(
   const page = Math.max(1, options?.page ?? 1);
 
   const endpoint = `/user/repos?per_page=${perPage}&page=${page}&sort=updated&affiliation=owner,collaborator`;
-  const res = await client.get<RawGitHubRepo[]>(endpoint);
+  const res = await client.get<RepoResponse[]>(endpoint, undefined, RepoListResponseSchema);
 
   if (!res.ok) {
     return res;
@@ -111,7 +103,12 @@ export async function createRepo(
     description,
   };
 
-  const res = await client.post<RawGitHubRepo>('/user/repos', payload);
+  const res = await client.post<RepoResponse>(
+    '/user/repos',
+    payload,
+    undefined,
+    RepoResponseSchema
+  );
   if (!res.ok) {
     return res;
   }
@@ -144,8 +141,10 @@ export async function verifyRepo(
   owner: string,
   name: string
 ): Promise<Result<RepoVerification, GitHubError>> {
-  const repoRes = await client.get<RawGitHubRepo>(
-    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`
+  const repoRes = await client.get<RepoResponse>(
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`,
+    undefined,
+    RepoResponseSchema
   );
 
   if (!repoRes.ok) {
@@ -167,8 +166,10 @@ export async function verifyRepo(
   const isPrivate = Boolean(raw.private);
 
   // Probe default branch reference to check whether repo is empty (0 commits)
-  const refRes = await client.get<{ object?: { sha?: string } }>(
-    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/git/ref/heads/${encodeURIComponent(defaultBranch)}`
+  const refRes = await client.get(
+    `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/git/ref/heads/${encodeURIComponent(defaultBranch)}`,
+    undefined,
+    RefResponseSchema
   );
 
   let isEmpty = false;
