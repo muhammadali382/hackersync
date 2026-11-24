@@ -6,6 +6,7 @@
  */
 
 import { messagingPort } from '../../platform/messaging.ts';
+import { normalizeSlug } from '../../shared/domain.ts';
 
 export function mountDevHarness(container: HTMLElement): void {
   const root = document.createElement('div');
@@ -64,7 +65,13 @@ export function mountDevHarness(container: HTMLElement): void {
   // 2. Check Login Status
   const btnStatus = document.createElement('button');
   btnStatus.textContent = 'Check Login Status';
-  btnStatus.onclick = async () => {
+
+  const btnRetryVerify = document.createElement('button');
+  btnRetryVerify.id = 'dev-retry-verify';
+  btnRetryVerify.textContent = 'Retry Identity Verification';
+  btnRetryVerify.setAttribute('style', 'display: none;');
+
+  async function checkAuthStatus() {
     log('Checking auth status...');
     const authRes = (await messagingPort.send({
       v: 1,
@@ -73,11 +80,23 @@ export function mountDevHarness(container: HTMLElement): void {
       payload: {},
     })) as {
       ok: boolean;
-      data?: { authenticated: boolean; user?: { username: string; scope: string } };
+      data?: {
+        authenticated: boolean;
+        verified?: boolean;
+        username?: string | null;
+        user?: { username: string | null; scope: string };
+      };
     };
-    if (authRes.ok && authRes.data?.authenticated && authRes.data.user) {
-      log(`Authenticated as @${authRes.data.user.username} (scope: ${authRes.data.user.scope})`);
+    if (authRes.ok && authRes.data?.authenticated) {
+      if (authRes.data.verified === false) {
+        log('connected, verifying identity...');
+        btnRetryVerify.setAttribute('style', 'display: inline-block;');
+      } else if (authRes.data.user) {
+        btnRetryVerify.setAttribute('style', 'display: none;');
+        log(`Authenticated as @${authRes.data.user.username} (scope: ${authRes.data.user.scope})`);
+      }
     } else {
+      btnRetryVerify.setAttribute('style', 'display: none;');
       const flowRes = (await messagingPort.send({
         v: 1,
         id: `dev-${Date.now()}`,
@@ -86,8 +105,12 @@ export function mountDevHarness(container: HTMLElement): void {
       })) as { ok: boolean; data?: { status: string } };
       log(`Flow status: ${flowRes.data?.status || 'idle'}`);
     }
-  };
+  }
+
+  btnStatus.onclick = checkAuthStatus;
+  btnRetryVerify.onclick = checkAuthStatus;
   controls.appendChild(btnStatus);
+  controls.appendChild(btnRetryVerify);
 
   // 3. List Repos
   const repoSelect = document.createElement('select');
@@ -160,7 +183,14 @@ export function mountDevHarness(container: HTMLElement): void {
   };
   controls.appendChild(btnSelect);
 
-  // 5. Push Smoke Files (Sandbox Only)
+  // 5. Push Smoke Files (Sandbox Only) with configurable problem slug (Item 10)
+  const slugInput = document.createElement('input');
+  slugInput.id = 'dev-slug-input';
+  slugInput.type = 'text';
+  slugInput.value = 'p2-smoke';
+  slugInput.placeholder = 'problem-slug';
+  slugInput.setAttribute('style', 'max-width: 140px; padding: 2px 4px;');
+
   const btnPushSmoke = document.createElement('button');
   btnPushSmoke.textContent = 'Push Smoke Files (Sandbox)';
   btnPushSmoke.setAttribute('style', 'font-weight: bold; background: #d97706; color: white;');
@@ -179,12 +209,21 @@ export function mountDevHarness(container: HTMLElement): void {
       );
       return;
     }
-    log(`Pushing smoke files to ${val}...`);
+
+    const rawSlug = slugInput.value.trim() || 'p2-smoke';
+    const norm = normalizeSlug(rawSlug);
+    if (!norm.ok) {
+      log(`ABORTED: Invalid slug '${rawSlug}'. Must match slug rules (^[a-z0-9][a-z0-9-]*$).`);
+      return;
+    }
+    const slug = norm.value;
+
+    log(`Pushing smoke files for slug '${slug}' to ${val}...`);
     const res = (await messagingPort.send({
       v: 1,
       id: `dev-${Date.now()}`,
       type: 'DEV_PUSH_SMOKE',
-      payload: { owner, repo: name },
+      payload: { owner, repo: name, slug },
     })) as {
       ok: boolean;
       data?: { result: { status: string; commitSha?: string } };
@@ -198,6 +237,7 @@ export function mountDevHarness(container: HTMLElement): void {
       log(`Push error: ${res.error?.message ?? 'unknown'}`);
     }
   };
+  controls.appendChild(slugInput);
   controls.appendChild(btnPushSmoke);
 
   // 6. Logout

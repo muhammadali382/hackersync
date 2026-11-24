@@ -462,6 +462,25 @@ describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
       expect(listRes.ok).toBe(false);
       expect(listRes.error.code).toBe(ErrorCode.NEEDS_AUTH);
     });
+
+    it('handles DEV_PUSH_SMOKE with custom slug in dev mode (Item 10)', async () => {
+      (globalThis as any).__HACKERSYNC_DEV__ = true;
+      await storage.set({
+        auth: { token: 'mock-token', username: 'octocat', scope: 'repo', verified: true },
+        selectedRepo: { owner: 'octocat', name: 'my-sandbox', branch: 'main' },
+      });
+
+      const res = await router({
+        v: 1,
+        id: 'smoke-1',
+        type: 'DEV_PUSH_SMOKE',
+        payload: { slug: 'custom-slug' },
+      });
+
+      expect(res.ok).toBe(true);
+      expect(res.data.result.status).toBe('committed');
+      (globalThis as any).__HACKERSYNC_DEV__ = false;
+    });
   });
 
   describe('Invalid and Malformed Requests', () => {
