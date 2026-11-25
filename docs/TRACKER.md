@@ -7,7 +7,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 | Field | Value |
 |-------|-------|
 | Current phase | P3 — HackerRank adapter |
-| Current task | P3-T2 — HackerRank HTTP client (P3-T1 done) |
+| Current task | P3-T3 — Submission detection via webRequest + filterResponseData (P3-T2 done) |
 | Last updated | 2026-11-25 |
 | Overall | P0 verified; P1 & P2 implementation done (Round 0 fixes green: 324 passed / 1 skipped in clean archive, 325/325 with private/); P3 in progress; manual Firefox smoke checks deferred per owner |
 | Blockers | none |
@@ -75,7 +75,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 
 - [x] P3-T1 zod schemas per endpoint from P0 notes; drift → `ADAPTER_SCHEMA_MISMATCH` *(evidence: `src/adapters/hackerrank/schema.ts` with strict schemas for submit POST, single submission GET, per-challenge/global submissions lists, REST & HTML initial-state challenge details, and `parseHackerRankPayload` returning `ADAPTER_SCHEMA_MISMATCH` with endpoint + field paths only and zero partial output; 15 contract & drift tests in `tests/unit/hackerrank-schema.test.ts` plus `zod-config` and `import-boundaries` passing)*
 - [x] P3-T1b create a sanitized fixture of GET /rest/contests/master/challenges/{slug}/ (source: history.har #56, caveat R6); decide REST vs HTML-embedded as primary source for challenge details (proposal: REST primary, HTML-embedded fallback, detect script by content) *(evidence: generated `tests/fixtures/hackerrank/challenge-details-rest.json` via `scripts/sanitize-fixtures.ts` from `history.har` entry #56; `test-fixture-structure`, `test-fixture-security`, `test-fixture-equivalence` [12/12 fixtures, 714 keys, 0 diffs], and `test-identity-leak` [0 leaks] all pass; Decision D29 recorded: REST primary, embedded HTML initial-state fallback detecting `<script>` by content)*
-- [ ] P3-T2 `client.ts` (cookies, rate limit, 401 → `NEEDS_HR_LOGIN`) + tests on fixtures
+- [x] P3-T2 `client.ts` (cookies, rate limit, 401 → `NEEDS_HR_LOGIN`) + tests on fixtures *(evidence: `src/adapters/hackerrank/client.ts` implementing `createHackerRankClient` with `credentials: 'include'`, `cache: 'no-store'`, origin locking, optional ephemeral `x-csrf-token`, concurrency-1 serialization with injected wait spacing, 401/login redirect -> `NEEDS_HR_LOGIN`, 429/403+Retry-After -> `RATE_LIMITED`, 5xx/network -> `NETWORK`, REST primary + content-matched HTML initial-state challenge fallback per D29; 12 unit & fixture tests in `tests/unit/hackerrank-client.test.ts` + typecheck + lint passing)*
 - [ ] P3-T3 `detect.ts`: webRequest + `filterResponseData` pass-through detection + tests (mandatory byte-identical pass-through test comparing input bytes to output bytes)
 - [ ] P3-T4 Fallback detection by polling submissions list
 - [ ] P3-T5 Verdict polling with backoff and total cap
