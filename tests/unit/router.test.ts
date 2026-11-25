@@ -326,6 +326,94 @@ describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
       expect(stored.selectedRepo).toBeUndefined();
     });
 
+    it('handles GITHUB_VERIFY: recovers identity, handles 401 revocation and network error (0.4)', async () => {
+      // 1. Unauthenticated -> NEEDS_AUTH
+      const unauthRes = await router({
+        v: 1,
+        id: 'verify-unauth',
+        type: 'GITHUB_VERIFY',
+        payload: {},
+      });
+      expect(unauthRes.ok).toBe(false);
+      expect(unauthRes.error.code).toBe(ErrorCode.NEEDS_AUTH);
+
+      // 2. Setup unverified auth
+      await storage.set({
+        auth: {
+          token: 'mock-token',
+          username: null,
+          scope: 'repo',
+          tokenType: 'bearer',
+          verified: false,
+        },
+      });
+
+      // Successful verification
+      const verifyRes = await router({
+        v: 1,
+        id: 'verify-1',
+        type: 'GITHUB_VERIFY',
+        payload: {},
+      });
+      expect(verifyRes.ok).toBe(true);
+      expect(verifyRes.data).toEqual({
+        verified: true,
+        username: 'octocat',
+      });
+
+      const updatedAuth = (await storage.get(['auth'])).auth as {
+        verified: boolean;
+        username: string;
+      };
+      expect(updatedAuth.verified).toBe(true);
+      expect(updatedAuth.username).toBe('octocat');
+
+      // 3. Network error: keeps auth, verified remains false, returns NETWORK
+      await storage.set({
+        auth: {
+          token: 'mock-token',
+          username: null,
+          scope: 'repo',
+          tokenType: 'bearer',
+          verified: false,
+        },
+      });
+      mockGitHub.inject.throwNextNetworkError('Connection dropped');
+      const netRes = await router({
+        v: 1,
+        id: 'verify-net',
+        type: 'GITHUB_VERIFY',
+        payload: {},
+      });
+      expect(netRes.ok).toBe(false);
+      expect(netRes.error.code).toBe(ErrorCode.NETWORK);
+
+      const netAuth = (await storage.get(['auth'])).auth as {
+        token: string;
+        verified: boolean;
+      };
+      expect(netAuth.token).toBe('mock-token');
+      expect(netAuth.verified).toBe(false);
+
+      // 4. 401 error: clears auth, sets authFlow error, returns NEEDS_AUTH
+      mockGitHub.inject.failNext(401, {}, { message: 'Bad credentials' });
+      const revRes = await router({
+        v: 1,
+        id: 'verify-401',
+        type: 'GITHUB_VERIFY',
+        payload: {},
+      });
+      expect(revRes.ok).toBe(false);
+      expect(revRes.error.code).toBe(ErrorCode.NEEDS_AUTH);
+
+      const afterRev = await storage.get(['auth', 'authFlow']);
+      expect(afterRev.auth).toBeUndefined();
+      expect((afterRev.authFlow as { status: string; error: string }).status).toBe('error');
+      expect((afterRev.authFlow as { status: string; error: string }).error).toBe(
+        ErrorCode.NEEDS_AUTH
+      );
+    });
+
     it('rejects LIST_REPOS, SELECT_REPO, CREATE_REPO when unauthenticated', async () => {
       const listRes = await router({
         v: 1,

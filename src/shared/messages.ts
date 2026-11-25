@@ -26,6 +26,7 @@ export const KNOWN_REQUEST_TYPES = [
   'GITHUB_LOGIN_STATUS',
   'GITHUB_LOGIN_CANCEL',
   'GITHUB_LOGOUT',
+  'GITHUB_VERIFY',
   'LIST_REPOS',
   'SELECT_REPO',
   'CREATE_REPO',
@@ -121,6 +122,13 @@ export const GitHubLogoutRequestSchema = BaseEnvelopeSchema.extend({
 
 export type GitHubLogoutRequest = z.infer<typeof GitHubLogoutRequestSchema>;
 
+export const GitHubVerifyRequestSchema = BaseEnvelopeSchema.extend({
+  type: z.literal('GITHUB_VERIFY'),
+  payload: z.object({}).strict(),
+}).strict();
+
+export type GitHubVerifyRequest = z.infer<typeof GitHubVerifyRequestSchema>;
+
 export const ListReposRequestSchema = BaseEnvelopeSchema.extend({
   type: z.literal('LIST_REPOS'),
   payload: z
@@ -169,6 +177,7 @@ export const RequestMessageSchema = z.discriminatedUnion('type', [
   GitHubLoginStatusRequestSchema,
   GitHubLoginCancelRequestSchema,
   GitHubLogoutRequestSchema,
+  GitHubVerifyRequestSchema,
   ListReposRequestSchema,
   SelectRepoRequestSchema,
   CreateRepoRequestSchema,
@@ -277,6 +286,11 @@ export interface GitHubLoginStatusResponseData {
 
 export interface SimpleOkResponseData {
   ok: true;
+}
+
+export interface GitHubVerifyResponseData {
+  verified: boolean;
+  username: string;
 }
 
 export interface ListReposResponseData {

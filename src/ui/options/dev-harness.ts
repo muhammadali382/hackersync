@@ -108,7 +108,26 @@ export function mountDevHarness(container: HTMLElement): void {
   }
 
   btnStatus.onclick = checkAuthStatus;
-  btnRetryVerify.onclick = checkAuthStatus;
+  btnRetryVerify.onclick = async () => {
+    log('Retrying identity verification via GITHUB_VERIFY...');
+    const verifyRes = (await messagingPort.send({
+      v: 1,
+      id: `dev-${Date.now()}`,
+      type: 'GITHUB_VERIFY',
+      payload: {},
+    })) as {
+      ok: boolean;
+      data?: { verified: boolean; username: string };
+      error?: { message: string };
+    };
+
+    if (verifyRes.ok && verifyRes.data?.verified) {
+      log(`Identity verified as @${verifyRes.data.username}`);
+    } else {
+      log(`Identity verification failed: ${verifyRes.error?.message ?? 'unknown'}`);
+    }
+    await checkAuthStatus();
+  };
   controls.appendChild(btnStatus);
   controls.appendChild(btnRetryVerify);
 
