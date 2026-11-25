@@ -394,6 +394,14 @@ export const TARGET_FIXTURES: FixtureTargetConfig[] = [
       };
     },
   },
+  {
+    harFile: 'history.har',
+    harIndex: 56,
+    filename: 'challenge-details-rest.json',
+    sourceType: 'rest_api',
+    description:
+      'Standalone REST challenge details response from history.har entry 56 (GET /rest/contests/master/challenges/py-if-else/, status: 200; Risk R6 provenance caveat). Masked values only, zero synthetic wrapping.',
+  },
 ];
 
 export function sanitizeEntry(
@@ -546,6 +554,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
 
   console.log(
-    '\nAll 11 fixtures generated! Regex audit passed! Zero keys deleted, values strictly masked.'
+    `\nAll ${TARGET_FIXTURES.length} fixtures generated! Regex audit passed! Zero keys deleted, values strictly masked.`
   );
 }

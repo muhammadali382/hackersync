@@ -185,8 +185,10 @@ export function formatDetail(checkName, result) {
   }
 
   if (checkName === 'test-fixture-structure') {
+    const match = stdout.match(/Total fixtures verified:\s*(\d+)\s*\/\s*(\d+)/);
+    const counts = match ? `${match[1]}/${match[2]}` : 'all';
     return exitCode === 0
-      ? `11/11 fixtures pass structural validation (${dur})`
+      ? `${counts} fixtures pass structural validation (${dur})`
       : `fixture validation failed (${dur})`;
   }
 

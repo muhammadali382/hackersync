@@ -149,7 +149,7 @@ The following behaviors were **not** captured in any recorded traffic and must N
    - `GET /rest/contests/master/challenges/{slug}/` exists and returns `{ model, status: true }`.
    - *Evidence:* Observed in `history.har` entry 56 (`GET https://www.hackerrank.com/rest/contests/master/challenges/py-if-else/`).
    - *Shape comparison:* `model` contains 140 keys, including all key fields: `body_html`, `difficulty_name`, `track`, and `languages` are present. It shares 91 keys with `challenge-details.json` (100 keys); differences are language-specific starter template variations (49 extra templates in `model` vs 9 in `challenge-details.json`).
-   - *Caveat:* Single-session observation; `history.har` was modified after recording (see Section 9). The adapter should support both embedded HTML initial-state parsing and REST endpoint fetching.
+   - *Caveat:* Single-session observation; `history.har` was modified after recording (see Section 9). Per Decision D29 (P3-T1b), the adapter uses `GET /rest/contests/master/challenges/{slug}/` as primary source with embedded HTML initial-state parsing (script matched by content, never by index) as fallback. Sanitized fixture saved at [`tests/fixtures/hackerrank/challenge-details-rest.json`](file:///home/aiml/Documents/hackersync/tests/fixtures/hackerrank/challenge-details-rest.json).
 
 ---
 
