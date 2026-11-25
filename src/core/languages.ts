@@ -14,6 +14,7 @@ export interface LanguageInfo {
 }
 
 export const OBSERVED_LANGUAGES: Record<string, { ext: string; label: string }> = {
+  pypy: { ext: 'py', label: 'PyPy' },
   pypy3: { ext: 'py', label: 'PyPy 3' },
   cpp: { ext: 'cpp', label: 'C++' },
   cpp14: { ext: 'cpp', label: 'C++14' },
@@ -29,6 +30,16 @@ export const OBSERVED_LANGUAGES: Record<string, { ext: string; label: string }> 
   typescript: { ext: 'ts', label: 'TypeScript' },
   ruby: { ext: 'rb', label: 'Ruby' },
   go: { ext: 'go', label: 'Go' },
+  kotlin: { ext: 'kt', label: 'Kotlin' },
+  php: { ext: 'php', label: 'PHP' },
+  perl: { ext: 'pl', label: 'Perl' },
+  haskell: { ext: 'hs', label: 'Haskell' },
+  clojure: { ext: 'clj', label: 'Clojure' },
+  scala: { ext: 'scala', label: 'Scala' },
+  lua: { ext: 'lua', label: 'Lua' },
+  erlang: { ext: 'erl', label: 'Erlang' },
+  objectivec: { ext: 'm', label: 'Objective-C' },
+  cobol: { ext: 'cbl', label: 'COBOL' },
 };
 
 export const ALLOWED_EXTENSIONS = new Set<string>([
@@ -41,6 +52,16 @@ export const ALLOWED_EXTENSIONS = new Set<string>([
   'ts',
   'rb',
   'go',
+  'kt',
+  'php',
+  'pl',
+  'hs',
+  'clj',
+  'scala',
+  'lua',
+  'erl',
+  'm',
+  'cbl',
   'txt',
 ]);
 

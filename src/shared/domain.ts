@@ -240,3 +240,57 @@ export function parseSettings(input: unknown): Result<Settings, Error> {
     new Error(result.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join('; '))
   );
 }
+
+// ============================================================================
+// Normalized HackerRank Domain Types (PLAN §6, P3-T6, Decision D19)
+// ============================================================================
+
+export interface NormalizedSubmission {
+  submissionId: number;
+  slug: string;
+  contestSlug: string;
+  title: string;
+  code: string;
+  languageId: string;
+  languageExt: string;
+  languageLabel: string;
+  languageKnown: boolean;
+  verdictStatus: string;
+  solved: boolean;
+  score: string;
+  domain: string | null;
+  subdomain: string | null;
+  submittedAtMs: number;
+  submittedAtIso: string;
+}
+
+export interface NormalizedChallenge {
+  challengeId: number;
+  slug: string;
+  contestSlug: string;
+  title: string;
+  difficulty: string | null;
+  domain: string | null;
+  subdomain: string | null;
+  url: string;
+  statementHtml: string | null;
+  statementMarkdown: string | null;
+  languages: string[];
+}
+
+export interface NormalizedSubmissionSummary {
+  submissionId: number;
+  challengeId: number;
+  contestId: number;
+  slug: string;
+  title: string;
+  contestSlug: string | null;
+  verdictStatus: string;
+  languageId: string;
+  languageExt: string;
+  languageLabel: string;
+  languageKnown: boolean;
+  score: string;
+  submittedAtMs: number;
+  submittedAtIso: string;
+}

@@ -335,7 +335,7 @@ describe('src/core/pathing.ts', () => {
         ok: false,
         error: ErrorCode.PATH_REJECTED,
       });
-      expect(assertAllowedPath('slug/Solution.php')).toEqual({
+      expect(assertAllowedPath('slug/Solution.dll')).toEqual({
         ok: false,
         error: ErrorCode.PATH_REJECTED,
       });
