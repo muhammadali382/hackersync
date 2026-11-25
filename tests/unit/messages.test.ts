@@ -12,6 +12,7 @@ import {
   GitHubLoginStatusRequestSchema,
   GitHubLoginCancelRequestSchema,
   GitHubLogoutRequestSchema,
+  GitHubVerifyRequestSchema,
   ListReposRequestSchema,
   SelectRepoRequestSchema,
   CreateRepoRequestSchema,
@@ -128,6 +129,14 @@ describe('Typed Message Contracts and Invariants', () => {
           payload: { name: 'new-repo', private: true },
         }).ok
       ).toBe(true);
+      expect(
+        parseRequest({
+          v: 1,
+          id: '9',
+          type: 'GITHUB_VERIFY',
+          payload: {},
+        }).ok
+      ).toBe(true);
     });
 
     it('rejects unsupported version', () => {
@@ -237,6 +246,7 @@ describe('Typed Message Contracts and Invariants', () => {
         GitHubLoginStatusRequestSchema,
         GitHubLoginCancelRequestSchema,
         GitHubLogoutRequestSchema,
+        GitHubVerifyRequestSchema,
         ListReposRequestSchema,
         SelectRepoRequestSchema,
         CreateRepoRequestSchema,

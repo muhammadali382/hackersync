@@ -20,6 +20,7 @@ import {
   type DiagnosticsResponseData,
   type GitHubLoginStartResponseData,
   type GitHubLoginStatusResponseData,
+  type GitHubVerifyResponseData,
   type KnownRequestType,
   type ListReposResponseData,
   type PingResponseData,
@@ -36,8 +37,10 @@ import {
   getAuthState,
   logout,
   startAuthFlow,
+  type AuthState,
 } from './auth-flow.ts';
 import { createGitHubClient, type GitHubClient } from '../adapters/github/api.ts';
+import { UserResponseSchema } from '../adapters/github/schemas.ts';
 import { createRepo, listRepos, verifyRepo } from '../adapters/github/repos.ts';
 import { createGitDataCommitter } from '../adapters/github/committer.ts';
 import { OWNERSHIP_MARKER, normalizeSlug } from '../core/pathing.ts';
@@ -301,6 +304,59 @@ export function createRouter(
       case 'GITHUB_LOGOUT': {
         await logout({ storage, alarms, clock, fetch: deps.fetch });
         const data: SimpleOkResponseData = { ok: true };
+        return responseOk(data);
+      }
+
+      case 'GITHUB_VERIFY': {
+        const auth = await getAuthState(storage);
+        if (!auth?.token) {
+          return responseErr(ErrorCode.NEEDS_AUTH, 'GitHub authentication required');
+        }
+        const client = createGitHubClient({
+          fetch: deps.fetch,
+          clock,
+          tokenProvider: () => auth.token,
+        });
+
+        let userRes;
+        try {
+          userRes = await client.get('/user', {}, UserResponseSchema);
+        } catch {
+          return responseErr(ErrorCode.NETWORK, 'Network error verifying identity');
+        }
+
+        if (!userRes.ok) {
+          if (userRes.error.status === 401 || userRes.error.code === ErrorCode.NEEDS_AUTH) {
+            await storage.remove(['auth']);
+            const flow = await getAuthFlowState(storage);
+            await storage.set({
+              authFlow: {
+                ...flow,
+                status: 'error',
+                error: ErrorCode.NEEDS_AUTH,
+              },
+            });
+            return responseErr(ErrorCode.NEEDS_AUTH, 'GitHub authentication expired or revoked');
+          }
+          if (userRes.error.code === ErrorCode.NETWORK) {
+            return responseErr(ErrorCode.NETWORK, userRes.error.message);
+          }
+          return responseErr(userRes.error.code, userRes.error.message);
+        }
+
+        const updatedAuth: AuthState = {
+          ...auth,
+          username: userRes.value.login,
+          name: userRes.value.name ?? undefined,
+          avatarUrl: userRes.value.avatar_url ?? undefined,
+          verified: true,
+        };
+        await storage.set({ auth: updatedAuth });
+
+        const data: GitHubVerifyResponseData = {
+          verified: true,
+          username: userRes.value.login,
+        };
         return responseOk(data);
       }
 
