@@ -1,0 +1,367 @@
+{
+  "_meta": {
+    "sourceHar": "history.har",
+    "sourceEndpoint": "https://www.hackerrank.com/rest/contests/master/challenges/py-if-else/",
+    "sourceType": "rest_api",
+    "harEntryIndex": 56,
+    "method": "GET",
+    "status": 200,
+    "dateRecorded": "2026-10-31",
+    "schemaVersion": 1,
+    "description": "Standalone REST challenge details response from history.har entry 56 (GET /rest/contests/master/challenges/py-if-else/, status: 200; Risk R6 provenance caveat). Masked values only, zero synthetic wrapping."
+  },
+  "request": {
+    "method": "GET",
+    "url": "https://www.hackerrank.com/rest/contests/master/challenges/py-if-else/",
+    "headers": [
+      {
+        "name": "Host",
+        "value": "www.hackerrank.com"
+      },
+      {
+        "name": "User-Agent",
+        "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+      },
+      {
+        "name": "Accept",
+        "value": "application/json"
+      },
+      {
+        "name": "Accept-Language",
+        "value": "en-GB,en;q=0.9"
+      },
+      {
+        "name": "Accept-Encoding",
+        "value": "gzip, deflate, br, zstd"
+      },
+      {
+        "name": "Referer",
+        "value": "https://www.hackerrank.com/challenges/py-if-else"
+      },
+      {
+        "name": "X-NewRelic-ID",
+        "value": "REDACTED"
+      },
+      {
+        "name": "newrelic",
+        "value": "REDACTED"
+      },
+      {
+        "name": "traceparent",
+        "value": "00-00000000000000000000000000000000-0000000000000000-00"
+      },
+      {
+        "name": "tracestate",
+        "value": "REDACTED"
+      },
+      {
+        "name": "X-CSRF-Token",
+        "value": "REDACTED_CSRF_TOKEN"
+      },
+      {
+        "name": "Content-Type",
+        "value": "application/json"
+      },
+      {
+        "name": "Sec-GPC",
+        "value": "1"
+      },
+      {
+        "name": "Connection",
+        "value": "keep-alive"
+      },
+      {
+        "name": "Cookie",
+        "value": "REDACTED_COOKIE"
+      },
+      {
+        "name": "Sec-Fetch-Dest",
+        "value": "empty"
+      },
+      {
+        "name": "Sec-Fetch-Mode",
+        "value": "cors"
+      },
+      {
+        "name": "Sec-Fetch-Site",
+        "value": "same-origin"
+      },
+      {
+        "name": "Priority",
+        "value": "u=0"
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "statusText": "OK",
+    "headers": [
+      {
+        "name": "content-type",
+        "value": "application/json; charset=utf-8"
+      },
+      {
+        "name": "server",
+        "value": "nginx"
+      },
+      {
+        "name": "status",
+        "value": "200 OK"
+      },
+      {
+        "name": "x-hiring",
+        "value": "Inspecting HTTP headers! Know some code, do you? Want to work for one of the best startups around? https://www.hackerrank.com/careers"
+      },
+      {
+        "name": "vary",
+        "value": "Accept-Encoding"
+      },
+      {
+        "name": "content-encoding",
+        "value": "gzip"
+      },
+      {
+        "name": "etag",
+        "value": "W/\"58a00dd20325528ddafe714bbe4091aa\""
+      },
+      {
+        "name": "cache-control",
+        "value": "max-age=0, private, must-revalidate"
+      },
+      {
+        "name": "x-request-id",
+        "value": "REDACTED"
+      },
+      {
+        "name": "x-runtime",
+        "value": "0.235772"
+      },
+      {
+        "name": "x-frame-options",
+        "value": "SAMEORIGIN"
+      },
+      {
+        "name": "x-content-type-options",
+        "value": "nosniff"
+      },
+      {
+        "name": "x-xss-protection",
+        "value": "1; mode=block"
+      },
+      {
+        "name": "x-download-options",
+        "value": "noopen"
+      },
+      {
+        "name": "x-permitted-cross-domain-policies",
+        "value": "none"
+      },
+      {
+        "name": "referrer-policy",
+        "value": "strict-origin-when-cross-origin"
+      },
+      {
+        "name": "content-security-policy-report-only",
+        "value": "default-src * data: blob: 'unsafe-inline' 'unsafe-eval'; base-uri 'self' *.hackerrank.com; connect-src * data: blob: 'unsafe-inline' 'unsafe-eval'; frame-src 'unsafe-inline' *; img-src * data: blob: 'unsafe-inline'; script-src 'self' data: 'unsafe-inline' 'unsafe-eval' *.chatlio.com *.ads.linkedin.com *.demandbase.com *.firebaseio.com *.hackerrank.com *.private.hackerrank.link download-cdn.perfext.hackerrank.link *.hackerrank.io *.linkedin.com *.twitter.com *.wsp.hackerrank.com *.wss.hackerrank.com *.zopim.com api.filepicker.io api.olark.com bam.nr-data.net cdn.amplitude.com cdn.auryc.com cdn.bizible.com cdn.heapanalytics.com cdn.mxpnl.com cdn.optimizely.com cdn.raygun.io cdn.userty.com cdn.walkme.com cdnjs.cloudflare.com connect.facebook.net d1ka33fs6lvw5x.cloudfront.net d1ncy0v3du7k5q.cloudfront.net d2a3h6e71jcifd.cloudfront.net ds-aksb-a.akamaihd.net googleads.g.doubleclick.net www.gstatic.com hrcdn.net js-agent.newrelic.com js.stripe.com script.hotjar.com snap.licdn.com ssl.google-analytics.com static.ads-twitter.com static.hotjar.com static.olark.com static.zdassets.com stats.pusher.com use.typekit.net www.google-analytics.com www.google.com www.googleadservices.com www.googletagmanager.com s3.amazonaws.com cdn.pendo.io; style-src * data: blob: 'unsafe-inline'; worker-src 'self' data: blob:; report-uri https://hackerrank.report-uri.com/r/d/csp/reportOnly"
+      },
+      {
+        "name": "content-length",
+        "value": "7860"
+      },
+      {
+        "name": "date",
+        "value": "Sun, 01 Nov 2026 03:02:31 GMT"
+      },
+      {
+        "name": "akamai-cache-status",
+        "value": "NotCacheable from child"
+      },
+      {
+        "name": "content-security-policy-report-only",
+        "value": "default-src * data: blob: 'unsafe-inline' 'unsafe-eval'; base-uri 'self' *.hackerrank.com; connect-src * data: blob: 'unsafe-inline' 'unsafe-eval'; frame-src 'unsafe-inline' *; img-src * data: blob: 'unsafe-inline'; script-src 'self' data: 'unsafe-inline' 'unsafe-eval' *.chatlio.com *.ads.linkedin.com *.demandbase.com *.firebaseio.com *.hackerrank.com *.hackerrank.io *.linkedin.com *.twitter.com *.wsp.hackerrank.com *.wss.hackerrank.com *.zopim.com api.filepicker.io api.olark.com app-sji.marketo.com bam.nr-data.net cdn.amplitude.com cdn.auryc.com cdn.bizible.com cdn.heapanalytics.com cdn.mxpnl.com cdn.optimizely.com cdn.raygun.io cdn.userty.com cdn.walkme.com cdnjs.cloudflare.com connect.facebook.net d1ka33fs6lvw5x.cloudfront.net d1ncy0v3du7k5q.cloudfront.net ds-aksb-a.akamaihd.net googleads.g.doubleclick.net www.gstatic.com hrcdn.net js-agent.newrelic.com js.stripe.com munchkin.marketo.net script.hotjar.com snap.licdn.com ssl.google-analytics.com static.ads-twitter.com static.hotjar.com static.olark.com static.zdassets.com stats.pusher.com use.typekit.net www.google-analytics.com www.google.com www.googleadservices.com www.googletagmanager.com s3.amazonaws.com cdn.pendo.io edge.fullstory.com media.twiliocdn.com *.pendo.hackerrank.com *.private.hackerrank.link download-cdn.perfext.hackerrank.link d2a3h6e71jcifd.cloudfront.net marketo.clearbit.com assets.churnkey.co rs.fullstory.com app.runrehearsals.com data.pendo.io www.vscode-web.hrcdn.net cdn.cookielaw.org hackerrank.chilipiper.com unpkg.com accounts.google.com d2i34c80a0ftze.cloudfront.net; style-src * data: blob: 'unsafe-inline'; worker-src 'self' data: blob:; report-uri https://hackerrank.report-uri.com/r/d/csp/reportOnly"
+      },
+      {
+        "name": "referrer-policy",
+        "value": "strict-origin-when-cross-origin"
+      },
+      {
+        "name": "strict-transport-security",
+        "value": "max-age=31536000 ; includeSubDomains ; preload"
+      },
+      {
+        "name": "X-Firefox-Spdy",
+        "value": "h2"
+      }
+    ],
+    "body": {
+      "status": true,
+      "model": {
+        "solved": false,
+        "attempted": false,
+        "can_be_viewed": true,
+        "can_edit": null,
+        "dynamic": true,
+        "has_started": true,
+        "has_ended": false,
+        "countdown_time": 0,
+        "requirements_description": null,
+        "max_score": 10,
+        "active": true,
+        "epoch_starttime": null,
+        "epoch_endtime": null,
+        "time_left": null,
+        "factor": 10,
+        "expert_solution_status": false,
+        "custom_tabs": [
+          {
+            "title": "Tutorial",
+            "slug": "tutorial",
+            "content_mkd": "In this challenge, we test your knowledge of using *if-else* conditional statements to automate decision-making processes. An if-else statement has the following logical flow:\n\n![Wikipedia if-else flow chart](https://s3.amazonaws.com/hr-challenge-images/13689/1446563087-4ec019a919-332px-If-Then-Else-diagram.svg.png)\n\n<sub>Source: [Wikipedia](https://en.wikipedia.org/wiki/Conditional_(computer_programming))</sub>",
+            "sidebar_mkd": null,
+            "content": "<style id=\"MathJax_SVG_styles\">.MathJax_SVG_Display {text-align: center; margin: 1em 0em; position: relative; display: block!important; text-indent: 0; max-width: none; max-height: none; min-width: 0; min-height: 0; width: 100%}\n.MathJax_SVG .MJX-monospace {font-family: monospace}\n.MathJax_SVG .MJX-sans-serif {font-family: sans-serif}\n.MathJax_SVG {display: inline; font-style: normal; font-weight: normal; line-height: normal; font-size: 100%; font-size-adjust: none; text-indent: 0; text-align: left; text-transform: none; letter-spacing: normal; word-spacing: normal; word-wrap: normal; white-space: nowrap; float: none; direction: ltr; max-width: none; max-height: none; min-width: 0; min-height: 0; border: 0; padding: 0; margin: 0}\n.MathJax_SVG * {transition: none; -webkit-transition: none; -moz-transition: none; -ms-transition: none; -o-transition: none}\n.mjx-svg-href {fill: blue; stroke: blue}\n.MathJax_SVG_LineBox {display: table!important}\n.MathJax_SVG_LineBox span {display: table-cell!important; width: 10000em!important; min-width: 0; max-width: none; padding: 0; border: 0; margin: 0}\n</style><svg style=\"display: none;\"><defs id=\"MathJax_SVG_glyphs\"></defs></svg><p>In this challenge, we test your knowledge of using <em>if-else</em> conditional statements to automate decision-making processes. An if-else statement has the following logical flow:</p>\n\n<p><img src=\"https://s3.amazonaws.com/hr-challenge-images/13689/1446563087-4ec019a919-332px-If-Then-Else-diagram.svg.png\" alt=\"Wikipedia if-else flow chart\" title=\"\"></p>\n\n<p><sub>Source: <a href=\"https://en.wikipedia.org/wiki/Conditional_(computer_programming)\">Wikipedia</a></sub></p><p> <a class=\"btn btn-green\" style=\"margin-left: -2px; border-radius: 2px;\" href=\"/challenges/py-if-else/problem\"> Solve Problem </a></p>",
+            "sidebar": ""
+          }
+        ],
+        "total_count": 3292693,
+        "solved_count": 2963545,
+        "success_ratio": 0.9000368391465587,
+        "is_editorial_available": true,
+        "is_solution_unlocked": false,
+        "contest_slug": "master",
+        "topics": [],
+        "user_score": 0,
+        "id": 22447,
+        "slug": "py-if-else",
+        "name": "Python If-Else",
+        "status": null,
+        "created_at": "2016-06-24T04:49:03.000Z",
+        "updated_at": "2023-04-06T08:23:06.000Z",
+        "kind": "code",
+        "preview": "Practice using if-else conditional statements",
+        "codechecker_handle": null,
+        "category": "ai",
+        "deleted": false,
+        "company_id": null,
+        "difficulty_score": "0.0",
+        "migrated_resource": "Challenge",
+        "level": 1,
+        "is_custom": false,
+        "player_count": 2,
+        "custom_checker_language": null,
+        "checker_program": null,
+        "judgebot_language": null,
+        "judgebot": null,
+        "onboarding": null,
+        "compile_and_test": true,
+        "languages": [
+          "pypy3",
+          "python3"
+        ],
+        "is_text": false,
+        "custom": false,
+        "track": {
+          "id": 73,
+          "name": "Introduction",
+          "slug": "py-introduction",
+          "track_id": 12,
+          "track_name": "Python",
+          "track_slug": "python",
+          "domain_score": 5
+        },
+        "custom_case": true,
+        "submit_disabled": false,
+        "public_test_cases": true,
+        "public_solutions": true,
+        "can_solve": true,
+        "company": null,
+        "difficulty": 0.9,
+        "color": null,
+        "primary_contest": null,
+        "solved_score": 0.5,
+        "available_translations": [],
+        "leaderboard_out_of_sync": null,
+        "leaderboard_out_of_sync_message": null,
+        "require_unlock": true,
+        "show_skeliton": null,
+        "difficulty_name": "Easy",
+        "default_language": null,
+        "c_template": "#include <math.h>\n#include <stdio.h>\n#include <string.h>\n#include <stdlib.h>\n#include <assert.h>\n#include <limits.h>\n#include <stdbool.h>\n\nint main(){\n    int N; \n    scanf(\"%d\",&N);\n    return 0;\n}",
+        "c_template_head": "",
+        "c_template_tail": "",
+        "cpp_template": "#include <map>\n#include <set>\n#include <list>\n#include <cmath>\n#include <ctime>\n#include <deque>\n#include <queue>\n#include <stack>\n#include <string>\n#include <bitset>\n#include <cstdio>\n#include <limits>\n#include <vector>\n#include <climits>\n#include <cstring>\n#include <cstdlib>\n#include <fstream>\n#include <numeric>\n#include <sstream>\n#include <iostream>\n#include <algorithm>\nusing namespace std;\n\n\nint main(){\n    int N;\n    cin >> N;\n    return 0;\n}",
+        "cpp_template_head": "",
+        "cpp_template_tail": "",
+        "java_template": "    import java.io.*;\n    import java.util.*;\n    import java.text.*;\n    import java.math.*;\n    import java.util.regex.*;\n\n    public class Solution {\n\n        public static void main(String[] args) {\n\n            Scanner sc=new Scanner(System.in);\n            int n=sc.nextInt();            \n            String ans=\"\";\n            if(n%2==1){\n              ans = \"Weird\";\n            }\n            else{\n            \n               //Complete the code\n                \n            }\n            System.out.println(ans);\n            \n        }\n    }",
+        "java_template_head": "",
+        "java_template_tail": "",
+        "csharp_template": "using System;\nusing System.Collections.Generic;\nusing System.IO;\nusing System.Linq;\nclass Solution {\n\n    static void Main(String[] args) {\n        int N = Convert.ToInt32(Console.ReadLine());\n    }\n}",
+        "csharp_template_head": "",
+        "csharp_template_tail": "",
+        "php_template": "<?php\n\n$handle = fopen (\"php://stdin\",\"r\");\nfscanf($handle,\"%d\",$N);\n\n?>",
+        "php_template_head": "",
+        "php_template_tail": "",
+        "ruby_template": "#!/bin/ruby\n\nN = gets.strip.to_i\n",
+        "ruby_template_head": "",
+        "ruby_template_tail": "",
+        "python_template": "\n\n",
+        "python_template_head": "#!/bin/python\n\nimport math\nimport os\nimport random\nimport re\nimport sys\n\n",
+        "python_template_tail": "if __name__ == '__main__':\n    n = int(raw_input().strip())\n",
+        "perl_template": "#!/usr/bin/perl\n\n$N = <STDIN>;\nchomp $N;\n",
+        "perl_template_head": "",
+        "perl_template_tail": "",
+        "haskell_template": "import Control.Applicative\nimport Control.Monad\nimport System.IO\n\n\nmain :: IO ()\nmain = do\n    N_temp <- getLine\n    let N = read N_temp :: Int\n\ngetMultipleLines :: Int -> IO [String]\n\ngetMultipleLines n\n    | n <= 0 = return []\n    | otherwise = do          \n        x <- getLine         \n        xs <- getMultipleLines (n-1)    \n        let ret = (x:xs)    \n        return ret          \n\n",
+        "haskell_template_head": "",
+        "haskell_template_tail": "",
+        "clojure_template": "(use '[clojure.string :only (split triml)])\n\n(\n        let [\n          N_t (read-line) \n          N (Integer/parseInt N_t) \n        ]\n\n)",
+        "clojure_template_head": "",
+        "clojure_template_tail": "",
+        "scala_template": "object Solution {\n\n    def main(args: Array[String]) {\n        val sc = new java.util.Scanner (System.in);\n        var N = sc.nextInt();\n    }\n}",
+        "scala_template_head": "",
+        "scala_template_tail": "",
+        "lua_template": "N = io.read(\"*number\", \"*l\")\n",
+        "lua_template_head": "",
+        "lua_template_tail": "",
+        "erlang_template": "-module(solution).\n-export([main/0]).\n\nmain() ->\n\n    { ok, [N]} = io:fread(\"\", \"~d\"),\n    true.\n\nread_array(0,D) -> [];\nread_array(N,D) -> \n\t{ok, [X]} = io:fread(\"\", D),\n\t[X | read_array(N-1,D)].\n\nread_2darray(0,M,D) -> [];\nread_2darray(N,M,D) ->\n\tQ=read_array(M,D),\n\t[Q | read_2darray(N-1,M,D)].\n\n",
+        "erlang_template_head": "",
+        "erlang_template_tail": "",
+        "javascript_template": "process.stdin.resume();\nprocess.stdin.setEncoding('ascii');\n\nvar input_stdin = \"\";\nvar input_stdin_array = \"\";\nvar input_currentline = 0;\n\nprocess.stdin.on('data', function (data) {\n    input_stdin += data;\n});\n\nprocess.stdin.on('end', function () {\n    input_stdin_array = input_stdin.split(\"\\n\");\n    main();    \n});\n\nfunction readLine() {\n    return input_stdin_array[input_currentline++];\n}\n\n/////////////// ignore above this line ////////////////////\n\nfunction main() {\n    var N = parseInt(readLine());\n\n}\n",
+        "javascript_template_head": "",
+        "javascript_template_tail": "",
+        "python3_template": "\n\n",
+        "python3_template_head": "#!/bin/python3\n\nimport math\nimport os\nimport random\nimport re\nimport sys\n\n",
+        "python3_template_tail": "if __name__ == '__main__':\n    n = int(input().strip())\n",
+        "objectivec_template": "#import <Foundation/Foundation.h>\n\n\nint main(int argc, const char * argv[]){\n    NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];\n    int N;\n    scanf(\"%i\",&N)\n    [pool drain];\n    return 0;\n}\n\n",
+        "objectivec_template_head": "",
+        "objectivec_template_tail": "",
+        "java8_template_head": "    import java.io.*;\n    import java.util.*;\n    import java.text.*;\n    import java.math.*;\n    import java.util.regex.*;\n\n    public class Solution {\n\n        public static void main(String[] args) {\n\n            Scanner sc=new Scanner(System.in);\n            int n=sc.nextInt();            \n            String ans=\"\";\n            if(n%2==1){\n              ans = \"Weird\";\n            }\n            else{\n            \n               //Complete the code\n                \n            }\n            System.out.println(ans);\n            \n        }\n    }",
+        "pypy_template": "\n\n",
+        "pypy_template_head": "#!/bin/python\n\nimport math\nimport os\nimport random\nimport re\nimport sys\n\n",
+        "pypy_template_tail": "if __name__ == '__main__':\n    n = int(raw_input().strip())\n",
+        "pypy3_template": "\n\n",
+        "pypy3_template_head": "#!/bin/python3\n\nimport math\nimport os\nimport random\nimport re\nimport sys\n\n",
+        "pypy3_template_tail": "if __name__ == '__main__':\n    n = int(input().strip())\n",
+        "hacker": {
+          "id": 15055,
+          "username": "test_hacker",
+          "avatar": "https://hrcdn.net/fcore/assets/avatar-placeholder.png",
+          "is_admin": false
+        },
+        "body_html": "<p>Neutral problem statement placeholder for testing.</p>",
+        "author_name": "test_author",
+        "author_avatar": "https://hrcdn.net/fcore/assets/avatar-placeholder.png",
+        "version_ids": [],
+        "bookmarked": false,
+        "is_preview_contest": false,
+        "visual_output_flag": false,
+        "real_dynamic": false,
+        "submitted_hackers_count": 3292693,
+        "has_all_test_cases_public": false,
+        "moderator_or_support": null,
+        "input_format": "A single line containing a positive integer, $n$.",
+        "output_format": "Neutral output format placeholder.",
+        "problem_statement": "Neutral problem statement markdown placeholder for testing.",
+        "constraints": "- $ 1 \\le n \\le 100$"
+      }
+    }
+  }
+}

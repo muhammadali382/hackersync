@@ -210,6 +210,14 @@ describe('scripts/verify-all.mjs (parsing and formatting unit tests)', () => {
             'NOTICE: private/ directory is not present; skipping local HAR identity extraction.',
         })
       ).toBe('NOTICE: skipped cleanly (no private/; 100ms)');
+
+      expect(
+        formatDetail('test-fixture-structure', {
+          exitCode: 0,
+          durationMs: 250,
+          stdout: 'Total fixtures verified: 12 / 12',
+        })
+      ).toBe('12/12 fixtures pass structural validation (250ms)');
     });
 
     it('formats audit results with non-blocking indication', () => {
