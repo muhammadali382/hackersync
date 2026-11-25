@@ -12,8 +12,11 @@
  */
 
 import '../../shared/zod-config.ts';
+import { ErrorCode } from '../../shared/errors.ts';
 import type { Logger } from '../../shared/logger.ts';
 import type { ClockPort, WebRequestDetails, WebRequestPort } from '../../shared/ports.ts';
+import { ok, type Result } from '../../shared/result.ts';
+import type { HackerRankClient, HackerRankClientError } from './client.ts';
 import {
   SubmitResponseSchema,
   parseHackerRankPayload,
@@ -308,4 +311,162 @@ export function attachSubmissionDetector(
       unsubHeaders();
     },
   };
+}
+
+// ============================================================================
+// Fallback Submission Detection by Polling Submissions List (P3-T4)
+// ============================================================================
+
+export interface FallbackSubmissionCandidate {
+  contestSlug: string;
+  slug: string;
+  submissionId: number;
+  status: string;
+  language: string;
+  createdAtMs: number;
+}
+
+export type FallbackLookupResult =
+  { found: true; candidate: FallbackSubmissionCandidate } | { found: false };
+
+export interface FindFallbackParams {
+  contestSlug: string;
+  slug: string;
+  submittedAtMs: number;
+  excludeIds?: ReadonlySet<number> | undefined;
+  windowBeforeMs?: number | undefined;
+  windowAfterMs?: number | undefined;
+  limit?: number | undefined;
+}
+
+export interface PollFallbackOptions extends FindFallbackParams {
+  client: HackerRankClient;
+  clock: ClockPort;
+  wait: (ms: number) => Promise<void>;
+  maxAttempts?: number | undefined;
+  intervalMs?: number | undefined;
+  totalCapMs?: number | undefined;
+}
+
+function parseListCreatedAtMs(raw: number | string): number {
+  if (typeof raw === 'number') {
+    return raw < 1_000_000_000_000 ? raw * 1000 : raw;
+  }
+  const trimmed = raw.trim();
+  if (/^\d+$/.test(trimmed)) {
+    const num = Number(trimmed);
+    return num < 1_000_000_000_000 ? num * 1000 : num;
+  }
+  const parsed = Date.parse(trimmed);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+/**
+ * Queries the per-challenge submissions list once and returns the latest submission matching
+ * the problem slug within the expected timestamp window (excluding already-known IDs).
+ */
+export async function findFallbackSubmission(
+  client: HackerRankClient,
+  params: FindFallbackParams
+): Promise<Result<FallbackLookupResult, HackerRankClientError>> {
+  const listRes = await client.listChallengeSubmissions({
+    contestSlug: params.contestSlug,
+    slug: params.slug,
+    offset: 0,
+    limit: params.limit ?? 10,
+  });
+
+  if (!listRes.ok) {
+    return listRes;
+  }
+
+  const beforeMs = params.windowBeforeMs ?? 15_000;
+  const afterMs = params.windowAfterMs ?? 120_000;
+  const minTs = params.submittedAtMs - beforeMs;
+  const maxTs = params.submittedAtMs + afterMs;
+
+  let best: FallbackSubmissionCandidate | null = null;
+
+  for (const item of listRes.value.models) {
+    if (item.challenge.slug !== params.slug) continue;
+    if (params.excludeIds?.has(item.id)) continue;
+
+    const createdAtMs = parseListCreatedAtMs(item.created_at);
+    if (createdAtMs < minTs || createdAtMs > maxTs) continue;
+
+    if (
+      !best ||
+      createdAtMs > best.createdAtMs ||
+      (createdAtMs === best.createdAtMs && item.id > best.submissionId)
+    ) {
+      best = {
+        contestSlug: params.contestSlug,
+        slug: params.slug,
+        submissionId: item.id,
+        status: item.status,
+        language: item.language,
+        createdAtMs,
+      };
+    }
+  }
+
+  return best ? ok({ found: true, candidate: best }) : ok({ found: false });
+}
+
+/**
+ * Bounded fallback polling helper using injected clock and wait (deterministic in tests).
+ * Aborts immediately on non-retryable auth or schema drift errors.
+ */
+export async function pollFallbackSubmission(
+  options: PollFallbackOptions
+): Promise<Result<FallbackLookupResult, HackerRankClientError>> {
+  const maxAttempts = options.maxAttempts ?? 5;
+  const intervalMs = options.intervalMs ?? 2_000;
+  const totalCapMs = options.totalCapMs ?? 60_000;
+  const deadlineMs = options.clock.now() + totalCapMs;
+
+  let lastError: HackerRankClientError | null = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const res = await findFallbackSubmission(options.client, options);
+    if (res.ok) {
+      if (res.value.found) {
+        return res;
+      }
+      lastError = null;
+    } else {
+      const code = res.error.code;
+      if (
+        code === ErrorCode.NEEDS_HR_LOGIN ||
+        code === ErrorCode.ADAPTER_SCHEMA_MISMATCH ||
+        code === ErrorCode.FORBIDDEN
+      ) {
+        return res;
+      }
+      lastError = res.error;
+    }
+
+    if (attempt >= maxAttempts) {
+      break;
+    }
+
+    const remainingMs = deadlineMs - options.clock.now();
+    if (remainingMs <= 0) {
+      break;
+    }
+
+    const desiredDelay =
+      !res.ok && res.error.retryAfterMs !== undefined
+        ? Math.max(intervalMs, res.error.retryAfterMs)
+        : intervalMs;
+    const waitMs = Math.min(desiredDelay, remainingMs);
+    if (waitMs > 0) {
+      await options.wait(waitMs);
+    }
+  }
+
+  if (lastError) {
+    return { ok: false, error: lastError };
+  }
+  return ok({ found: false });
 }
