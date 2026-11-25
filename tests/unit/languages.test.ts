@@ -16,14 +16,23 @@ describe('src/core/languages.ts', () => {
     expect(cpp20).toEqual({ ext: 'cpp', label: 'C++20', known: true });
   });
 
-  it('resolves other standard programming languages', () => {
+  it('resolves other standard programming languages including IDs observed in challenge templates (P3-T6)', () => {
     expect(resolveLanguage('python')).toEqual({ ext: 'py', label: 'Python', known: true });
     expect(resolveLanguage('python3')).toEqual({ ext: 'py', label: 'Python 3', known: true });
+    expect(resolveLanguage('pypy')).toEqual({ ext: 'py', label: 'PyPy', known: true });
     expect(resolveLanguage('java')).toEqual({ ext: 'java', label: 'Java', known: true });
     expect(resolveLanguage('c')).toEqual({ ext: 'c', label: 'C', known: true });
     expect(resolveLanguage('javascript')).toEqual({ ext: 'js', label: 'JavaScript', known: true });
     expect(resolveLanguage('typescript')).toEqual({ ext: 'ts', label: 'TypeScript', known: true });
     expect(resolveLanguage('go')).toEqual({ ext: 'go', label: 'Go', known: true });
+    expect(resolveLanguage('kotlin')).toEqual({ ext: 'kt', label: 'Kotlin', known: true });
+    expect(resolveLanguage('haskell')).toEqual({ ext: 'hs', label: 'Haskell', known: true });
+    expect(resolveLanguage('scala')).toEqual({ ext: 'scala', label: 'Scala', known: true });
+    expect(resolveLanguage('objectivec')).toEqual({
+      ext: 'm',
+      label: 'Objective-C',
+      known: true,
+    });
   });
 
   it('falls back to .txt with known: false for unknown or unobserved languages', () => {
