@@ -178,6 +178,8 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 | 2026-11-21 | D24 | Created /tmp/force-ipv4.js (overriding dns.lookup to force opt.family = 4; 8 lines, sha256 02ae75c117589d41f9202ee94f6e9f8e60259f3ec346abd993eac955924f9a0c) created after zod install during task 2388 (2026-11-21T15:36:48-05:00) when npm audit timed out under --dns-result-order=ipv4first; invoked via NODE_OPTIONS='-r /tmp/force-ipv4.js' for npm audit, web-ext view/install (task-2643), and clean-dir npm ci/audit (not used for zod install task-2351) | Node 22 Happy Eyeballs algorithm on this host experienced DNS/IPv6 timeouts connecting to registry.npmjs.org without IPv4 precedence; npm audit / undici did not honor --dns-result-order=ipv4first. AGENT_SPEC rule on scripts did not permit creating scripts outside repo; recorded post-hoc as workaround. Note: previous turn erroneously reported a 2-line setDefaultResultOrder script, claimed zod install used it, and claimed git ls-remote used it (git ls-remote is not a Node process). Standard built-in Node 22 alternatives: --dns-result-order=ipv4first, --no-network-family-autoselection, or --network-family-autoselection-attempt-timeout=<ms>. Exit plan: use built-in Node flags without external scripts. | Agent / Owner |
 | 2026-11-22 | D25 | Build-time Vite plugin (build/plugins/zod-eval-patch.ts) eliminating Zod Function constructors (ADR-0005) | WebExtension security policies forbid eval/Function constructors. Option (a) rewrites allowsEval probe and Doc.compile in pinned zod@4.6.7 at build time with exact-match count validation. Eliminates DANGEROUS_EVAL warning from web-ext lint without runtime overhead. | Owner / Agent |
 | 2026-11-23 | D26 | Standing authorization for Phase 2 batch (P2-T2 to P2-T8, dev harness, gate prep). Local commits after each task once checks pass; no push, no amend, explicit paths, noreply author. No new dependencies. Exceptions granted for: message types in task 7, ErrorCode PATH_REJECTED, build flag HACKERSYNC_DEV, npm scripts verify and build:dev. | Owner batch authorization prompt 2026-11-23 for Phase 2 batch execution. | Owner |
+| 2026-11-25 | D27 | Standing authorization for Phase 3 batch: Round 0 (Phase 2 fixes 0.1 through 0.9), security check 0.8, and Phase 3 tasks. Local commits only, zero push, zero amend, explicit file paths, author Muhammad Ali noreply, no new dependencies, no npx. | Owner Phase 3 batch authorization prompt 2026-11-25. | Owner |
+| 2026-11-25 | D28 | Pure slug normalization and validation logic (`normalizeSlug`, `RESERVED_SLUGS`, `SLUG_STRICT_REGEX`) live in `src/shared/domain.ts` and are re-exported in `src/core/pathing.ts`. | Avoid layering violations: UI and background need slug normalization without importing filesystem path resolution logic from core. Domain rules remain pure functions in shared. | Agent / Owner |
 
 ## Risk log
 | ID | Risk | Status | Notes |
@@ -204,6 +206,25 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 
 ## Session log
 Add one entry per session (newest first).
+
+### 2026-11-25 — session 16
+Worked on: Phase 3 batch Round 0 (Phase 2 fixes 0.1 through 0.9, pre-push security audit 0.8)
+Done:
+- Task 0.1: Required Zod schemas on all GitHub client methods and committer API calls (D8). Removed `ok(rawData as T)` and `Raw*` casts. Added `CreateUpdateFileResponseSchema`, `FolderContentResponseSchema`, and `EmptyBodySchema`. Added 4 contract failure tests in `tests/unit/committer.test.ts` (malformed ref, commit, tree, contents). Committed in `8461744`.
+- Task 0.2: Guarded against null or whitespace-only token in `src/adapters/github/api.ts`, returning `NEEDS_AUTH` without calling `fetch`. Added 2 unit tests in `tests/unit/github-api.test.ts`. Committed in `1c633a4`.
+- Task 0.3: Made login polling resilient to temporary network drops (rescheduling poll until expiry instead of terminating). In `handleAuthAlarm`, if `auth` token already exists, clears alarm, sets flow to idle, clears device code, and aborts polling without network call. Added 2 unit tests in `tests/unit/github-auth.test.ts`. Committed in `bfafdea`.
+- Task 0.4: Implemented identity verification recovery. Added IPC message `GITHUB_VERIFY` with request/response schemas in `src/shared/messages.ts`. Handled `GITHUB_VERIFY` in `src/background/router.ts`: calls `/user` with `UserResponseSchema`; on success updates auth to `verified: true`; on 401 clears auth and sets `authFlow` error `NEEDS_AUTH`; on network error preserves auth with `verified: false` and returns `NETWORK`. Updated dev harness "Retry Identity Verification" button to send `GITHUB_VERIFY`. Added tests in `tests/unit/messages.test.ts` and `tests/unit/router.test.ts`. Committed in `781cad8`.
+- Task 0.5: Enforced single source of truth for repository setting. Removed `selectedRepo` from `src/background/router.ts`, `src/background/auth-flow.ts`, and test files. Repository is stored exclusively in `settings.repo`. Committed in `69f7f97`.
+- Task 0.6: Implemented dev-build safety marker. In `src/manifest.ts`, `generateManifest({ isDev })` sets name to `'HackerSync (DEV)'` when `isDev` is true. In `vite.config.ts`, writes `dist/DEV_BUILD` in dev mode. Created Node-only script `scripts/assert-prod-dist.mjs` asserting `dist/DEV_BUILD` does not exist and manifest name does not contain `(DEV)`. Updated `package.json` `"ext:build"` to assert production dist before packaging. Added tests in `tests/unit/manifest.test.ts` and `tests/unit/build.test.ts`. Committed in `2bc960e`.
+- Task 0.7: Recorded Decision D28 for pure slug normalization logic in `src/shared/domain.ts` re-exported in `src/core/pathing.ts`.
+- Task 0.8: Executed pre-push security audit:
+  - `git log origin/main..HEAD --format=%ae | grep -vc "users.noreply.github.com"` -> 0 (clean).
+  - `git log -p --format= origin/main..HEAD | grep -ic "gmail"` -> 3 (non-zero: triggered by documentation prose `0 gmail occurrences` in `TRACKER.md`, 0 personal email leaks in git history). Hard stop per batch instructions.
+- Task 0.9: Verified R10 text and checklist references.
+Verified:
+- `npm run verify` passes all checks in clean archive.
+- Zero dependencies added; zero npx commands used; 100% noreply author identity.
+- Hard stop executed at 0.8 per rule before Phase 3 execution.
 
 ### 2026-11-23 — session 15
 Worked on: Phase 2 batch (GitHub integration: verify-all script, pathing & language map, mock GitHub server, typed REST client, device flow client & background coordinator, repo operations, Git Data committer with idempotency & empty repo bootstrap, background router integration, dev smoke harness with build-time tree-shaking, P2 gate checklist & ADR updates)
