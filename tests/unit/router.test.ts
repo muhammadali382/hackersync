@@ -5,7 +5,7 @@ import { createMockGitHub, type MockGitHub } from '../mocks/github/index.ts';
 import { DiagnosticsRingBuffer } from '../../src/shared/diagnostics.ts';
 import { createLogger, type LogEntry } from '../../src/shared/logger.ts';
 import { ErrorCode } from '../../src/shared/errors.ts';
-import type { Settings } from '../../src/shared/domain.ts';
+import { defaultSettings, type Settings } from '../../src/shared/domain.ts';
 
 describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
   let storage: FakeStorage;
@@ -310,7 +310,7 @@ describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
       // Setup auth and logout
       await storage.set({
         auth: { token: 'tok', username: 'user', scope: 'repo' },
-        selectedRepo: { owner: 'user', name: 'repo' },
+        settings: { repo: { owner: 'user', name: 'repo' } },
       });
 
       const logoutRes = await router({
@@ -323,7 +323,7 @@ describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
 
       const stored = await storage.get();
       expect(stored.auth).toBeUndefined();
-      expect(stored.selectedRepo).toBeUndefined();
+      expect((stored.settings as Record<string, unknown>)?.['repo']).toBeUndefined();
     });
 
     it('handles GITHUB_VERIFY: recovers identity, handles 401 revocation and network error (0.4)', async () => {
@@ -480,12 +480,9 @@ describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
       expect(selectRes.data.repo.exists).toBe(true);
 
       // Verify stored in storage
-      const stored = (await storage.get(['selectedRepo', 'settings'])) as {
-        selectedRepo?: { name: string };
+      const stored = (await storage.get(['settings'])) as {
         settings?: Settings;
       };
-      expect(stored.selectedRepo).toBeDefined();
-      expect(stored.selectedRepo?.name).toBe('hackersync-solutions');
       expect(stored.settings?.repo?.name).toBe('hackersync-solutions');
     });
 
@@ -555,7 +552,10 @@ describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
       (globalThis as any).__HACKERSYNC_DEV__ = true;
       await storage.set({
         auth: { token: 'mock-token', username: 'octocat', scope: 'repo', verified: true },
-        selectedRepo: { owner: 'octocat', name: 'my-sandbox', branch: 'main' },
+        settings: {
+          ...defaultSettings,
+          repo: { owner: 'octocat', name: 'my-sandbox', branch: 'main', private: true },
+        },
       });
 
       const res = await router({

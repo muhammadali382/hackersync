@@ -257,7 +257,7 @@ describe('src/adapters/github/auth.ts & src/background/auth-flow.ts (GitHub Devi
     await storage.set({
       auth: { token: 'tok', username: 'user', scope: 'repo' },
       authFlow: { status: 'success', intervalSeconds: 5, expiresAt: 0 },
-      selectedRepo: { owner: 'user', name: 'repo' },
+      settings: { repo: { owner: 'user', name: 'repo' }, paused: false },
     });
     await alarms.create(GITHUB_AUTH_ALARM_NAME, { when: 12345 });
 
@@ -266,7 +266,8 @@ describe('src/adapters/github/auth.ts & src/background/auth-flow.ts (GitHub Devi
     const data = await storage.get();
     expect(data['auth']).toBeUndefined();
     expect(data['authFlow']).toBeUndefined();
-    expect(data['selectedRepo']).toBeUndefined();
+    expect((data['settings'] as Record<string, unknown>)?.['repo']).toBeUndefined();
+    expect((data['settings'] as Record<string, unknown>)?.['paused']).toBe(false);
     expect(await alarms.get(GITHUB_AUTH_ALARM_NAME)).toBeUndefined();
   });
 

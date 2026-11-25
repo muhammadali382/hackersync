@@ -291,6 +291,6 @@ export async function logout(ctx: AuthFlowContext): Promise<void> {
     delete currentSettings['repo'];
     await ctx.storage.set({ settings: currentSettings });
   }
-  await ctx.storage.remove(['auth', 'authFlow', 'selectedRepo']);
+  await ctx.storage.remove(['auth', 'authFlow']);
   await ctx.alarms.clear(GITHUB_AUTH_ALARM_NAME);
 }

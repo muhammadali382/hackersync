@@ -109,16 +109,12 @@ export function createRouter(
           return responseErr(ErrorCode.NEEDS_AUTH, 'GitHub authentication required');
         }
         const settings = await getSettingsFromStorage(storage);
-        const selected = (await storage.get(['selectedRepo'])) as {
-          selectedRepo?: { owner: string; name: string; branch?: string };
-        };
         const payload =
           (message as { payload?: { owner?: string; repo?: string; branch?: string } })?.payload ||
           {};
-        const targetOwner = payload.owner || settings.repo?.owner || selected.selectedRepo?.owner;
-        const targetRepo = payload.repo || settings.repo?.name || selected.selectedRepo?.name;
-        const targetBranch =
-          payload.branch || settings.repo?.branch || selected.selectedRepo?.branch || 'main';
+        const targetOwner = payload.owner || settings.repo?.owner;
+        const targetRepo = payload.repo || settings.repo?.name;
+        const targetBranch = payload.branch || settings.repo?.branch || 'main';
 
         if (!targetOwner || !targetRepo) {
           return responseErr(ErrorCode.BAD_REQUEST, 'No repository selected for smoke push');
@@ -403,7 +399,6 @@ export function createRouter(
             ...currentSettings,
             repo: repoSetting,
           },
-          selectedRepo: repoSetting,
         });
         const data: SelectRepoResponseData = { ok: true, repo: verifyRes.value };
         return responseOk(data);
