@@ -103,6 +103,22 @@ export async function startAuthFlow(
 }
 
 export async function handleAuthAlarm(ctx: AuthFlowContext): Promise<void> {
+  const existingAuth = await getAuthState(ctx.storage);
+  if (existingAuth && existingAuth.token) {
+    await ctx.alarms.clear(GITHUB_AUTH_ALARM_NAME);
+    const flow = await getAuthFlowState(ctx.storage);
+    if (flow.deviceCode) {
+      await ctx.storage.set({
+        authFlow: {
+          status: 'idle',
+          intervalSeconds: 5,
+          expiresAt: 0,
+        },
+      });
+    }
+    return;
+  }
+
   const flow = await getAuthFlowState(ctx.storage);
 
   if (!flow.deviceCode || (flow.status !== 'pending' && flow.status !== 'slow_down')) {
@@ -173,6 +189,14 @@ export async function handleAuthAlarm(ctx: AuthFlowContext): Promise<void> {
   }
 
   if (pollRes.status === 'error') {
+    if (pollRes.code === ErrorCode.NETWORK) {
+      // Temporary network error during poll: reschedule next poll until expiry
+      await ctx.alarms.create(GITHUB_AUTH_ALARM_NAME, {
+        when: now + flow.intervalSeconds * 1000,
+      });
+      return;
+    }
+
     const termState: AuthFlowState = {
       status: 'error',
       intervalSeconds: flow.intervalSeconds,

@@ -362,4 +362,80 @@ describe('src/adapters/github/auth.ts & src/background/auth-flow.ts (GitHub Devi
     expect(auth?.verified).toBe(false);
     expect(auth?.username).toBeNull();
   });
+
+  it('reschedules polling on network drop during token poll until expiry (0.3)', async () => {
+    const currentTime = 1700000000000;
+    const clock = { now: () => currentTime };
+    const storage = new FakeStorage();
+    const alarms = new FakeAlarms();
+    const mock = createMockGitHub({ clock });
+
+    const ctx = { storage, alarms, clock, fetch: mock.fetch };
+
+    const startRes = await startAuthFlow(ctx, 'repo');
+    expect(startRes.ok).toBe(true);
+
+    // Inject network failure on the token poll endpoint
+    mock.inject.throwNextNetworkError('Connection reset');
+
+    await handleAuthAlarm(ctx);
+
+    // Flow must NOT be terminated on network drop; it must reschedule
+    const flow = await getAuthFlowState(storage);
+    expect(flow.status).toBe('pending');
+    expect(flow.deviceCode).toBeDefined();
+
+    // Alarm must be scheduled for next poll
+    const scheduledAlarm = await alarms.get(GITHUB_AUTH_ALARM_NAME);
+    expect(scheduledAlarm).toBeDefined();
+    expect(scheduledAlarm?.scheduledTime).toBe(currentTime + flow.intervalSeconds * 1000);
+  });
+
+  it('clears alarm and deviceCode without polling if auth already exists when alarm fires (0.3)', async () => {
+    const currentTime = 1700000000000;
+    const clock = { now: () => currentTime };
+    const storage = new FakeStorage();
+    const alarms = new FakeAlarms();
+
+    const fetchSpy = vi.fn();
+    const ctx = {
+      storage,
+      alarms,
+      clock,
+      fetch: fetchSpy as unknown as typeof globalThis.fetch,
+    };
+
+    // Pre-populate storage with existing auth and a pending authFlow
+    await storage.set({
+      auth: {
+        token: 'gho_existing_token',
+        username: 'octocat',
+        scope: 'repo',
+        tokenType: 'bearer',
+        verified: true,
+      },
+      authFlow: {
+        status: 'pending',
+        deviceCode: 'dev-code-123',
+        userCode: 'USER-123',
+        verificationUri: 'https://github.com/login/device',
+        intervalSeconds: 5,
+        expiresAt: currentTime + 900 * 1000,
+      },
+    });
+    await alarms.create(GITHUB_AUTH_ALARM_NAME, { when: currentTime + 5000 });
+
+    await handleAuthAlarm(ctx);
+
+    // Fetch should never be called
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // Alarm must be cleared
+    expect(await alarms.get(GITHUB_AUTH_ALARM_NAME)).toBeUndefined();
+
+    // Stored deviceCode must be cleared and flow set to idle
+    const flow = await getAuthFlowState(storage);
+    expect(flow.status).toBe('idle');
+    expect(flow.deviceCode).toBeUndefined();
+  });
 });
