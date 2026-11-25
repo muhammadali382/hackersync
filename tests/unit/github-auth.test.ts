@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { startDeviceFlow, pollDeviceFlow } from '../../src/adapters/github/auth.ts';
 import {
   startAuthFlow,
