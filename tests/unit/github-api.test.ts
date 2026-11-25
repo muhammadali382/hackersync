@@ -3,6 +3,11 @@ import { createGitHubClient } from '../../src/adapters/github/api.ts';
 import { ErrorCode } from '../../src/shared/errors.ts';
 import { createLogger } from '../../src/shared/logger.ts';
 import type { LogEntry } from '../../src/shared/logger.ts';
+import {
+  EmptyBodySchema,
+  UserResponseSchema,
+  RepoResponseSchema,
+} from '../../src/adapters/github/schemas.ts';
 
 describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
   const FAKE_TOKEN = 'ghp_' + 'SUPER_SECRET_TOKEN_1234567890abcdef';
@@ -27,7 +32,7 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
       tokenProvider: () => FAKE_TOKEN,
     });
 
-    const res = await client.get<{ login: string }>('/user');
+    const res = await client.get('/user', undefined, UserResponseSchema);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
 
@@ -51,7 +56,11 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
       tokenProvider: () => FAKE_TOKEN,
     });
 
-    const res = await client.request('/repos/octocat/hello/subscription', { method: 'DELETE' });
+    const res = await client.request(
+      '/repos/octocat/hello/subscription',
+      { method: 'DELETE' },
+      EmptyBodySchema
+    );
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.value).toBeUndefined();
@@ -71,9 +80,9 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
       tokenProvider: () => FAKE_TOKEN,
     });
 
-    await client.post('/test-post', { foo: 'bar' });
-    await client.patch('/test-patch', { patch: 1 });
-    await client.put('/test-put', { put: true });
+    await client.post('/test-post', { foo: 'bar' }, undefined, EmptyBodySchema);
+    await client.patch('/test-patch', { patch: 1 }, undefined, EmptyBodySchema);
+    await client.put('/test-put', { put: true }, undefined, EmptyBodySchema);
 
     expect(bodies[0]).toBe(JSON.stringify({ foo: 'bar' }));
     expect(bodies[1]).toBe(JSON.stringify({ patch: 1 }));
@@ -95,7 +104,7 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
       tokenProvider: () => FAKE_TOKEN,
     });
 
-    const res = await client.get('/user');
+    const res = await client.get('/user', undefined, UserResponseSchema);
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.error.code).toBe(ErrorCode.NEEDS_AUTH);
@@ -123,7 +132,7 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
       tokenProvider: () => FAKE_TOKEN,
     });
 
-    const res = await client.get('/user');
+    const res = await client.get('/user', undefined, UserResponseSchema);
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.error.code).toBe(ErrorCode.RATE_LIMITED);
@@ -150,7 +159,7 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
       tokenProvider: () => FAKE_TOKEN,
     });
 
-    const res = await client.get('/user');
+    const res = await client.get('/user', undefined, UserResponseSchema);
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.error.code).toBe(ErrorCode.RATE_LIMITED);
@@ -178,7 +187,7 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
       tokenProvider: () => FAKE_TOKEN,
     });
 
-    const res = await client.get('/some-forbidden-resource');
+    const res = await client.get('/some-forbidden-resource', undefined, EmptyBodySchema);
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.error.code).toBe(ErrorCode.FORBIDDEN);
@@ -205,7 +214,7 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
       tokenProvider: () => FAKE_TOKEN,
     });
 
-    const res = await client.get('/user');
+    const res = await client.get('/user', undefined, UserResponseSchema);
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.error.code).toBe(ErrorCode.RATE_LIMITED);
@@ -232,7 +241,7 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
       tokenProvider: () => FAKE_TOKEN,
     });
 
-    const res = await client.get('/user');
+    const res = await client.get('/user', undefined, UserResponseSchema);
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.error.code).toBe(ErrorCode.RATE_LIMITED);
@@ -255,7 +264,7 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
       tokenProvider: () => FAKE_TOKEN,
     });
 
-    const res = await client.get('/some-forbidden-resource');
+    const res = await client.get('/some-forbidden-resource', undefined, EmptyBodySchema);
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.error.code).toBe(ErrorCode.FORBIDDEN);
@@ -274,7 +283,7 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
       tokenProvider: () => FAKE_TOKEN,
     });
 
-    const res = await client.get('https://evil.com/steal-token');
+    const res = await client.get('https://evil.com/steal-token', undefined, EmptyBodySchema);
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.error.code).toBe(ErrorCode.UNKNOWN);
@@ -297,7 +306,7 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
       tokenProvider: () => FAKE_TOKEN,
     });
 
-    const res = await client.get<{ login: string }>('https://api.github.com/user');
+    const res = await client.get('https://api.github.com/user', undefined, UserResponseSchema);
     expect(res.ok).toBe(true);
     expect(mockFetch).toHaveBeenCalledTimes(1);
     expect(capturedUrl).toBe('https://api.github.com/user');
@@ -319,7 +328,7 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
       tokenProvider: () => FAKE_TOKEN,
     });
 
-    const res = await client.get('/repos/octocat/nonexistent');
+    const res = await client.get('/repos/octocat/nonexistent', undefined, EmptyBodySchema);
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.error.code).toBe(ErrorCode.REPO_MISSING);
@@ -342,8 +351,18 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
       tokenProvider: () => FAKE_TOKEN,
     });
 
-    const res409 = await client409.patch('/repos/octocat/repo/git/refs/heads/main');
-    const res422 = await client422.patch('/repos/octocat/repo/git/refs/heads/main');
+    const res409 = await client409.patch(
+      '/repos/octocat/repo/git/refs/heads/main',
+      undefined,
+      undefined,
+      EmptyBodySchema
+    );
+    const res422 = await client422.patch(
+      '/repos/octocat/repo/git/refs/heads/main',
+      undefined,
+      undefined,
+      EmptyBodySchema
+    );
 
     expect(res409.ok).toBe(false);
     if (!res409.ok) {
@@ -378,14 +397,19 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
       tokenProvider: () => FAKE_TOKEN,
     });
 
-    const res422 = await client422.post('/user/repos', { name: 'existing-repo' });
+    const res422 = await client422.post(
+      '/user/repos',
+      { name: 'existing-repo' },
+      undefined,
+      RepoResponseSchema
+    );
     expect(res422.ok).toBe(false);
     if (!res422.ok) {
       expect(res422.error.code).toBe(ErrorCode.VALIDATION_FAILED);
       expect(res422.error.status).toBe(422);
     }
 
-    const res409 = await client409.get('/user/orgs');
+    const res409 = await client409.get('/user/orgs', undefined, EmptyBodySchema);
     expect(res409.ok).toBe(false);
     if (!res409.ok) {
       expect(res409.error.code).toBe(ErrorCode.UNKNOWN);
@@ -433,7 +457,7 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
       tokenProvider: () => FAKE_TOKEN,
     });
 
-    const res = await client.get('/user');
+    const res = await client.get('/user', undefined, UserResponseSchema);
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.error.code).toBe(ErrorCode.ADAPTER_SCHEMA_MISMATCH);
@@ -458,8 +482,8 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
       tokenProvider: () => FAKE_TOKEN,
     });
 
-    const res500 = await client500.get('/user');
-    const resNetwork = await clientNetwork.get('/user');
+    const res500 = await client500.get('/user', undefined, UserResponseSchema);
+    const resNetwork = await clientNetwork.get('/user', undefined, UserResponseSchema);
 
     expect(res500.ok).toBe(false);
     if (!res500.ok) {
@@ -497,7 +521,7 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
         tokenProvider: () => FAKE_TOKEN,
       });
 
-      const res = await client.get('/test');
+      const res = await client.get('/test', undefined, EmptyBodySchema);
       expect(res.ok).toBe(false);
       if (!res.ok) {
         // Assert token is not in any error property
@@ -522,7 +546,7 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
       clock: fixedClock,
       tokenProvider: () => FAKE_TOKEN,
     });
-    const resThrow = await clientThrow.get('/test');
+    const resThrow = await clientThrow.get('/test', undefined, EmptyBodySchema);
     expect(resThrow.ok).toBe(false);
     if (!resThrow.ok) {
       const serialized = JSON.stringify(resThrow.error);

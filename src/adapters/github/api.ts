@@ -37,31 +37,31 @@ export interface GitHubClientOptions {
 export interface GitHubClient {
   request<T>(
     pathOrUrl: string,
-    init?: RequestInit,
-    schema?: z.ZodType<T>
+    init: RequestInit | undefined,
+    schema: z.ZodType<T>
   ): Promise<Result<T, GitHubError>>;
   get<T>(
     pathOrUrl: string,
-    init?: RequestInit,
-    schema?: z.ZodType<T>
+    init: RequestInit | undefined,
+    schema: z.ZodType<T>
   ): Promise<Result<T, GitHubError>>;
   post<T>(
     pathOrUrl: string,
-    body?: unknown,
-    init?: RequestInit,
-    schema?: z.ZodType<T>
+    body: unknown,
+    init: RequestInit | undefined,
+    schema: z.ZodType<T>
   ): Promise<Result<T, GitHubError>>;
   patch<T>(
     pathOrUrl: string,
-    body?: unknown,
-    init?: RequestInit,
-    schema?: z.ZodType<T>
+    body: unknown,
+    init: RequestInit | undefined,
+    schema: z.ZodType<T>
   ): Promise<Result<T, GitHubError>>;
   put<T>(
     pathOrUrl: string,
-    body?: unknown,
-    init?: RequestInit,
-    schema?: z.ZodType<T>
+    body: unknown,
+    init: RequestInit | undefined,
+    schema: z.ZodType<T>
   ): Promise<Result<T, GitHubError>>;
 }
 
@@ -128,8 +128,8 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
 
   async function request<T>(
     pathOrUrl: string,
-    init?: RequestInit,
-    schema?: z.ZodType<T>
+    init: RequestInit | undefined,
+    schema: z.ZodType<T>
   ): Promise<Result<T, GitHubError>> {
     let finalUrl: string;
     let baseOrigin: string;
@@ -206,7 +206,19 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
 
     if (res.ok) {
       if (res.status === 204) {
-        return ok(undefined as unknown as T);
+        const parsedEmpty = schema.safeParse(undefined);
+        if (!parsedEmpty.success) {
+          const fieldPaths = parsedEmpty.error.issues
+            .map((issue) => (issue.path.length > 0 ? issue.path.join('.') : 'root'))
+            .join(', ');
+          return err({
+            code: ErrorCode.ADAPTER_SCHEMA_MISMATCH,
+            status: res.status,
+            message: `GitHub response failed schema validation at: ${fieldPaths}`,
+            detail: fieldPaths,
+          });
+        }
+        return ok(parsedEmpty.data);
       }
       let rawData: unknown;
       try {
@@ -220,23 +232,19 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
         });
       }
 
-      if (schema) {
-        const parsed = schema.safeParse(rawData);
-        if (!parsed.success) {
-          const fieldPaths = parsed.error.issues
-            .map((issue) => (issue.path.length > 0 ? issue.path.join('.') : 'root'))
-            .join(', ');
-          return err({
-            code: ErrorCode.ADAPTER_SCHEMA_MISMATCH,
-            status: res.status,
-            message: `GitHub response failed schema validation at: ${fieldPaths}`,
-            detail: fieldPaths,
-          });
-        }
-        return ok(parsed.data);
+      const parsed = schema.safeParse(rawData);
+      if (!parsed.success) {
+        const fieldPaths = parsed.error.issues
+          .map((issue) => (issue.path.length > 0 ? issue.path.join('.') : 'root'))
+          .join(', ');
+        return err({
+          code: ErrorCode.ADAPTER_SCHEMA_MISMATCH,
+          status: res.status,
+          message: `GitHub response failed schema validation at: ${fieldPaths}`,
+          detail: fieldPaths,
+        });
       }
-
-      return ok(rawData as T);
+      return ok(parsed.data);
     }
 
     // Handle error responses without exposing raw bodies or credentials
@@ -320,10 +328,10 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
 
   return {
     request,
-    get<T>(pathOrUrl: string, init?: RequestInit, schema?: z.ZodType<T>) {
+    get<T>(pathOrUrl: string, init: RequestInit | undefined, schema: z.ZodType<T>) {
       return request<T>(pathOrUrl, { ...init, method: 'GET' }, schema);
     },
-    post<T>(pathOrUrl: string, body?: unknown, init?: RequestInit, schema?: z.ZodType<T>) {
+    post<T>(pathOrUrl: string, body: unknown, init: RequestInit | undefined, schema: z.ZodType<T>) {
       return request<T>(
         pathOrUrl,
         {
@@ -338,7 +346,12 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
         schema
       );
     },
-    patch<T>(pathOrUrl: string, body?: unknown, init?: RequestInit, schema?: z.ZodType<T>) {
+    patch<T>(
+      pathOrUrl: string,
+      body: unknown,
+      init: RequestInit | undefined,
+      schema: z.ZodType<T>
+    ) {
       return request<T>(
         pathOrUrl,
         {
@@ -353,7 +366,7 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
         schema
       );
     },
-    put<T>(pathOrUrl: string, body?: unknown, init?: RequestInit, schema?: z.ZodType<T>) {
+    put<T>(pathOrUrl: string, body: unknown, init: RequestInit | undefined, schema: z.ZodType<T>) {
       return request<T>(
         pathOrUrl,
         {
