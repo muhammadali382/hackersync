@@ -5,3 +5,4 @@ export * from './FakeMessaging.ts';
 export * from './FakeBadge.ts';
 export * from './FakeClock.ts';
 export * from './FakeRandom.ts';
+export * from './FakeWebRequest.ts';
