@@ -11,7 +11,7 @@
     "build": "vite build",
     "build:dev": "HACKERSYNC_DEV=1 vite build",
     "ext:lint": "web-ext lint --source-dir dist",
-    "ext:build": "web-ext build --source-dir dist --overwrite-dest",
+    "ext:build": "npm run build && node scripts/assert-prod-dist.mjs && web-ext build --source-dir dist --overwrite-dest",
     "ext:run": "web-ext run --source-dir dist",
     "verify": "node scripts/verify-all.mjs"
   },

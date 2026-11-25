@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { build } from 'vite';
 import { hasTopLevelModuleSyntax } from '../helpers/module-syntax.ts';
+import { assertProdDist } from '../../scripts/assert-prod-dist.mjs';
 
 describe('Vite Multi-Entry Build Output Invariants', () => {
   const distDir = path.resolve(process.cwd(), 'dist');
@@ -142,5 +143,37 @@ describe('Vite Multi-Entry Build Output Invariants', () => {
     }
 
     scanDirForDevStrings(distDir);
+  });
+
+  it('asserts that production dist contains no DEV_BUILD marker and passes assertProdDist (0.6)', () => {
+    // 1. Marker must not exist in clean production build
+    const devBuildMarker = path.join(distDir, 'DEV_BUILD');
+    expect(fs.existsSync(devBuildMarker)).toBe(false);
+
+    // 2. Manifest name must not contain (DEV)
+    const manifest = JSON.parse(fs.readFileSync(path.join(distDir, 'manifest.json'), 'utf-8'));
+    expect(manifest.name).toBe('HackerSync');
+
+    // 3. assertProdDist passes
+    const prodCheck = assertProdDist(distDir);
+    expect(prodCheck.valid).toBe(true);
+    expect(prodCheck.errors).toHaveLength(0);
+
+    // 4. Test failure cases in a synthetic dir
+    const tmpDir = path.resolve(distDir, '../node_modules/.tmp-assert-test');
+    fs.mkdirSync(tmpDir, { recursive: true });
+    try {
+      fs.writeFileSync(path.join(tmpDir, 'DEV_BUILD'), 'DEV\n', 'utf-8');
+      fs.writeFileSync(
+        path.join(tmpDir, 'manifest.json'),
+        JSON.stringify({ name: 'HackerSync (DEV)' }),
+        'utf-8'
+      );
+      const devCheck = assertProdDist(tmpDir);
+      expect(devCheck.valid).toBe(false);
+      expect(devCheck.errors.length).toBeGreaterThanOrEqual(2);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

@@ -6,8 +6,15 @@ describe('Manifest Invariants (MV2)', () => {
 
   it('declares MV2 with non-persistent background script', () => {
     expect(manifest.manifest_version).toBe(2);
+    expect(manifest.name).toBe('HackerSync');
     expect(manifest.background.persistent).toBe(false);
     expect(manifest.background.scripts).toEqual(['background.js']);
+  });
+
+  it('names extension HackerSync (DEV) in dev mode and HackerSync in prod (0.6)', () => {
+    expect(generateManifest({ isDev: true }).name).toBe('HackerSync (DEV)');
+    expect(generateManifest({ isDev: false }).name).toBe('HackerSync');
+    expect(generateManifest().name).toBe('HackerSync');
   });
 
   it('matches the exact allowed permissions list', () => {
