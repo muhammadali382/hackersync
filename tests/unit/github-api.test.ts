@@ -89,6 +89,40 @@ describe('src/adapters/github/api.ts (GitHub REST API Client)', () => {
     expect(bodies[2]).toBe(JSON.stringify({ put: true }));
   });
 
+  it('returns NEEDS_AUTH without calling fetch when token is null, empty, or expired (0.2)', async () => {
+    const mockFetch = vi.fn(
+      async () => new Response(JSON.stringify({ ok: true }), { status: 200 })
+    );
+
+    // Null token (e.g. unauthenticated or expired auth)
+    const clientNull = createGitHubClient({
+      fetch: mockFetch as unknown as typeof globalThis.fetch,
+      clock: fixedClock,
+      tokenProvider: () => null,
+    });
+
+    const resNull = await clientNull.get('/user', undefined, UserResponseSchema);
+    expect(resNull.ok).toBe(false);
+    if (!resNull.ok) {
+      expect(resNull.error.code).toBe(ErrorCode.NEEDS_AUTH);
+    }
+    expect(mockFetch).not.toHaveBeenCalled();
+
+    // Empty/whitespace string token
+    const clientEmpty = createGitHubClient({
+      fetch: mockFetch as unknown as typeof globalThis.fetch,
+      clock: fixedClock,
+      tokenProvider: () => '   ',
+    });
+
+    const resEmpty = await clientEmpty.get('/user', undefined, UserResponseSchema);
+    expect(resEmpty.ok).toBe(false);
+    if (!resEmpty.ok) {
+      expect(resEmpty.error.code).toBe(ErrorCode.NEEDS_AUTH);
+    }
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
   it('maps 401 to NEEDS_AUTH', async () => {
     const mockFetch = vi.fn(
       async () =>

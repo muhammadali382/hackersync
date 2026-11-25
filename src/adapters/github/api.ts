@@ -172,6 +172,13 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
       });
     }
 
+    if (!token || token.trim() === '') {
+      return err({
+        code: ErrorCode.NEEDS_AUTH,
+        message: 'GitHub authentication token is missing or expired',
+      });
+    }
+
     const headers = new Headers(init?.headers);
     if (!headers.has('Accept')) {
       headers.set('Accept', 'application/vnd.github+json');
@@ -179,9 +186,7 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
     if (!headers.has('X-GitHub-Api-Version')) {
       headers.set('X-GitHub-Api-Version', '2022-11-28');
     }
-    if (token) {
-      headers.set('Authorization', `Bearer ${token}`);
-    }
+    headers.set('Authorization', `Bearer ${token}`);
 
     const timeoutSignal = AbortSignal.timeout(TIMEOUT_MS);
     const combinedSignal = init?.signal
