@@ -7,7 +7,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 | Field | Value |
 |-------|-------|
 | Current phase | P3 — HackerRank adapter |
-| Current task | P3-T7 — Assessment guard classification + fail-closed tests (P3-T6 done) |
+| Current task | P3-T8 — Mock HackerRank server for e2e & integration tests (P3-T7 done) |
 | Last updated | 2026-11-25 |
 | Overall | P0 verified; P1 & P2 implementation done (Round 0 fixes green: 324 passed / 1 skipped in clean archive, 325/325 with private/); P3 in progress; manual Firefox smoke checks deferred per owner |
 | Blockers | none |
@@ -80,7 +80,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 - [x] P3-T4 Fallback detection by polling submissions list *(evidence: `findFallbackSubmission` and `pollFallbackSubmission` in `src/adapters/hackerrank/detect.ts` matching submissions within timestamp window excluding prior IDs, handling epoch seconds & ISO timestamps, bounded retries/total cap via injected `clock`/`wait`, immediate abort on `NEEDS_HR_LOGIN`/`ADAPTER_SCHEMA_MISMATCH`; 4 fallback tests in `tests/unit/hackerrank-detect.test.ts` + typecheck + lint passing)*
 - [x] P3-T5 Verdict polling with backoff and total cap *(evidence: `src/adapters/hackerrank/verdict.ts` implementing `classifySubmissionVerdict` strictly requiring `status === 'Accepted' && solved === 1`, `computeVerdictPollDelayMs` with exponential backoff + jitter + minimum floor + `Retry-After` honoring + remaining deadline cap, `probeSubmissionVerdict`, and bounded `pollVerdict`; 12 unit & fixture-variant tests in `tests/unit/hackerrank-verdict.test.ts` + typecheck + lint passing)*
 - [x] P3-T6 `normalize.ts` → core domain types; language map from real ids *(evidence: normalized domain types added in `src/shared/domain.ts`; real fixture-observed HackerRank language IDs (`pypy`, `kotlin`, `php`, `perl`, `haskell`, `clojure`, `scala`, `lua`, `erlang`, `objectivec`, `cobol`) and allowed extensions added to `src/core/languages.ts` with updated `tests/unit/languages.test.ts` and `tests/unit/pathing.test.ts`; `normalizeSubmission`, `normalizeChallenge`, `normalizeSubmissionSummary` implemented in `src/adapters/hackerrank/normalize.ts` with 5 fixture tests in `tests/unit/hackerrank-normalize.test.ts` + pathing + import-boundaries + typecheck + lint passing)*
-- [ ] P3-T7 Assessment guard classification + fail-closed tests
+- [x] P3-T7 Assessment guard classification + fail-closed tests *(evidence: `src/adapters/hackerrank/guard.ts` implementing `classifyHackerRankUrl`, `classifySubmissionContext`, `classifyListItemContext`, and `evaluateAssessmentGuard` enforcing fail-closed `SKIPPED_ASSESSMENT` on non-master contests, non-null company/company_id, custom/is_custom flags, missing fields, and unclassifiable URLs; 26 fail-closed tests in `tests/unit/hackerrank-guard.test.ts` + typecheck + lint passing)*
 - [ ] P3-T8 Mock HackerRank server for e2e
 - [ ] P3-T9 Manual smoke: real accepted submission detected and normalized (no push yet; includes manual check that HackerRank page behaves normally during a real submission)
 - [ ] **P3 gate verified**
