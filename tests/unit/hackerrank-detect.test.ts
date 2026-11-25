@@ -5,9 +5,13 @@ import * as zlib from 'node:zlib';
 import { FakeClock, FakeWebRequest } from '../fakes/index.ts';
 import {
   attachSubmissionDetector,
+  findFallbackSubmission,
+  pollFallbackSubmission,
   type DetectedSubmission,
   type FallbackSubmissionHint,
 } from '../../src/adapters/hackerrank/detect.ts';
+import { createHackerRankClient } from '../../src/adapters/hackerrank/client.ts';
+import { ErrorCode } from '../../src/shared/errors.ts';
 import { createLogger, type LogEntry } from '../../src/shared/logger.ts';
 
 function loadSubmitFixtureBytes(): Uint8Array {
@@ -258,5 +262,163 @@ describe('HackerRank Submission Detector (P3-T3: webRequest + filterResponseData
 
     detector.dispose();
     expect(detector.getEphemeralCsrfToken()).toBeNull();
+  });
+});
+
+describe('HackerRank Fallback Detection via Submissions List Polling (P3-T4)', () => {
+  function loadListFixture(): { models: Array<Record<string, unknown>>; total: number } {
+    const fullPath = path.resolve(process.cwd(), 'tests/fixtures/hackerrank/submissions-list.json');
+    const raw = JSON.parse(fs.readFileSync(fullPath, 'utf-8')) as {
+      response: { body: { models: Array<Record<string, unknown>>; total: number } };
+    };
+    return raw.response.body;
+  }
+
+  it('finds latest matching submission in timestamp window excluding prior IDs', async () => {
+    const listBody = loadListFixture();
+    // Fixture models: 486422465 (created_at: 1793501533), 486422462 (1793501520), 486422449 (1793501495)
+    const mockFetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify(listBody), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+    );
+    const clock = new FakeClock(1793501534 * 1000);
+    const client = createHackerRankClient({
+      fetch: mockFetch as unknown as typeof globalThis.fetch,
+      clock,
+    });
+
+    const res = await findFallbackSubmission(client, {
+      contestSlug: 'master',
+      slug: 'py-hello-world',
+      submittedAtMs: 1793501533 * 1000,
+      excludeIds: new Set([486422462, 486422449]),
+    });
+
+    expect(res.ok).toBe(true);
+    if (res.ok && res.value.found) {
+      expect(res.value.candidate.submissionId).toBe(486422465);
+      expect(res.value.candidate.contestSlug).toBe('master');
+      expect(res.value.candidate.slug).toBe('py-hello-world');
+    } else {
+      throw new Error('Expected fallback candidate to be found');
+    }
+  });
+
+  it('polls multiple attempts until the new submission appears in list', async () => {
+    const baseList = loadListFixture();
+    const olderOnly = {
+      models: baseList.models.slice(1), // excludes 486422465 initially
+      total: 2,
+    };
+
+    let call = 0;
+    const mockFetch = vi.fn(async () => {
+      call++;
+      const payload = call < 3 ? olderOnly : baseList;
+      return new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+
+    let nowMs = 1793501532 * 1000;
+    const clock = { now: () => nowMs };
+    const waits: number[] = [];
+
+    const client = createHackerRankClient({
+      fetch: mockFetch as unknown as typeof globalThis.fetch,
+      clock,
+    });
+
+    const res = await pollFallbackSubmission({
+      client,
+      clock,
+      wait: async (ms) => {
+        waits.push(ms);
+        nowMs += ms;
+      },
+      contestSlug: 'master',
+      slug: 'py-hello-world',
+      submittedAtMs: 1793501532 * 1000,
+      excludeIds: new Set([486422462, 486422449]),
+      maxAttempts: 5,
+      intervalMs: 1500,
+    });
+
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.value.found).toBe(true);
+      if (res.value.found) {
+        expect(res.value.candidate.submissionId).toBe(486422465);
+      }
+    }
+    expect(call).toBe(3);
+    expect(waits).toEqual([1500, 1500]);
+  });
+
+  it('returns found: false cleanly when maxAttempts is exhausted without a match', async () => {
+    const emptyList = { models: [], total: 0 };
+    const mockFetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify(emptyList), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+    );
+
+    let nowMs = 1793501532 * 1000;
+    const clock = { now: () => nowMs };
+    const client = createHackerRankClient({
+      fetch: mockFetch as unknown as typeof globalThis.fetch,
+      clock,
+    });
+
+    const res = await pollFallbackSubmission({
+      client,
+      clock,
+      wait: async (ms) => {
+        nowMs += ms;
+      },
+      contestSlug: 'master',
+      slug: 'py-hello-world',
+      submittedAtMs: nowMs,
+      maxAttempts: 3,
+      intervalMs: 1000,
+    });
+
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.value.found).toBe(false);
+    }
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('aborts immediately on NEEDS_HR_LOGIN (401) or ADAPTER_SCHEMA_MISMATCH', async () => {
+    const mockFetch401 = vi.fn(async () => new Response('Unauthorized', { status: 401 }));
+    const clock = new FakeClock(1793501532 * 1000);
+    const client = createHackerRankClient({
+      fetch: mockFetch401 as unknown as typeof globalThis.fetch,
+      clock,
+    });
+
+    const res = await pollFallbackSubmission({
+      client,
+      clock,
+      wait: async () => {},
+      contestSlug: 'master',
+      slug: 'py-hello-world',
+      submittedAtMs: clock.now(),
+      maxAttempts: 5,
+      intervalMs: 1000,
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error.code).toBe(ErrorCode.NEEDS_HR_LOGIN);
+    }
+    expect(mockFetch401).toHaveBeenCalledTimes(1);
   });
 });
