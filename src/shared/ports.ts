@@ -135,3 +135,46 @@ export interface Committer {
     defaultBranch?: string | undefined;
   }): Promise<Result<void, ErrorCode>>;
 }
+
+// ----------------------------------------------------------------------------
+// WebRequest Port (Observe & Pass-Through Filtering)
+// ----------------------------------------------------------------------------
+
+export interface HttpHeaderPort {
+  name: string;
+  value?: string | undefined;
+}
+
+export interface WebRequestDetails {
+  requestId: string;
+  url: string;
+  method: string;
+  timeStamp: number;
+  requestHeaders?: HttpHeaderPort[] | undefined;
+}
+
+export interface StreamFilterDataEvent {
+  data: ArrayBuffer;
+}
+
+export interface StreamFilterPort {
+  ondata: ((event: StreamFilterDataEvent) => void) | null;
+  onstop: (() => void) | null;
+  onerror: ((event?: unknown) => void) | null;
+  write(data: ArrayBuffer | Uint8Array): void;
+  close(): void;
+  disconnect(): void;
+}
+
+export type BeforeRequestListener = (details: WebRequestDetails) => void;
+export type BeforeSendHeadersListener = (details: WebRequestDetails) => void;
+
+export interface WebRequestPort {
+  onBeforeRequest(urls: string[], listener: BeforeRequestListener, blocking?: boolean): () => void;
+  onBeforeSendHeaders(
+    urls: string[],
+    listener: BeforeSendHeadersListener,
+    extraInfoSpec?: string[]
+  ): () => void;
+  filterResponseData(requestId: string): StreamFilterPort | null;
+}

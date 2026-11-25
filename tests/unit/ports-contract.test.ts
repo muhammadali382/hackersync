@@ -20,6 +20,7 @@ import { WebExtMessaging } from '../../src/platform/messaging.ts';
 import { WebExtBadge } from '../../src/platform/badge.ts';
 import { SystemClock } from '../../src/platform/clock.ts';
 import { SystemRandom } from '../../src/platform/random.ts';
+import { WebExtWebRequest } from '../../src/platform/webRequest.ts';
 
 // Fakes
 import {
@@ -30,6 +31,7 @@ import {
   FakeNotifications,
   FakeRandom,
   FakeStorage,
+  FakeWebRequest,
 } from '../fakes/index.ts';
 
 // ============================================================================
@@ -851,6 +853,101 @@ describe.each([
     const id1 = rng.randomId();
     const id2 = rng.randomId();
     expect(id1).not.toBe(id2);
+  });
+});
+
+// ============================================================================
+// 7b. WebRequestPort Contract Tests
+// ============================================================================
+
+describe.each([
+  {
+    name: 'FakeWebRequest',
+    setup: () => {
+      const fake = new FakeWebRequest();
+      return {
+        port: fake,
+        dispatchBeforeRequest: (url: string, method: string) =>
+          fake.triggerBeforeRequest({ requestId: 'req-1', url, method, timeStamp: 1000 }),
+        cleanup: () => {},
+      };
+    },
+  },
+  {
+    name: 'WebExtWebRequest',
+    setup: () => {
+      const beforeReqListeners = new Set<(details: any) => any>();
+      const sendHdrListeners = new Set<(details: any) => any>();
+      const rawFilter = {
+        ondata: null as any,
+        onstop: null as any,
+        onerror: null as any,
+        write: vi.fn(),
+        close: vi.fn(),
+        disconnect: vi.fn(),
+      };
+      const browserStub = {
+        webRequest: {
+          onBeforeRequest: {
+            addListener: vi.fn((cb: any) => beforeReqListeners.add(cb)),
+            removeListener: vi.fn((cb: any) => beforeReqListeners.delete(cb)),
+          },
+          onBeforeSendHeaders: {
+            addListener: vi.fn((cb: any) => sendHdrListeners.add(cb)),
+            removeListener: vi.fn((cb: any) => sendHdrListeners.delete(cb)),
+          },
+          filterResponseData: vi.fn(() => rawFilter),
+        },
+      };
+      (globalThis as any).browser = browserStub;
+      return {
+        port: new WebExtWebRequest(),
+        dispatchBeforeRequest: (url: string, method: string) => {
+          for (const cb of beforeReqListeners) {
+            cb({ requestId: 'req-1', url, method, timeStamp: 1000 });
+          }
+        },
+        cleanup: () => {
+          delete (globalThis as any).browser;
+        },
+      };
+    },
+  },
+])('WebRequestPort Contract: $name', ({ setup }) => {
+  it('registers, triggers, unsubscribes listeners and obtains a StreamFilter', () => {
+    const { port, dispatchBeforeRequest, cleanup } = setup();
+    try {
+      const seen: string[] = [];
+      const unsub = port.onBeforeRequest(
+        ['https://www.hackerrank.com/rest/contests/*/challenges/*/submissions*'],
+        (details) => {
+          seen.push(`${details.method} ${details.requestId}`);
+        },
+        true
+      );
+      const unsubHdr = port.onBeforeSendHeaders(['https://www.hackerrank.com/rest/*'], () => {}, [
+        'requestHeaders',
+      ]);
+
+      dispatchBeforeRequest(
+        'https://www.hackerrank.com/rest/contests/master/challenges/py-hello-world/submissions',
+        'POST'
+      );
+      expect(seen).toEqual(['POST req-1']);
+
+      const filter = port.filterResponseData('req-1');
+      expect(filter).not.toBeNull();
+
+      unsub();
+      unsubHdr();
+      dispatchBeforeRequest(
+        'https://www.hackerrank.com/rest/contests/master/challenges/py-hello-world/submissions',
+        'POST'
+      );
+      expect(seen).toHaveLength(1);
+    } finally {
+      cleanup();
+    }
   });
 });
 
