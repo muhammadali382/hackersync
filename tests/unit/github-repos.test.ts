@@ -3,6 +3,7 @@ import { createGitHubClient } from '../../src/adapters/github/api.ts';
 import { listRepos, createRepo, verifyRepo } from '../../src/adapters/github/repos.ts';
 import { createMockGitHub } from '../mocks/github/index.ts';
 import { ErrorCode } from '../../src/shared/errors.ts';
+import { RepoResponseSchema, ContentResponseSchema } from '../../src/adapters/github/schemas.ts';
 
 describe('src/adapters/github/repos.ts (GitHub Repo Operations)', () => {
   const clock = { now: () => 1700000000000 };
@@ -16,8 +17,18 @@ describe('src/adapters/github/repos.ts (GitHub Repo Operations)', () => {
     });
 
     // Create 2 repos in mock
-    await client.post('/user/repos', { name: 'repo-one', private: true });
-    await client.post('/user/repos', { name: 'repo-two', private: false });
+    await client.post(
+      '/user/repos',
+      { name: 'repo-one', private: true },
+      undefined,
+      RepoResponseSchema
+    );
+    await client.post(
+      '/user/repos',
+      { name: 'repo-two', private: false },
+      undefined,
+      RepoResponseSchema
+    );
 
     const res = await listRepos(client);
     expect(res.ok).toBe(true);
@@ -64,10 +75,15 @@ describe('src/adapters/github/repos.ts (GitHub Repo Operations)', () => {
 
     // Create and seed a commit
     await createRepo(client, { name: 'active-repo' });
-    await client.put('/repos/octocat/active-repo/contents/README.md', {
-      message: 'Initial commit',
-      content: Buffer.from('# Active Repo').toString('base64'),
-    });
+    await client.put(
+      '/repos/octocat/active-repo/contents/README.md',
+      {
+        message: 'Initial commit',
+        content: Buffer.from('# Active Repo').toString('base64'),
+      },
+      undefined,
+      ContentResponseSchema
+    );
 
     const res = await verifyRepo(client, 'octocat', 'active-repo');
     expect(res.ok).toBe(true);

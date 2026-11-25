@@ -10,11 +10,21 @@
  * - Unowned directory collision protection (OWNERSHIP_MARKER checked on existing READMEs)
  */
 
+import '../../shared/zod-config.ts';
 import { type Result, ok, err } from '../../shared/result.ts';
 import { ErrorCode } from '../../shared/errors.ts';
 import type { Committer, CommitParams, CommitResult } from '../../shared/ports.ts';
 import { assertAllowedPath, OWNERSHIP_MARKER } from '../../core/pathing.ts';
 import type { GitHubClient } from './api.ts';
+import {
+  RefResponseSchema,
+  CommitResponseSchema,
+  TreeResponseSchema,
+  ContentResponseSchema,
+  FolderContentResponseSchema,
+  CreateUpdateFileResponseSchema,
+  EmptyBodySchema,
+} from './schemas.ts';
 
 function toBase64(text: string): string {
   if (typeof globalThis.Buffer !== 'undefined') {
@@ -51,25 +61,6 @@ function encodePathSegments(path: string): string {
 
 export const MAX_REF_CONFLICT_RETRIES = 3;
 
-interface RawRefResponse {
-  object?: { sha?: string };
-}
-
-interface RawCommitResponse {
-  sha?: string;
-  tree?: { sha?: string };
-  html_url?: string;
-}
-
-interface RawTreeResponse {
-  sha?: string;
-}
-
-interface RawContentResponse {
-  content?: string;
-  encoding?: string;
-}
-
 function getProblemFolder(filePath: string, nameDir?: string): string {
   const normalized = filePath.replace(/\\/g, '/');
   let rel = normalized;
@@ -100,13 +91,15 @@ export class GitDataCommitter implements Committer {
       '# HackerSync Solutions\n\nInitial repository bootstrap by HackerSync.\n'
     );
 
-    const res = await this.client.put<{ content?: unknown }>(
+    const res = await this.client.put(
       `/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}/contents/README.md`,
       {
         message: 'Initial commit from HackerSync',
         content,
         branch,
-      }
+      },
+      undefined,
+      CreateUpdateFileResponseSchema
     );
 
     if (!res.ok) {
@@ -158,9 +151,10 @@ export class GitDataCommitter implements Committer {
       const encodedFolder = encodePathSegments(folderRelPath);
 
       // 1. Check if folder exists: GET /repos/{owner}/{repo}/contents/{encodedFolder}
-      const folderCheck = await this.client.get<unknown>(
+      const folderCheck = await this.client.get(
         `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedFolder}`,
-        { cache: 'no-store' }
+        { cache: 'no-store' },
+        FolderContentResponseSchema
       );
 
       if (!folderCheck.ok) {
@@ -168,16 +162,17 @@ export class GitDataCommitter implements Committer {
         if (folderCheck.error.code === ErrorCode.REPO_MISSING || folderCheck.error.status === 404) {
           continue;
         }
-        // Other error (5xx, 401, network, etc.): fail closed!
+        // Other error (5xx, 401, network, schema mismatch, etc.): fail closed!
         return err(folderCheck.error.code);
       }
 
       // 2. Folder exists (200 / array). Check contents/{encodedFolder}/README.md
       const readmeRelPath = `${folderRelPath}/README.md`;
       const encodedReadme = encodePathSegments(readmeRelPath);
-      const readmeCheck = await this.client.get<RawContentResponse>(
+      const readmeCheck = await this.client.get(
         `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedReadme}`,
-        { cache: 'no-store' }
+        { cache: 'no-store' },
+        ContentResponseSchema
       );
 
       if (readmeCheck.ok && readmeCheck.value.content) {
@@ -192,7 +187,7 @@ export class GitDataCommitter implements Committer {
         if (readmeCheck.error.code === ErrorCode.REPO_MISSING || readmeCheck.error.status === 404) {
           return err(ErrorCode.COLLISION_UNOWNED_PATH);
         }
-        // Other error (5xx, 401, network, etc.): fail closed!
+        // Other error (5xx, 401, network, schema mismatch, etc.): fail closed!
         return err(readmeCheck.error.code);
       } else {
         // OK but empty / no content
@@ -205,7 +200,11 @@ export class GitDataCommitter implements Committer {
     // ------------------------------------------------------------------------
     let headSha: string | null;
     const refEndpoint = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/ref/heads/${encodeURIComponent(branch)}`;
-    const initialRefRes = await this.client.get<RawRefResponse>(refEndpoint, { cache: 'no-store' });
+    const initialRefRes = await this.client.get(
+      refEndpoint,
+      { cache: 'no-store' },
+      RefResponseSchema
+    );
 
     if (!initialRefRes.ok) {
       // Empty repo indicator: 404 or 409
@@ -225,9 +224,11 @@ export class GitDataCommitter implements Committer {
         }
 
         // Re-read branch ref after bootstrap
-        const postBootstrapRef = await this.client.get<RawRefResponse>(refEndpoint, {
-          cache: 'no-store',
-        });
+        const postBootstrapRef = await this.client.get(
+          refEndpoint,
+          { cache: 'no-store' },
+          RefResponseSchema
+        );
         if (!postBootstrapRef.ok || !postBootstrapRef.value.object?.sha) {
           return err(postBootstrapRef.ok ? ErrorCode.UNKNOWN : postBootstrapRef.error.code);
         }
@@ -249,7 +250,11 @@ export class GitDataCommitter implements Committer {
     for (let attempt = 1; attempt <= MAX_REF_CONFLICT_RETRIES; attempt++) {
       // If retrying, re-read HEAD commit with cache: 'no-store'
       if (attempt > 1) {
-        const reloadRef = await this.client.get<RawRefResponse>(refEndpoint, { cache: 'no-store' });
+        const reloadRef = await this.client.get(
+          refEndpoint,
+          { cache: 'no-store' },
+          RefResponseSchema
+        );
         if (!reloadRef.ok || !reloadRef.value.object?.sha) {
           return err(reloadRef.ok ? ErrorCode.REF_CONFLICT : reloadRef.error.code);
         }
@@ -257,9 +262,10 @@ export class GitDataCommitter implements Committer {
       }
 
       // Step 2: Read commit to get base_tree
-      const commitRes = await this.client.get<RawCommitResponse>(
+      const commitRes = await this.client.get(
         `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/commits/${encodeURIComponent(headSha)}`,
-        { cache: 'no-store' }
+        { cache: 'no-store' },
+        CommitResponseSchema
       );
       if (!commitRes.ok || !commitRes.value.tree?.sha) {
         return err(commitRes.ok ? ErrorCode.UNKNOWN : commitRes.error.code);
@@ -277,9 +283,11 @@ export class GitDataCommitter implements Committer {
         })),
       };
 
-      const treeRes = await this.client.post<RawTreeResponse>(
+      const treeRes = await this.client.post(
         `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees`,
-        treePayload
+        treePayload,
+        undefined,
+        TreeResponseSchema
       );
 
       if (!treeRes.ok || !treeRes.value.sha) {
@@ -302,9 +310,11 @@ export class GitDataCommitter implements Committer {
         parents: [headSha],
       };
 
-      const newCommitRes = await this.client.post<RawCommitResponse>(
+      const newCommitRes = await this.client.post(
         `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/commits`,
-        newCommitPayload
+        newCommitPayload,
+        undefined,
+        CommitResponseSchema
       );
 
       if (!newCommitRes.ok || !newCommitRes.value.sha) {
@@ -315,10 +325,15 @@ export class GitDataCommitter implements Committer {
 
       // Step 6: Update reference (PATCH with force: false)
       const patchRefEndpoint = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/refs/heads/${encodeURIComponent(branch)}`;
-      const patchRes = await this.client.patch<{ ref?: string }>(patchRefEndpoint, {
-        sha: newCommitSha,
-        force: false,
-      });
+      const patchRes = await this.client.patch(
+        patchRefEndpoint,
+        {
+          sha: newCommitSha,
+          force: false,
+        },
+        undefined,
+        EmptyBodySchema
+      );
 
       if (patchRes.ok) {
         return ok({

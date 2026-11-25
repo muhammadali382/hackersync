@@ -102,8 +102,7 @@ export const RefResponseSchema = z
       .object({
         sha: z.string().min(1),
       })
-      .passthrough()
-      .optional(),
+      .passthrough(),
   })
   .passthrough();
 
@@ -120,8 +119,7 @@ export const CommitResponseSchema = z
       .object({
         sha: z.string().min(1),
       })
-      .passthrough()
-      .optional(),
+      .passthrough(),
     html_url: z.string().optional(),
   })
   .passthrough();
@@ -172,3 +170,51 @@ export const DirectoryContentResponseSchema = z.array(
 );
 
 export type DirectoryContentResponse = z.infer<typeof DirectoryContentResponseSchema>;
+
+// ----------------------------------------------------------------------------
+// 11. Folder Check Response Schema (directory listing or single file content)
+// ----------------------------------------------------------------------------
+export const FolderContentResponseSchema = z.union([
+  DirectoryContentResponseSchema,
+  ContentResponseSchema,
+]);
+
+export type FolderContentResponse = z.infer<typeof FolderContentResponseSchema>;
+
+// ----------------------------------------------------------------------------
+// 12. Create / Update File Response (PUT /repos/{owner}/{repo}/contents/{path})
+// ----------------------------------------------------------------------------
+export const CreateUpdateFileResponseSchema = z
+  .object({
+    content: z
+      .object({
+        name: z.string().optional(),
+        path: z.string().optional(),
+        sha: z.string().optional(),
+      })
+      .passthrough()
+      .nullable()
+      .optional(),
+    commit: z
+      .object({
+        sha: z.string().optional(),
+      })
+      .passthrough()
+      .optional(),
+  })
+  .passthrough();
+
+export type CreateUpdateFileResponse = z.infer<typeof CreateUpdateFileResponseSchema>;
+
+// ----------------------------------------------------------------------------
+// 13. Empty Body / Fallback Schema (204 No Content, DELETE, etc.)
+// ----------------------------------------------------------------------------
+export const EmptyBodySchema = z.union([
+  z.record(z.string(), z.unknown()),
+  z.array(z.unknown()),
+  z.null(),
+  z.undefined(),
+  z.void(),
+]);
+
+export type EmptyBody = z.infer<typeof EmptyBodySchema>;
