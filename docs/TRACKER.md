@@ -7,7 +7,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 | Field | Value |
 |-------|-------|
 | Current phase | P3 — HackerRank adapter |
-| Current task | P3-T5 — Verdict polling with backoff and total cap (P3-T4 done) |
+| Current task | P3-T6 — Normalization to core domain types & language map (P3-T5 done) |
 | Last updated | 2026-11-25 |
 | Overall | P0 verified; P1 & P2 implementation done (Round 0 fixes green: 324 passed / 1 skipped in clean archive, 325/325 with private/); P3 in progress; manual Firefox smoke checks deferred per owner |
 | Blockers | none |
@@ -78,7 +78,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 - [x] P3-T2 `client.ts` (cookies, rate limit, 401 → `NEEDS_HR_LOGIN`) + tests on fixtures *(evidence: `src/adapters/hackerrank/client.ts` implementing `createHackerRankClient` with `credentials: 'include'`, `cache: 'no-store'`, origin locking, optional ephemeral `x-csrf-token`, concurrency-1 serialization with injected wait spacing, 401/login redirect -> `NEEDS_HR_LOGIN`, 429/403+Retry-After -> `RATE_LIMITED`, 5xx/network -> `NETWORK`, REST primary + content-matched HTML initial-state challenge fallback per D29; 12 unit & fixture tests in `tests/unit/hackerrank-client.test.ts` + typecheck + lint passing)*
 - [x] P3-T3 `detect.ts`: webRequest + `filterResponseData` pass-through detection + tests (mandatory byte-identical pass-through test comparing input bytes to output bytes) *(evidence: `WebRequestPort` / `StreamFilterPort` added in `src/shared/ports.ts`; `WebExtWebRequest` implemented in `src/platform/webRequest.ts` + contract tests in `tests/unit/ports-contract.test.ts` and `FakeWebRequest` in `tests/fakes/FakeWebRequest.ts`; `attachSubmissionDetector` in `src/adapters/hackerrank/detect.ts` writes incoming bytes first unchanged, handles multi-chunk UTF-8 & gzip via `DecompressionStream`, disconnects safely on error, emits fallback hints, captures ephemeral CSRF in memory only; 6 pass-through/gzip/error tests in `tests/unit/hackerrank-detect.test.ts` + typecheck + lint passing)*
 - [x] P3-T4 Fallback detection by polling submissions list *(evidence: `findFallbackSubmission` and `pollFallbackSubmission` in `src/adapters/hackerrank/detect.ts` matching submissions within timestamp window excluding prior IDs, handling epoch seconds & ISO timestamps, bounded retries/total cap via injected `clock`/`wait`, immediate abort on `NEEDS_HR_LOGIN`/`ADAPTER_SCHEMA_MISMATCH`; 4 fallback tests in `tests/unit/hackerrank-detect.test.ts` + typecheck + lint passing)*
-- [ ] P3-T5 Verdict polling with backoff and total cap
+- [x] P3-T5 Verdict polling with backoff and total cap *(evidence: `src/adapters/hackerrank/verdict.ts` implementing `classifySubmissionVerdict` strictly requiring `status === 'Accepted' && solved === 1`, `computeVerdictPollDelayMs` with exponential backoff + jitter + minimum floor + `Retry-After` honoring + remaining deadline cap, `probeSubmissionVerdict`, and bounded `pollVerdict`; 12 unit & fixture-variant tests in `tests/unit/hackerrank-verdict.test.ts` + typecheck + lint passing)*
 - [ ] P3-T6 `normalize.ts` → core domain types; language map from real ids
 - [ ] P3-T7 Assessment guard classification + fail-closed tests
 - [ ] P3-T8 Mock HackerRank server for e2e
