@@ -62,12 +62,20 @@ function extensionBuildPlugin(): Plugin {
         });
 
         // 3. Write manifest.json
-        const manifest = generateManifest();
+        const manifest = generateManifest({ isDev });
         fs.writeFileSync(
           resolve(distDir, 'manifest.json'),
           JSON.stringify(manifest, null, 2) + '\n',
           'utf-8'
         );
+
+        // 4. In dev mode, write dist/DEV_BUILD
+        const devBuildPath = resolve(distDir, 'DEV_BUILD');
+        if (isDev) {
+          fs.writeFileSync(devBuildPath, 'DEV_BUILD\n', 'utf-8');
+        } else if (fs.existsSync(devBuildPath)) {
+          fs.unlinkSync(devBuildPath);
+        }
       } finally {
         delete process.env['VITE_BUILDING_EXTENSION_SCRIPTS'];
       }

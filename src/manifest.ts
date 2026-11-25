@@ -30,14 +30,18 @@ export interface WebExtensionManifestV2 {
   content_security_policy?: string;
 }
 
+export interface ManifestOptions {
+  isDev?: boolean;
+}
+
 /**
  * Pure generator returning the MV2 manifest configuration for HackerSync per PLAN §9.
  */
-export function generateManifest(): WebExtensionManifestV2 {
+export function generateManifest(options: ManifestOptions = {}): WebExtensionManifestV2 {
   // TODO: data_collection_permissions: do NOT guess; verify against current AMO / MDN documentation before release (P8-T1).
   return {
     manifest_version: 2,
-    name: 'HackerSync',
+    name: options.isDev ? 'HackerSync (DEV)' : 'HackerSync',
     version: '0.1.0',
     description: 'Sync accepted HackerRank solutions directly to your GitHub repository.',
     browser_specific_settings: {
