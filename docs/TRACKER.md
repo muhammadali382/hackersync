@@ -6,12 +6,12 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 ## Status snapshot
 | Field | Value |
 |-------|-------|
-| Current phase | P3 — HackerRank adapter |
-| Current task | P3-T8 — Mock HackerRank server for e2e & integration tests (P3-T7 done) |
+| Current phase | P3 — HackerRank adapter (P3-T1..P3-T8 done; P3-T9 manual smoke deferred) |
+| Current task | Awaiting Phase 4 pre-approvals (`turndown`/HTML sanitizer & `notifications` permission) or owner manual smoke pass |
 | Last updated | 2026-11-25 |
-| Overall | P0 verified; P1 & P2 implementation done (Round 0 fixes green: 324 passed / 1 skipped in clean archive, 325/325 with private/); P3 in progress; manual Firefox smoke checks deferred per owner |
+| Overall | P0 verified; P1, P2 & P3 automated implementations complete (411/411 tests passing locally; 410 passed / 1 skipped in clean archive); awaiting owner manual smoke checks & P4 batch authorization |
 | Blockers | none |
-| Needs from owner | Run P1/P2/P3 manual Firefox smoke checks when ready; push to trigger CI on GitHub |
+| Needs from owner | Approve P4 pre-questions (`turndown`+DOMPurify vs zero-dep Markdown converter for P4-T2; `notifications` permission for P4-T7; P4 batch auth) and run P1/P2/P3 manual Firefox smoke checks when ready |
 
 ## Phase overview
 | Phase | Name | Status | Gate verified |
@@ -19,7 +19,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 | P0 | Discovery & spikes | done | yes (with S1 and S2 caveats) |
 | P1 | Scaffold & tooling | implementation done | unverified (manual check pending) |
 | P2 | GitHub integration | implementation done | unverified (manual smoke pending) |
-| P3 | HackerRank adapter | in progress | no |
+| P3 | HackerRank adapter | implementation done | unverified (manual P3-T9 pending) |
 | P4 | Sync pipeline | not started | no |
 | P5 | React UI | not started | no |
 | P6 | Bulk import | not started | no |
@@ -82,8 +82,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 - [x] P3-T6 `normalize.ts` → core domain types; language map from real ids *(evidence: normalized domain types added in `src/shared/domain.ts`; real fixture-observed HackerRank language IDs (`pypy`, `kotlin`, `php`, `perl`, `haskell`, `clojure`, `scala`, `lua`, `erlang`, `objectivec`, `cobol`) and allowed extensions added to `src/core/languages.ts` with updated `tests/unit/languages.test.ts` and `tests/unit/pathing.test.ts`; `normalizeSubmission`, `normalizeChallenge`, `normalizeSubmissionSummary` implemented in `src/adapters/hackerrank/normalize.ts` with 5 fixture tests in `tests/unit/hackerrank-normalize.test.ts` + pathing + import-boundaries + typecheck + lint passing)*
 - [x] P3-T7 Assessment guard classification + fail-closed tests *(evidence: `src/adapters/hackerrank/guard.ts` implementing `classifyHackerRankUrl`, `classifySubmissionContext`, `classifyListItemContext`, and `evaluateAssessmentGuard` enforcing fail-closed `SKIPPED_ASSESSMENT` on non-master contests, non-null company/company_id, custom/is_custom flags, missing fields, and unclassifiable URLs; 26 fail-closed tests in `tests/unit/hackerrank-guard.test.ts` + typecheck + lint passing)*
 - [x] P3-T8 Mock HackerRank server for e2e *(evidence: `tests/mocks/hackerrank/index.ts` implementing stateful in-memory HackerRank REST & HTML initial-state server supporting submit POST, step-by-step verdict polling, per-challenge/global list pagination + bulk seeding, REST primary + HTML fallback, auth 401/redirect simulation, 429 Retry-After, and schema drift injection; 4 full end-to-end adapter tests in `tests/unit/mock-hackerrank.test.ts` + typecheck + lint passing)*
-- [ ] P3-T9 Manual smoke: real accepted submission detected and normalized (no push yet; includes manual check that HackerRank page behaves normally during a real submission)
-- [ ] **P3 gate verified**
+- [ ] P3-T9 Manual smoke: real accepted submission detected and normalized (no push yet; includes manual check that HackerRank page behaves normally during a real submission) *(adapter implemented and mock-verified; pending owner manual smoke check in Firefox per `docs/P3-GATE-CHECKLIST.md`)*
+- [ ] **P3 gate verified** *(UNVERIFIED: automated contract, pass-through, fallback, verdict, normalization, fail-closed assessment guard, and mock server tests all green; pending owner manual smoke verification P3-T9 in Firefox per `docs/P3-GATE-CHECKLIST.md`)*
 
 ## P4 — Sync pipeline
 **Gate:** core coverage ≥ 90%; kill-background and offline tests pass; mock end-to-end green.
@@ -207,6 +207,21 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 
 ## Session log
 Add one entry per session (newest first).
+
+### 2026-11-25 — session 17
+Worked on: Phase 3 — HackerRank adapter (`P3-T1` through `P3-T8`, `docs/P3-GATE-CHECKLIST.md`, Decision D29, and parallel build-test isolation)
+Done:
+- P3-T1b: Generated `tests/fixtures/hackerrank/challenge-details-rest.json` from `history.har` entry #56 (Risk R6 caveat), updated `scripts/sanitize-fixtures.ts` and `scripts/verify-all.mjs` for dynamic fixture count, verified 12/12 fixtures (714 keys, 0 diffs, 0 leaks), and recorded Decision D29 (REST primary, content-matched HTML initial-state fallback). Committed in `9603a34`.
+- P3-T1: Implemented strict Zod schemas in `src/adapters/hackerrank/schema.ts` and `parseHackerRankPayload` (`ADAPTER_SCHEMA_MISMATCH` with endpoint + field paths only, zero partial output). Added 15 contract & drift tests in `tests/unit/hackerrank-schema.test.ts`. Committed in `1e7d923`.
+- P3-T2: Implemented cookie-authenticated `createHackerRankClient` and `extractChallengeDetailFromHtml` in `src/adapters/hackerrank/client.ts` (`credentials: 'include'`, `cache: 'no-store'`, origin lock, concurrency-1 spacing, 401/redirect -> `NEEDS_HR_LOGIN`, 429/403+Retry-After -> `RATE_LIMITED`, 5xx/network -> `NETWORK`, REST primary + HTML fallback). Added 12 tests in `tests/unit/hackerrank-client.test.ts`. Committed in `f685537`.
+- P3-T3: Added `WebRequestPort` / `StreamFilterPort` (`src/shared/ports.ts`), `WebExtWebRequest` (`src/platform/webRequest.ts`), `FakeWebRequest` (`tests/fakes/FakeWebRequest.ts`), and `attachSubmissionDetector` (`src/adapters/hackerrank/detect.ts`) with mandatory byte-identical pass-through (UTF-8 and gzip via `DecompressionStream`), `disconnect()` on error, and ephemeral in-memory CSRF capture. Committed in `1f0f3d8`.
+- P3-T4: Implemented `findFallbackSubmission` and `pollFallbackSubmission` in `src/adapters/hackerrank/detect.ts` with 4 fallback tests in `tests/unit/hackerrank-detect.test.ts`. Committed in `7cf3b16`.
+- P3-T5: Implemented `classifySubmissionVerdict`, `computeVerdictPollDelayMs`, `probeSubmissionVerdict`, and `pollVerdict` in `src/adapters/hackerrank/verdict.ts` with 12 tests in `tests/unit/hackerrank-verdict.test.ts`. Committed in `805507b`.
+- P3-T6: Added normalized domain contracts (`src/shared/domain.ts`), expanded real fixture-observed HackerRank language IDs (`src/core/languages.ts`), and implemented `src/adapters/hackerrank/normalize.ts` with tests in `tests/unit/hackerrank-normalize.test.ts`, `tests/unit/languages.test.ts`, and `tests/unit/pathing.test.ts`. Committed in `3838935`.
+- P3-T7: Implemented fail-closed assessment guard (`src/adapters/hackerrank/guard.ts`) and 26 tests in `tests/unit/hackerrank-guard.test.ts`. Committed in `a02b832`.
+- P3-T8: Implemented stateful in-memory mock HackerRank server (`tests/mocks/hackerrank/index.ts`) and 4 full-flow adapter tests in `tests/unit/mock-hackerrank.test.ts`. Committed in `f4afe5a`.
+- Isolated `tests/unit/check-ext-warnings.test.ts` onto a dedicated temporary build directory via `createViteConfig` in `vite.config.ts` to eliminate parallel `dist/` build races in CI, and added `docs/P3-GATE-CHECKLIST.md`.
+Next: Owner approves Phase 4 pre-questions (`turndown`/HTML sanitizer for P4-T2, `notifications` manifest permission for P4-T7, P4 batch authorization) and runs P1/P2/P3 manual Firefox smoke checks when ready.
 
 ### 2026-11-25 — session 16
 Worked on: Phase 3 batch Round 0 (Phase 2 fixes 0.1 through 0.9, pre-push security audit 0.8)
