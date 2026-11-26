@@ -21,6 +21,7 @@ describe('Manifest Invariants (MV2)', () => {
     const expectedPermissions = [
       'storage',
       'alarms',
+      'notifications',
       'webRequest',
       'webRequestBlocking',
       'https://www.hackerrank.com/*',

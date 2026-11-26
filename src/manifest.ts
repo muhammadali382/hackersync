@@ -52,6 +52,7 @@ export function generateManifest(options: ManifestOptions = {}): WebExtensionMan
     permissions: [
       'storage',
       'alarms',
+      'notifications',
       'webRequest',
       'webRequestBlocking',
       'https://www.hackerrank.com/*',
