@@ -12,7 +12,8 @@
 - **Phase 3 (HackerRank Adapter):** Implementation done (manual Firefox smoke pending)
 - **Phase 4 (Sync Pipeline):** Implementation done (manual Firefox smoke pending)
 - **Phase 5 (UI — Zero-dep TS + CSS per D33):** Implementation done (manual Firefox visual QA pending)
-- **Phases 6–8 (Bulk Import, Hardening, Release):** Upcoming
+- **Phase 6 (Bulk Import):** Implementation done (manual Firefox smoke pending)
+- **Phases 7–8 (Hardening, Release):** Upcoming
 
 See [docs/TRACKER.md](docs/TRACKER.md) for detailed task status, decisions, and gate checklists.
 
