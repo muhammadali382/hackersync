@@ -44,6 +44,7 @@ import { UserResponseSchema } from '../adapters/github/schemas.ts';
 import { createRepo, listRepos, verifyRepo } from '../adapters/github/repos.ts';
 import { createGitDataCommitter } from '../adapters/github/committer.ts';
 import { OWNERSHIP_MARKER, normalizeSlug } from '../core/pathing.ts';
+import type { BulkImportExecutor } from './bulk-import.ts';
 
 export interface RouterDependencies {
   storage: StoragePort;
@@ -53,6 +54,7 @@ export interface RouterDependencies {
   diagnostics: DiagnosticsRingBuffer;
   version: string;
   fetch?: typeof globalThis.fetch | undefined;
+  bulkImport?: BulkImportExecutor | undefined;
 }
 
 export async function getSettingsFromStorage(storage: StoragePort): Promise<Settings> {
@@ -416,6 +418,48 @@ export function createRouter(
         }
         const data: CreateRepoResponseData = { ok: true, repo: createRes.value };
         return responseOk(data);
+      }
+
+      case 'GET_IMPORT_STATUS': {
+        if (!deps.bulkImport) {
+          return responseErr(ErrorCode.INTERNAL_ERROR, 'Bulk import unavailable');
+        }
+        return responseOk(await deps.bulkImport.getState());
+      }
+
+      case 'IMPORT_SCAN': {
+        if (!deps.bulkImport) {
+          return responseErr(ErrorCode.INTERNAL_ERROR, 'Bulk import unavailable');
+        }
+        return responseOk(await deps.bulkImport.scan());
+      }
+
+      case 'IMPORT_START': {
+        if (!deps.bulkImport) {
+          return responseErr(ErrorCode.INTERNAL_ERROR, 'Bulk import unavailable');
+        }
+        return responseOk(await deps.bulkImport.run());
+      }
+
+      case 'IMPORT_PAUSE': {
+        if (!deps.bulkImport) {
+          return responseErr(ErrorCode.INTERNAL_ERROR, 'Bulk import unavailable');
+        }
+        return responseOk(await deps.bulkImport.pause());
+      }
+
+      case 'IMPORT_CANCEL': {
+        if (!deps.bulkImport) {
+          return responseErr(ErrorCode.INTERNAL_ERROR, 'Bulk import unavailable');
+        }
+        return responseOk(await deps.bulkImport.cancel());
+      }
+
+      case 'IMPORT_RETRY_FAILED': {
+        if (!deps.bulkImport) {
+          return responseErr(ErrorCode.INTERNAL_ERROR, 'Bulk import unavailable');
+        }
+        return responseOk(await deps.bulkImport.retryFailedItem(req.payload.submissionId));
       }
 
       default: {

@@ -14,6 +14,7 @@ import { GITHUB_AUTH_ALARM_NAME } from '../shared/constants.ts';
 import { DiagnosticsRingBuffer } from '../shared/diagnostics.ts';
 import { createLogger, type LogEntry } from '../shared/logger.ts';
 import { getAuthState, handleAuthAlarm } from './auth-flow.ts';
+import { createBulkImportExecutor } from './bulk-import.ts';
 import { DiagnosticsStore } from './diagnostics-store.ts';
 import { createSyncOrchestrator } from './orchestrator.ts';
 import { createRouter } from './router.ts';
@@ -125,6 +126,34 @@ alarmsPort.onAlarm((alarm) => {
 // Resume any pending/interrupted jobs when background wakes up
 void scheduler.resumePending();
 
+const bulkImport = createBulkImportExecutor({
+  storage: storagePort,
+  notifications: notificationsPort,
+  badge: badgePort,
+  clock: clockPort,
+  logger,
+  createHackerRankClient: buildHackerRankClient,
+  createGitHubClients: async () => {
+    const auth = await getAuthState(storagePort);
+    if (!auth || !auth.token) {
+      return null;
+    }
+    const client = createGitHubClient({
+      clock: clockPort,
+      tokenProvider: () => {
+        if (auth.expiresAt !== undefined && clockPort.now() >= auth.expiresAt) {
+          return null;
+        }
+        return auth.token;
+      },
+    });
+    return {
+      client,
+      committer: createGitDataCommitter(client),
+    };
+  },
+});
+
 // Register IPC request router
 const router = createRouter({
   storage: storagePort,
@@ -133,6 +162,7 @@ const router = createRouter({
   logger,
   diagnostics: diagnosticsBuffer,
   version: EXTENSION_VERSION,
+  bulkImport,
 });
 
 messagingPort.onMessage(router);

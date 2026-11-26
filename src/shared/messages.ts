@@ -30,6 +30,12 @@ export const KNOWN_REQUEST_TYPES = [
   'LIST_REPOS',
   'SELECT_REPO',
   'CREATE_REPO',
+  'GET_IMPORT_STATUS',
+  'IMPORT_SCAN',
+  'IMPORT_START',
+  'IMPORT_PAUSE',
+  'IMPORT_CANCEL',
+  'IMPORT_RETRY_FAILED',
 ] as const;
 
 export type KnownRequestType = (typeof KNOWN_REQUEST_TYPES)[number];
@@ -166,6 +172,36 @@ export const CreateRepoRequestSchema = BaseEnvelopeSchema.extend({
 
 export type CreateRepoRequest = z.infer<typeof CreateRepoRequestSchema>;
 
+export const GetImportStatusRequestSchema = BaseEnvelopeSchema.extend({
+  type: z.literal('GET_IMPORT_STATUS'),
+  payload: z.object({}).strict(),
+}).strict();
+
+export const ImportScanRequestSchema = BaseEnvelopeSchema.extend({
+  type: z.literal('IMPORT_SCAN'),
+  payload: z.object({}).strict(),
+}).strict();
+
+export const ImportStartRequestSchema = BaseEnvelopeSchema.extend({
+  type: z.literal('IMPORT_START'),
+  payload: z.object({}).strict(),
+}).strict();
+
+export const ImportPauseRequestSchema = BaseEnvelopeSchema.extend({
+  type: z.literal('IMPORT_PAUSE'),
+  payload: z.object({}).strict(),
+}).strict();
+
+export const ImportCancelRequestSchema = BaseEnvelopeSchema.extend({
+  type: z.literal('IMPORT_CANCEL'),
+  payload: z.object({}).strict(),
+}).strict();
+
+export const ImportRetryFailedRequestSchema = BaseEnvelopeSchema.extend({
+  type: z.literal('IMPORT_RETRY_FAILED'),
+  payload: z.object({ submissionId: z.number().int().positive() }).strict(),
+}).strict();
+
 export const RequestMessageSchema = z.discriminatedUnion('type', [
   PingRequestSchema,
   GetStatusRequestSchema,
@@ -181,6 +217,12 @@ export const RequestMessageSchema = z.discriminatedUnion('type', [
   ListReposRequestSchema,
   SelectRepoRequestSchema,
   CreateRepoRequestSchema,
+  GetImportStatusRequestSchema,
+  ImportScanRequestSchema,
+  ImportStartRequestSchema,
+  ImportPauseRequestSchema,
+  ImportCancelRequestSchema,
+  ImportRetryFailedRequestSchema,
 ]);
 
 export type RequestMessage = z.infer<typeof RequestMessageSchema>;
