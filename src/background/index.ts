@@ -1,29 +1,25 @@
+import { createGitHubClient } from '../adapters/github/api.ts';
+import { createGitDataCommitter } from '../adapters/github/committer.ts';
+import { createHackerRankClient } from '../adapters/hackerrank/client.ts';
+import { attachSubmissionDetector, findFallbackSubmission } from '../adapters/hackerrank/detect.ts';
 import { alarmsPort } from '../platform/alarms.ts';
+import { badgePort } from '../platform/badge.ts';
+import { systemClock as clockPort } from '../platform/clock.ts';
 import { messagingPort } from '../platform/messaging.ts';
+import { notificationsPort } from '../platform/notifications.ts';
+import { systemRandom as randomPort } from '../platform/random.ts';
 import { storagePort } from '../platform/storage.ts';
+import { webRequestPort } from '../platform/webRequest.ts';
+import { GITHUB_AUTH_ALARM_NAME } from '../shared/constants.ts';
 import { DiagnosticsRingBuffer } from '../shared/diagnostics.ts';
 import { createLogger, type LogEntry } from '../shared/logger.ts';
-import { GITHUB_AUTH_ALARM_NAME } from '../shared/constants.ts';
-import { handleAuthAlarm } from './auth-flow.ts';
+import { getAuthState, handleAuthAlarm } from './auth-flow.ts';
 import { DiagnosticsStore } from './diagnostics-store.ts';
+import { createSyncOrchestrator } from './orchestrator.ts';
 import { createRouter } from './router.ts';
+import { createSyncScheduler } from './scheduler.ts';
 
 export const EXTENSION_VERSION = '0.1.0';
-
-const clock = {
-  now: () => Date.now(),
-};
-
-// Top-level synchronous listener registered for MV2 event page alarms lifecycle
-alarmsPort.onAlarm((alarm) => {
-  if (alarm.name === GITHUB_AUTH_ALARM_NAME) {
-    void handleAuthAlarm({
-      storage: storagePort,
-      alarms: alarmsPort,
-      clock,
-    });
-  }
-});
 
 // Diagnostics & Logging infrastructure
 const diagnosticsBuffer = new DiagnosticsRingBuffer(500);
@@ -33,17 +29,107 @@ const diagnosticsStore = new DiagnosticsStore(storagePort, diagnosticsBuffer);
 void diagnosticsStore.load();
 
 const logger = createLogger({
-  clock,
+  clock: clockPort,
   sink: (entry: LogEntry) => {
     void diagnosticsStore.record(entry);
   },
 });
 
+let detectorHandle: ReturnType<typeof attachSubmissionDetector> | null = null;
+
+function buildHackerRankClient() {
+  return createHackerRankClient({
+    clock: clockPort,
+    csrfTokenProvider: () => detectorHandle?.getEphemeralCsrfToken() ?? null,
+  });
+}
+
+const orchestrator = createSyncOrchestrator({
+  storage: storagePort,
+  alarms: alarmsPort,
+  notifications: notificationsPort,
+  badge: badgePort,
+  clock: clockPort,
+  random: randomPort,
+  logger,
+  createHackerRankClient: buildHackerRankClient,
+  createGitHubClients: async () => {
+    const auth = await getAuthState(storagePort);
+    if (!auth || !auth.token) {
+      return null;
+    }
+    const client = createGitHubClient({
+      clock: clockPort,
+      tokenProvider: () => {
+        if (auth.expiresAt !== undefined && clockPort.now() >= auth.expiresAt) {
+          return null;
+        }
+        return auth.token;
+      },
+    });
+    return {
+      client,
+      committer: createGitDataCommitter(client),
+    };
+  },
+});
+
+const scheduler = createSyncScheduler({
+  alarms: alarmsPort,
+  orchestrator,
+  logger,
+});
+
+// Top-level synchronous listener registered for MV2 event page webRequest lifecycle
+detectorHandle = attachSubmissionDetector({
+  webRequestPort,
+  clock: clockPort,
+  logger,
+  onSubmissionDetected: async (detected) => {
+    await scheduler.enqueueAndRun({
+      submissionId: String(detected.submission.id),
+      slug: detected.slug,
+      contestSlug: detected.contestSlug,
+    });
+  },
+  onFallbackNeeded: async (hint) => {
+    const hrClient = buildHackerRankClient();
+    const fallback = await findFallbackSubmission(hrClient, {
+      contestSlug: hint.contestSlug,
+      slug: hint.slug,
+      submittedAtMs: hint.submittedAtMs,
+    });
+    if (fallback.ok && fallback.value.found) {
+      await scheduler.enqueueAndRun({
+        submissionId: String(fallback.value.candidate.submissionId),
+        slug: hint.slug,
+        contestSlug: hint.contestSlug,
+      });
+    }
+  },
+});
+
+// Top-level synchronous listener registered for MV2 event page alarms lifecycle
+alarmsPort.onAlarm((alarm) => {
+  if (alarm.name === GITHUB_AUTH_ALARM_NAME) {
+    void handleAuthAlarm({
+      storage: storagePort,
+      alarms: alarmsPort,
+      clock: clockPort,
+    });
+    return;
+  }
+  void scheduler.handleAlarm(alarm);
+});
+
+// Resume any pending/interrupted jobs when background wakes up
+void scheduler.resumePending();
+
 // Register IPC request router
 const router = createRouter({
   storage: storagePort,
   alarms: alarmsPort,
-  clock,
+  clock: clockPort,
   logger,
   diagnostics: diagnosticsBuffer,
   version: EXTENSION_VERSION,
