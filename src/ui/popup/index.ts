@@ -200,6 +200,11 @@ export async function initPopup(
           onClick: () => openExtensionPage('options.html'),
         }),
         createButton({
+          id: 'popup-open-import',
+          label: 'Import',
+          onClick: () => openExtensionPage('options.html'),
+        }),
+        createButton({
           id: 'popup-open-onboarding',
           label: 'Setup',
           onClick: () => openExtensionPage('onboarding.html'),

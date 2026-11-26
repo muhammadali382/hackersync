@@ -18,6 +18,7 @@ import type { MessagingPort, StoragePort } from '../../shared/ports.ts';
 import { clearChildren, el } from '../components/dom.ts';
 import { createBanner, createButton, createCard, createDialog } from '../components/primitives.ts';
 import { copyToClipboard, sendBgRequest } from '../hooks/client.ts';
+import { mountBulkImportPanel } from '../import/index.ts';
 import { mountDevHarness } from './dev-harness.ts';
 
 export async function initOptions(
@@ -341,7 +342,10 @@ export async function initOptions(
         : null
     );
 
+    const bulkImportHost = el('div', { id: 'options-bulk-import' });
+    page.appendChild(bulkImportHost);
     root.appendChild(page);
+    void mountBulkImportPanel(bulkImportHost, messaging);
 
     if (typeof __HACKERSYNC_DEV__ !== 'undefined' && __HACKERSYNC_DEV__) {
       mountDevHarness(root);
