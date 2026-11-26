@@ -60,6 +60,28 @@ describe('Popup UI placeholder (P1-T7)', () => {
         };
         return res;
       }
+      if (msg.type === 'GET_AUTH_STATUS') {
+        const res: ResponseMessage = {
+          ok: true,
+          data: { connected: false, verified: false },
+        };
+        return res;
+      }
+      if (msg.type === 'GET_SETTINGS') {
+        const res: ResponseMessage = {
+          ok: true,
+          data: {
+            nameDir: '',
+            commitTemplate: 'Add: {title} [{language}]',
+            includeReadme: true,
+            includeStatement: 'auto',
+            assessmentGuard: true,
+            paused: false,
+            skipLanguages: [],
+          },
+        };
+        return res;
+      }
       return { ok: false, error: { code: 'UNKNOWN', message: 'unexpected' } };
     });
 
@@ -71,7 +93,7 @@ describe('Popup UI placeholder (P1-T7)', () => {
     const root = createMockElement('div');
     await initPopup(root as unknown as HTMLElement, mockMessaging);
 
-    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(4);
     expect(send).toHaveBeenNthCalledWith(1, expect.objectContaining({ v: 1, type: 'PING' }));
     expect(send).toHaveBeenNthCalledWith(2, expect.objectContaining({ v: 1, type: 'GET_STATUS' }));
 
