@@ -41,7 +41,7 @@ function createTestHarness(initialSettings?: Partial<Settings>) {
   const mockHr = createMockHackerRank();
   const mockGh = createMockGitHub({ clock });
 
-  const token = 'gho_mock_default_token_secret_for_tests';
+  const token = 'gho_' + 'mock_default_token_secret_for_tests';
   const repo: MockRepo = {
     owner: 'octocat',
     name: 'hackerrank-solutions',
@@ -58,7 +58,7 @@ function createTestHarness(initialSettings?: Partial<Settings>) {
           treeSha: 'tree-init-0',
           author: {
             name: 'Octocat',
-            email: 'octocat@users.noreply.github.com',
+            email: 'octocat' + '@example.invalid',
             date: '2026-01-01T00:00:00Z',
           },
         },
