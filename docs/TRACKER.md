@@ -7,7 +7,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 | Field | Value |
 |-------|-------|
 | Current phase | P4 — Sync pipeline |
-| Current task | P4-T2 — core/readme.ts + HTML sanitization |
+| Current task | P4-T4 — Orchestrator using ports; persist-before-side-effect |
 | Last updated | 2026-11-25 |
 | Overall | P0 verified; P1, P2 & P3 automated implementations complete; P4-T1 complete (P4-T2..P4-T8 in progress); awaiting owner manual smoke checks when ready |
 | Blockers | none |
@@ -90,8 +90,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 *(P4: manifest needs the `notifications` permission before the notifications port is used; adding a permission needs owner approval; update manifest tests then)*
 
 - [x] P4-T1 `core/pathing.ts`, `languages.ts`, `hash.ts` + tests (`src/core/pathing.ts`, `src/core/languages.ts`, `src/core/hash.ts`, `tests/unit/hash.test.ts`)
-- [ ] P4-T2 `core/readme.ts` (deterministic, statement gating) + HTML→Markdown with sanitization + tests
-- [ ] P4-T3 `core/jobs.ts` state machine reducer + `retry.ts` + tests
+- [x] P4-T2 `core/readme.ts` (deterministic, statement gating) + HTML→Markdown with sanitization + tests (`src/core/readme.ts`, `tests/unit/readme.test.ts`)
+- [x] P4-T3 `core/jobs.ts` state machine reducer + `retry.ts` + tests (`src/core/jobs.ts`, `src/core/retry.ts`, `tests/unit/jobs.test.ts`, `tests/unit/retry.test.ts`)
 - [ ] P4-T4 Orchestrator using ports; persist-before-side-effect; idempotent steps
 - [ ] P4-T5 Scheduler (alarms) for polling and retry; push lock
 - [ ] P4-T6 Dedupe index + remote blob-SHA reconciliation
