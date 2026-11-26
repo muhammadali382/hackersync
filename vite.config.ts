@@ -1,24 +1,25 @@
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, type Plugin, type UserConfig } from 'vite';
 import { resolve } from 'node:path';
 import * as fs from 'node:fs';
 import { generateManifest } from './src/manifest.ts';
 import { zodEvalPatchPlugin } from './build/plugins/zod-eval-patch.ts';
 
-function extensionBuildPlugin(): Plugin {
+function extensionBuildPlugin(options: { outDir: string; isDev: boolean }): Plugin {
+  const { outDir, isDev } = options;
+  let isBuildingScripts = false;
+
   return {
     name: 'hackersync-extension-builder',
     apply: 'build',
     async closeBundle() {
-      if (process.env['VITE_BUILDING_EXTENSION_SCRIPTS'] === '1') {
+      if (isBuildingScripts) {
         return;
       }
-      process.env['VITE_BUILDING_EXTENSION_SCRIPTS'] = '1';
+      isBuildingScripts = true;
 
       try {
         const { build } = await import('vite');
-        const distDir = resolve(process.cwd(), 'dist');
-
-        const isDev = process.env['HACKERSYNC_DEV'] === '1';
+        const distDir = resolve(process.cwd(), outDir);
 
         // 1. Build background.js as self-contained classic IIFE script
         await build({
@@ -69,7 +70,7 @@ function extensionBuildPlugin(): Plugin {
           'utf-8'
         );
 
-        // 4. In dev mode, write dist/DEV_BUILD
+        // 4. In dev mode, write DEV_BUILD marker
         const devBuildPath = resolve(distDir, 'DEV_BUILD');
         if (isDev) {
           fs.writeFileSync(devBuildPath, 'DEV_BUILD\n', 'utf-8');
@@ -77,31 +78,40 @@ function extensionBuildPlugin(): Plugin {
           fs.unlinkSync(devBuildPath);
         }
       } finally {
-        delete process.env['VITE_BUILDING_EXTENSION_SCRIPTS'];
+        isBuildingScripts = false;
       }
     },
   };
 }
 
-export default defineConfig({
-  define: {
-    __HACKERSYNC_DEV__: JSON.stringify(process.env['HACKERSYNC_DEV'] === '1'),
-  },
-  plugins: [zodEvalPatchPlugin(), extensionBuildPlugin()],
-  build: {
-    outDir: 'dist',
-    emptyOutDir: true,
-    rollupOptions: {
-      input: {
-        popup: resolve(process.cwd(), 'popup.html'),
-        options: resolve(process.cwd(), 'options.html'),
-        onboarding: resolve(process.cwd(), 'onboarding.html'),
-      },
-      output: {
-        entryFileNames: 'assets/[name]-[hash].js',
-        chunkFileNames: 'assets/[name]-[hash].js',
-        assetFileNames: 'assets/[name]-[hash].[ext]',
+export function createViteConfig(
+  options: { outDir?: string | undefined; isDev?: boolean | undefined } = {}
+): UserConfig {
+  const outDir = options.outDir ?? 'dist';
+  const isDev = options.isDev ?? process.env['HACKERSYNC_DEV'] === '1';
+
+  return {
+    define: {
+      __HACKERSYNC_DEV__: JSON.stringify(isDev),
+    },
+    plugins: [zodEvalPatchPlugin(), extensionBuildPlugin({ outDir, isDev })],
+    build: {
+      outDir,
+      emptyOutDir: true,
+      rollupOptions: {
+        input: {
+          popup: resolve(process.cwd(), 'popup.html'),
+          options: resolve(process.cwd(), 'options.html'),
+          onboarding: resolve(process.cwd(), 'onboarding.html'),
+        },
+        output: {
+          entryFileNames: 'assets/[name]-[hash].js',
+          chunkFileNames: 'assets/[name]-[hash].js',
+          assetFileNames: 'assets/[name]-[hash].[ext]',
+        },
       },
     },
-  },
-});
+  };
+}
+
+export default defineConfig(() => createViteConfig());
