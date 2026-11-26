@@ -6,12 +6,12 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 ## Status snapshot
 | Field | Value |
 |-------|-------|
-| Current phase | P3 — HackerRank adapter (P3-T1..P3-T8 done; P3-T9 manual smoke deferred) |
-| Current task | Awaiting Phase 4 pre-approvals (`turndown`/HTML sanitizer & `notifications` permission) or owner manual smoke pass |
+| Current phase | P4 — Sync pipeline |
+| Current task | P4-T2 — core/readme.ts + HTML sanitization |
 | Last updated | 2026-11-25 |
-| Overall | P0 verified; P1, P2 & P3 automated implementations complete (411/411 tests passing locally; 410 passed / 1 skipped in clean archive); awaiting owner manual smoke checks & P4 batch authorization |
+| Overall | P0 verified; P1, P2 & P3 automated implementations complete; P4-T1 complete (P4-T2..P4-T8 in progress); awaiting owner manual smoke checks when ready |
 | Blockers | none |
-| Needs from owner | Approve P4 pre-questions (`turndown`+DOMPurify vs zero-dep Markdown converter for P4-T2; `notifications` permission for P4-T7; P4 batch auth) and run P1/P2/P3 manual Firefox smoke checks when ready |
+| Needs from owner | Run P1/P2/P3/P4 manual Firefox smoke checks when ready; push to trigger CI |
 
 ## Phase overview
 | Phase | Name | Status | Gate verified |
@@ -20,7 +20,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 | P1 | Scaffold & tooling | implementation done | unverified (manual check pending) |
 | P2 | GitHub integration | implementation done | unverified (manual smoke pending) |
 | P3 | HackerRank adapter | implementation done | unverified (manual P3-T9 pending) |
-| P4 | Sync pipeline | not started | no |
+| P4 | Sync pipeline | in progress | no |
 | P5 | React UI | not started | no |
 | P6 | Bulk import | not started | no |
 | P7 | Hardening | not started | no |
@@ -89,7 +89,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 **Gate:** core coverage ≥ 90%; kill-background and offline tests pass; mock end-to-end green.
 *(P4: manifest needs the `notifications` permission before the notifications port is used; adding a permission needs owner approval; update manifest tests then)*
 
-- [ ] P4-T1 `core/pathing.ts`, `languages.ts`, `hash.ts` + tests
+- [x] P4-T1 `core/pathing.ts`, `languages.ts`, `hash.ts` + tests (`src/core/pathing.ts`, `src/core/languages.ts`, `src/core/hash.ts`, `tests/unit/hash.test.ts`)
 - [ ] P4-T2 `core/readme.ts` (deterministic, statement gating) + HTML→Markdown with sanitization + tests
 - [ ] P4-T3 `core/jobs.ts` state machine reducer + `retry.ts` + tests
 - [ ] P4-T4 Orchestrator using ports; persist-before-side-effect; idempotent steps
@@ -181,6 +181,9 @@ Stats/streak page · folder grouping by domain · multi-repo · other platforms 
 | 2026-11-25 | D27 | Standing authorization for Phase 3 batch: Round 0 (Phase 2 fixes 0.1 through 0.9), security check 0.8, and Phase 3 tasks. Local commits only, zero push, zero amend, explicit file paths, author Muhammad Ali noreply, no new dependencies, no npx. | Owner Phase 3 batch authorization prompt 2026-11-25. | Owner |
 | 2026-11-25 | D28 | Pure slug normalization and validation logic (`normalizeSlug`, `RESERVED_SLUGS`, `SLUG_STRICT_REGEX`) live in `src/shared/domain.ts` and are re-exported in `src/core/pathing.ts`. | Avoid layering violations: UI and background need slug normalization without importing filesystem path resolution logic from core. Domain rules remain pure functions in shared. | Agent / Owner |
 | 2026-11-25 | D29 | Challenge details retrieval uses `GET /rest/contests/master/challenges/{slug}/` (JSON REST API) as primary source and embedded HTML initial-state extraction (`community.challenges.challenge['{contest}/{slug}'].detail`) as fallback, matching `<script>` by decoded content (`%22community%22` / `%22challenges%22`) never by tag index (P3-T1b). | REST JSON endpoint is lighter and immune to HTML script reordering, while HTML initial-state fallback covers cases where the standalone REST endpoint changes or returns unexpected shape (Risk R6 caveat on `history.har`). | Agent / Owner |
+| 2026-11-25 | D30 | P4-T2 (`src/core/readme.ts`) uses Option A (zero external dependencies): a strict, pure-TypeScript HTML allowlist sanitizer and HTML→Markdown converter with zero DOM globals or runtime installs. | Avoids adding `turndown` / `DOMPurify` dependencies while keeping `src/core/` pure, deterministic, and isolated from DOM/browser APIs. | Owner / Agent |
+| 2026-11-25 | D31 | Approved adding `"notifications"` permission to `src/manifest.ts` and updating `tests/unit/manifest.test.ts` for P4-T7. | Required before `NotificationsPort` can emit single coalesced sync notifications; pre-approved for Phase 4. | Owner |
+| 2026-11-25 | D32 | Standing authorization for Phase 4 batch (`P4-T1`..`P4-T8`): local noreply commits only, no push, no amend, no new dependencies, no `npx`; `P4-T9` (manual browser smoke) deferred to owner verification pass. | Enables autonomous completion of all Phase 4 implementation and integration tests. | Owner |
 
 ## Risk log
 | ID | Risk | Status | Notes |
