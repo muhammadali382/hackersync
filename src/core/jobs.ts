@@ -32,7 +32,12 @@ const ALLOWED_TRANSITIONS: Readonly<Record<JobState, readonly JobState[]>> = {
     JobState.FAILED,
   ],
   [JobState.FETCHING_STATEMENT]: [JobState.RENDERING, JobState.RETRYING, JobState.FAILED],
-  [JobState.RENDERING]: [JobState.COMMITTING, JobState.COMPLETED, JobState.FAILED],
+  [JobState.RENDERING]: [
+    JobState.COMMITTING,
+    JobState.COMPLETED,
+    JobState.RETRYING,
+    JobState.FAILED,
+  ],
   [JobState.COMMITTING]: [JobState.COMPLETED, JobState.RETRYING, JobState.FAILED],
   [JobState.RETRYING]: [JobState.ENQUEUED, JobState.FETCHING_SUBMISSION, JobState.FAILED],
   [JobState.COMPLETED]: [],
