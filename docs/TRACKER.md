@@ -6,10 +6,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 ## Status snapshot
 | Field | Value |
 |-------|-------|
-| Current phase | P4 — Sync pipeline |
-| Current task | P4-T8 — Integration tests: all cases in QUALITY §2 "Pipeline" |
+| Current phase | P4 — Sync pipeline (P4-T1..P4-T8 done; P4-T9 manual smoke deferred) |
+| Current task | P4 gate prep complete; ready for Phase 5 (Bulk import) or owner manual smoke pass |
 | Last updated | 2026-11-25 |
-| Overall | P0 verified; P1, P2 & P3 automated implementations complete; P4-T1 complete (P4-T2..P4-T8 in progress); awaiting owner manual smoke checks when ready |
+| Overall | P0 verified; P1, P2, P3 & P4 automated implementations complete; awaiting owner manual smoke checks when ready |
 | Blockers | none |
 | Needs from owner | Run P1/P2/P3/P4 manual Firefox smoke checks when ready; push to trigger CI |
 
@@ -20,7 +20,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 | P1 | Scaffold & tooling | implementation done | unverified (manual check pending) |
 | P2 | GitHub integration | implementation done | unverified (manual smoke pending) |
 | P3 | HackerRank adapter | implementation done | unverified (manual P3-T9 pending) |
-| P4 | Sync pipeline | in progress | no |
+| P4 | Sync pipeline | implementation done | unverified (manual P4-T9 pending) |
 | P5 | React UI | not started | no |
 | P6 | Bulk import | not started | no |
 | P7 | Hardening | not started | no |
@@ -96,9 +96,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence) · `[u]` i
 - [x] P4-T5 Scheduler (alarms) for polling and retry; push lock (`src/background/scheduler.ts`, `src/background/index.ts`)
 - [x] P4-T6 Dedupe index + remote blob-SHA reconciliation (`src/adapters/github/reconcile.ts`, `tests/unit/reconcile.test.ts`)
 - [x] P4-T7 Notifications, badge, history updates (`src/background/feedback.ts`, `src/background/history.ts`, `src/manifest.ts`, `tests/unit/manifest.test.ts`; `notifications` permission added per D31)
-- [ ] P4-T8 Integration tests: all cases in QUALITY §2 "Pipeline"
-- [ ] P4-T9 Manual smoke items 1–8 (QUALITY §6)
-- [ ] **P4 gate verified**
+- [x] P4-T8 Integration tests: all cases in QUALITY §2 "Pipeline" (`tests/integration/sync-pipeline.test.ts` — 10/10 passing)
+- [ ] P4-T9 Manual smoke items 1–8 (QUALITY §6) — deferred to owner manual pass (`docs/P4-GATE-CHECKLIST.md`)
+- [ ] **P4 gate verified** (`UNVERIFIED`: awaiting P4-T9 manual smoke)
 
 ## P5 — React UI
 **Gate:** component tests + axe pass; all states designed; usability walkthrough done.
