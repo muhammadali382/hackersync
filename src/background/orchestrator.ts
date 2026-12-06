@@ -494,16 +494,25 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
 
       const folderRelPath = settings.nameDir ? `${settings.nameDir}/${folder}` : folder;
       const knownOwned = ctx.ownedFolders?.has(folder) ?? false;
+      let rateLimitMs: number | undefined;
       const remoteRes = await inspectRemoteProblemFolder(ghClients.client, {
         owner: settings.repo.owner,
         repo: settings.repo.name,
         branch: settings.repo.branch,
         folderRelPath,
         knownOwned,
+        onRateLimit: (ms) => {
+          rateLimitMs = ms;
+        },
       });
 
       if (!remoteRes.ok) {
-        return handleStepFailure(job, remoteRes.error, 'Remote folder inspection failed');
+        return handleStepFailure(
+          job,
+          remoteRes.error,
+          'Remote folder inspection failed',
+          rateLimitMs
+        );
       }
 
       const currentFileName = `Solution.${normalized.languageExt}`;

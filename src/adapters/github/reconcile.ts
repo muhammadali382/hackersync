@@ -225,6 +225,7 @@ export async function inspectRemoteProblemFolder(
     readonly branch?: string | undefined;
     readonly folderRelPath: string;
     readonly knownOwned?: boolean | undefined;
+    readonly onRateLimit?: ((retryAfterMs: number) => void) | undefined;
   }
 ): Promise<Result<RemoteFolderInspection, ErrorCode>> {
   const encodedFolder = encodePathSegments(params.folderRelPath);
@@ -245,6 +246,9 @@ export async function inspectRemoteProblemFolder(
         existingSolutions: [],
         remoteBlobs: {},
       });
+    }
+    if (folderRes.error.retryAfterMs !== undefined) {
+      params.onRateLimit?.(folderRes.error.retryAfterMs);
     }
     return err(folderRes.error.code);
   }
