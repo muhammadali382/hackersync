@@ -16,6 +16,7 @@ import { createLogger, type LogEntry } from '../shared/logger.ts';
 import { getAuthState, handleAuthAlarm } from './auth-flow.ts';
 import { createBulkImportExecutor } from './bulk-import.ts';
 import { DiagnosticsStore } from './diagnostics-store.ts';
+import { runStorageMigrations } from './migrations.ts';
 import { createSyncOrchestrator } from './orchestrator.ts';
 import { createRouter } from './router.ts';
 import { createSyncScheduler } from './scheduler.ts';
@@ -35,6 +36,8 @@ const logger = createLogger({
     void diagnosticsStore.record(entry);
   },
 });
+
+void runStorageMigrations(storagePort, logger);
 
 let detectorHandle: ReturnType<typeof attachSubmissionDetector> | null = null;
 
