@@ -13,7 +13,8 @@
 - **Phase 4 (Sync Pipeline):** Implementation done (manual Firefox smoke pending)
 - **Phase 5 (UI — Zero-dep TS + CSS per D33):** Implementation done (manual Firefox visual QA pending)
 - **Phase 6 (Bulk Import):** Implementation done (manual Firefox smoke pending)
-- **Phases 7–8 (Hardening, Release):** Upcoming
+- **Phase 7 (Hardening):** Automated hardening (`P7-T1`–`T3`, `T5`–`T7`, `T9`) done; e2e & manual Firefox pass pending
+- **Phase 8 (Release):** Upcoming
 
 See [docs/TRACKER.md](docs/TRACKER.md) for detailed task status, decisions, and gate checklists.
 
