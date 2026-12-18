@@ -21,6 +21,7 @@ export interface UiHistoryItem {
   readonly commitUrl?: string | undefined;
   readonly errorCode?: ErrorCode | undefined;
   readonly message?: string | undefined;
+  readonly acceptedAt?: number | undefined;
   readonly at: number;
 }
 
@@ -103,6 +104,7 @@ export async function readRecentHistory(
           errorCode:
             typeof rec['errorCode'] === 'string' ? (rec['errorCode'] as ErrorCode) : undefined,
           message: typeof rec['message'] === 'string' ? rec['message'] : undefined,
+          acceptedAt: typeof rec['acceptedAt'] === 'number' ? rec['acceptedAt'] : undefined,
           at: typeof rec['at'] === 'number' ? rec['at'] : 0,
         });
       }

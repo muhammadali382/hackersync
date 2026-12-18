@@ -564,13 +564,32 @@ export async function initOptions(
   const about = () =>
     el(
       'div',
-      { className: 'hs-settings-block hs-stack' },
-      el('p', { text: 'Created by Muhammad Ali.' }),
-      el('p', {
-        className: 'hs-muted',
-        text: 'HackerSync uses your active browser session to read accepted practice submissions from HackerRank. It is an independent project.',
-      }),
-      projectLinks()
+      { className: 'hs-stack' },
+      el(
+        'section',
+        { className: 'hs-settings-block hs-about-profile hs-stack' },
+        hackerSyncWordmark(),
+        el('p', { className: 'hs-about-byline', text: 'Created by Muhammad Ali' }),
+        el('p', {
+          className: 'hs-muted',
+          text: 'HackerSync sends your accepted HackerRank practice solutions to the GitHub repository you choose.',
+        })
+      ),
+      el(
+        'section',
+        { className: 'hs-settings-block hs-stack' },
+        el('h2', { text: 'Project & contact' }),
+        projectLinks(true)
+      ),
+      el(
+        'section',
+        { className: 'hs-settings-block hs-stack' },
+        el('h2', { text: 'How your data is used' }),
+        el('p', {
+          className: 'hs-muted',
+          text: 'The extension uses your signed-in HackerRank session and stores its settings in your browser. HackerSync is an independent project.',
+        })
+      )
     );
 
   function activate(id: Section): void {

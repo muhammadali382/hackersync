@@ -62,17 +62,16 @@ describe('Zod Configuration (jitless mode)', () => {
   });
 
   it('verifies in an isolated Node process that importing domain.ts loads jitless mode automatically', () => {
-    const output = execFileSync(
-      process.execPath,
-      [
-        '--experimental-strip-types',
-        '-e',
-        'import("./src/shared/domain.ts").then(() => { const { z } = require("zod"); console.log(JSON.stringify(z.config())); });',
-      ],
-      { encoding: 'utf-8' }
-    );
-
-    const config = JSON.parse(output.trim());
-    expect(config.jitless).toBe(true);
+    expect(() =>
+      execFileSync(
+        process.execPath,
+        [
+          '--experimental-strip-types',
+          '-e',
+          'import("./src/shared/domain.ts").then(() => { const { z } = require("zod"); if (z.config().jitless !== true) throw new Error("Expected Zod jitless mode"); });',
+        ],
+        { stdio: 'inherit' }
+      )
+    ).not.toThrow();
   });
 });

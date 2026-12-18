@@ -13,7 +13,11 @@ export function applyTheme(theme: Theme = 'lilac'): void {
   document.documentElement?.setAttribute('data-theme', theme);
 }
 
-export function watchTheme(storage: StoragePort, theme?: Theme): void {
+export function watchTheme(
+  storage: StoragePort,
+  theme?: Theme,
+  onChange?: (theme: Theme) => void
+): void {
   applyTheme(theme);
   if (typeof window === 'undefined') return;
   const unsubscribe = subscribeStorageKeys(
@@ -22,7 +26,9 @@ export function watchTheme(storage: StoragePort, theme?: Theme): void {
       const update = changes['settings']?.newValue;
       const choice =
         update && typeof update === 'object' && 'theme' in update ? update.theme : undefined;
-      applyTheme(schemes.find(({ key }) => key === choice)?.key);
+      const selected = schemes.find(({ key }) => key === choice)?.key ?? 'lilac';
+      applyTheme(selected);
+      onChange?.(selected);
     },
     storage
   );

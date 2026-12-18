@@ -13,10 +13,7 @@ export function hackerSyncWordmark(dashboard = false, newTab = false): HTMLEleme
       rel: newTab ? 'noopener noreferrer' : undefined,
       attrs: dashboard ? { 'aria-label': 'Open HackerSync dashboard' } : undefined,
     },
-    el('img', {
-      className: 'hs-wordmark__icon',
-      attrs: { src: 'brand/hackersync-mark.png', alt: '', width: '42', height: '42' },
-    }),
+    el('span', { className: 'hs-wordmark__icon', attrs: { 'aria-hidden': 'true' } }),
     el('span', {}, 'Hacker', el('span', { className: 'hs-wordmark__accent', text: 'Sync' }))
   );
 }
@@ -39,28 +36,69 @@ export function settingsLink(newTab = false): HTMLElement {
   );
 }
 
-export function projectLinks(): HTMLElement {
+const projectDestinations = [
+  {
+    label: 'GitHub',
+    accessibleName: 'HackerSync source on GitHub',
+    detail: 'Source code and documentation',
+    icon: 'github',
+    href: 'https://github.com/muhammadali382/hackersync',
+  },
+  {
+    label: 'LinkedIn',
+    accessibleName: 'Muhammad Ali on LinkedIn',
+    detail: 'Connect with Muhammad Ali',
+    icon: 'linkedin',
+    href: 'https://www.linkedin.com/in/muhammadali38/',
+  },
+  {
+    label: 'Email',
+    accessibleName: 'Email Muhammad Ali',
+    detail: 'Contact the developer',
+    icon: 'email',
+    href: 'mailto:muhammadali.aiml92@gmail.com',
+  },
+  {
+    label: 'Report an issue',
+    accessibleName: 'Report a HackerSync issue on GitHub',
+    detail: 'Bugs and feature requests',
+    icon: 'issue',
+    href: 'https://github.com/muhammadali382/hackersync/issues',
+  },
+] as const;
+
+export function projectLinks(detailed = false): HTMLElement {
+  const destinations = detailed ? projectDestinations : projectDestinations.slice(0, 3);
   return el(
-    'footer',
-    { className: 'hs-project-links', attrs: { 'aria-label': 'HackerSync project and contact' } },
-    el('a', {
-      href: 'https://github.com/muhammadali382/hackersync',
-      target: '_blank',
-      rel: 'noopener noreferrer',
-      text: 'GitHub',
-      attrs: { 'aria-label': 'HackerSync source on GitHub' },
-    }),
-    el('a', {
-      href: 'https://www.linkedin.com/in/muhammadali38/',
-      target: '_blank',
-      rel: 'noopener noreferrer',
-      text: 'LinkedIn',
-      attrs: { 'aria-label': 'Muhammad Ali on LinkedIn' },
-    }),
-    el('a', {
-      href: 'mailto:muhammadali.aiml92@gmail.com',
-      text: 'Email',
-      attrs: { 'aria-label': 'Email Muhammad Ali' },
+    detailed ? 'div' : 'footer',
+    {
+      className: detailed ? 'hs-project-links hs-project-links--detailed' : 'hs-project-links',
+      attrs: { 'aria-label': 'HackerSync project and contact' },
+    },
+    ...destinations.map(({ label, accessibleName, detail, icon, href }) => {
+      const iconElement = el('span', {
+        className: 'hs-project-icon hs-project-icon--' + icon,
+        attrs: { 'aria-hidden': 'true' },
+      });
+      return el(
+        'a',
+        {
+          href,
+          target: icon === 'email' ? undefined : '_blank',
+          rel: icon === 'email' ? undefined : 'noopener noreferrer',
+          text: detailed ? undefined : label,
+          attrs: { 'aria-label': accessibleName },
+        },
+        iconElement,
+        detailed
+          ? el(
+              'span',
+              { className: 'hs-project-link-copy' },
+              el('strong', { text: label }),
+              el('span', { className: 'hs-muted', text: detail })
+            )
+          : null
+      );
     })
   );
 }

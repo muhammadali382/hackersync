@@ -204,6 +204,8 @@ describe('sync pipeline integration (QUALITY §2)', () => {
     const history = await readHistory(h.storage);
     expect(history).toHaveLength(1);
     expect(history[0]?.status).toBe('synced');
+    expect(history[0]?.acceptedAt).toEqual(expect.any(Number));
+    expect(history[0]?.acceptedAt).toBeLessThanOrEqual(history[0]!.at);
     expect(h.notifications.getShown()).toHaveLength(1);
     expect(h.badge.getText()).toBe('✓');
   });

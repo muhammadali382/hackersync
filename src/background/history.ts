@@ -23,6 +23,7 @@ export const HistoryEntrySchema = z
     commitUrl: z.string().url().max(500).optional(),
     errorCode: z.nativeEnum(ErrorCode).optional(),
     message: z.string().max(300).optional(),
+    acceptedAt: z.number().int().nonnegative().optional(),
     at: z.number().int().nonnegative(),
   })
   .strict();

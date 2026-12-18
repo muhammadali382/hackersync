@@ -285,3 +285,43 @@
     grid-template-columns: 1fr;
   }
 }
+
+.hs-about-profile .hs-wordmark {
+  margin-inline-start: -6px;
+}
+
+.hs-about-byline {
+  font-weight: 650;
+}
+
+.hs-project-links--detailed {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 8px;
+}
+
+.hs-project-links--detailed a {
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px;
+  border: 1px solid var(--hs-border);
+  border-radius: 8px;
+}
+
+.hs-project-links--detailed a:hover {
+  border-color: var(--hs-primary);
+}
+
+.hs-project-links--detailed .hs-project-icon {
+  width: 19px;
+  height: 19px;
+}
+
+.hs-project-link-copy {
+  display: grid;
+  gap: 1px;
+}
+
+.hs-project-link-copy .hs-muted {
+  font-weight: 400;
+}

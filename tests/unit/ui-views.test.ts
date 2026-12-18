@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TOAST_HOST_ID, dismissInPageToast, showInPageToast } from '../../src/content/toast.js';
-import { defaultSettings } from '../../src/shared/domain.js';
+import { defaultSettings, type Theme } from '../../src/shared/domain.js';
 import type { MessagingPort } from '../../src/shared/ports.js';
 import { initOnboarding } from '../../src/ui/onboarding/index.js';
 import { initOptions } from '../../src/ui/options/index.js';
@@ -35,85 +35,206 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
     env.cleanup();
   });
 
-  it('shows the popup summary with only the wordmark and gear for extension navigation', async () => {
-    const storage = new FakeStorage();
-    const solve = {
-      hash: 'hash',
-      commitSha: 'commit',
-      commitUrl: 'https://github.com/octocat/repo',
-      at: 1000,
-    };
-    await storage.set({
-      synced: {
-        slugFolders: {},
-        solves: {
-          'two-sum::py': { ...solve, path: 'two-sum/Solution.py', difficulty: 'easy' },
-          'two-sum::js': { ...solve, path: 'two-sum/Solution.js' },
-          'arrays::py': { ...solve, path: 'arrays/Solution.py', difficulty: 'medium' },
-        },
-      },
-      history: [
-        {
-          id: 'h1',
-          submissionId: '1',
-          slug: 'two-sum',
-          title: 'Two Sum',
-          languageLabel: 'Python 3',
-          status: 'synced',
-          commitUrl: 'https://github.com/octocat/repo/commit/abc',
-          at: 1000,
-        },
-      ],
-    });
+  const layoutOrders = [
+    ['lilac', ['account', 'repository', 'activity']],
+    ['mint', ['repository', 'auto', 'activity']],
+    ['apricot', ['repository', 'activity']],
+    ['cobalt', ['status-card', 'repository', 'auto', 'activity']],
+  ] as const;
 
-    const settings = {
-      ...defaultSettings(),
-      repo: { owner: 'octocat', name: 'repo', branch: 'main', private: true },
-    };
+  it.each(layoutOrders)(
+    'renders the %s panel order and keeps the dashboard and settings links',
+    async (theme, order) => {
+      const storage = new FakeStorage();
+      const solve = {
+        hash: 'hash',
+        commitSha: 'commit',
+        commitUrl: 'https://github.com/octocat/repo',
+        at: 1000,
+      };
+      await storage.set({
+        synced: {
+          slugFolders: {},
+          solves: {
+            'two-sum::py': { ...solve, path: 'two-sum/Solution.py', difficulty: 'easy' },
+            'two-sum::js': { ...solve, path: 'two-sum/Solution.js' },
+            'arrays::py': { ...solve, path: 'arrays/Solution.py', difficulty: 'medium' },
+          },
+        },
+        history: [
+          {
+            id: 'h1',
+            submissionId: '1',
+            slug: 'two-sum',
+            title: 'Two Sum',
+            languageLabel: 'Python 3',
+            status: 'synced',
+            commitUrl: 'https://github.com/octocat/repo/commit/abc',
+            acceptedAt: 500,
+            at: 1000,
+          },
+        ],
+      });
 
-    const messaging = createMockMessaging((type, payload) => {
-      if (type === 'PING') return { ok: true, data: { pong: true, time: 1, version: '0.1.0' } };
-      if (type === 'GET_STATUS')
-        return {
-          ok: true,
-          data: { state: 'idle', activeJobCount: 0, paused: false, version: '0.1.0' },
-        };
-      if (type === 'GET_AUTH_STATUS')
+      const settings = {
+        ...defaultSettings(),
+        theme,
+        repo: { owner: 'octocat', name: 'repo', branch: 'main', private: true },
+      };
+
+      const messaging = createMockMessaging((type, payload) => {
+        if (type === 'PING') return { ok: true, data: { pong: true, time: 1, version: '0.1.0' } };
+        if (type === 'GET_STATUS')
+          return {
+            ok: true,
+            data: { state: 'idle', activeJobCount: 0, paused: false, version: '0.1.0' },
+          };
+        if (type === 'GET_AUTH_STATUS')
+          return { ok: true, data: { authenticated: true, verified: true, username: 'octocat' } };
+        if (type === 'GET_SETTINGS') return { ok: true, data: settings };
+        if (type === 'UPDATE_SETTINGS') return { ok: true, data: { ...settings, ...payload } };
+        return { ok: false, error: { code: 'BAD_REQUEST', message: 'unknown' } };
+      });
+
+      const root = new FakeDomElement('div');
+      await initPopup(root as unknown as HTMLElement, messaging, storage);
+
+      expect(root.findById('popup-status')?.textContent).toBe('Background: ok, v0.1.0');
+      expect(root.findById('popup-sync-count')?.textContent).toBe('2');
+      const [layout] = root.findAll((element) => element.getAttribute('data-layout') === theme);
+      expect(layout?.children.map((child) => child.className.split(' ')[1])).toEqual(
+        order.map((part) => 'hs-popup-' + part)
+      );
+      expect(layout?.findAll((element) => element.textContent === 'Two Sum')).toHaveLength(1);
+      const events = root.findAll((element) => element.className === 'hs-popup-event');
+      expect(events).toHaveLength(theme === 'apricot' ? 2 : 0);
+      if (theme === 'apricot') {
+        expect(events[0]?.children[0]?.textContent).toBe('Solution accepted');
+        expect(events[1]?.getAttribute('data-pushed')).toBe('true');
+        expect(events[1]?.children[0]?.textContent).toBe('Pushed to GitHub');
+      }
+      if (theme === 'lilac') {
+        expect(root.findAll((element) => element.textContent === 'Synced to GitHub')).toHaveLength(
+          1
+        );
+      }
+      if (theme === 'cobalt') {
+        expect(
+          root.findAll((element) => element.className.includes('hs-popup-status-card--success'))
+        ).toHaveLength(1);
+      }
+      expect(root.findById('popup-pause-toggle')).toBeNull();
+      const links = root.findAll((element) => element.tagName === 'A');
+      expect(
+        links.filter(({ href }) => href.split('#')[0]?.endsWith('.html')).map(({ href }) => href)
+      ).toEqual([
+        'onboarding.html',
+        'options.html',
+        ...(theme === 'mint' || theme === 'cobalt' ? ['options.html#behavior'] : []),
+      ]);
+      expect(links.find(({ href }) => href === 'onboarding.html')?.getAttribute('aria-label')).toBe(
+        'Open HackerSync dashboard'
+      );
+      expect(links.find(({ href }) => href === 'options.html')?.getAttribute('aria-label')).toBe(
+        'Settings'
+      );
+      expect(links.find(({ textContent }) => textContent === 'GitHub')?.href).toMatch(
+        /^https:\/\/github\.com\//
+      );
+      expect(links.find(({ textContent }) => textContent === 'LinkedIn')?.href).toMatch(
+        /^https:\/\/www\.linkedin\.com\/in\//
+      );
+      expect(links.find(({ textContent }) => textContent === 'Email')?.href).toMatch(/^mailto:/);
+    }
+  );
+
+  const statusCases = [
+    {
+      theme: 'apricot',
+      pending: 0,
+      paused: false,
+      failure: false,
+      latest: 'synced',
+      label: 'Pushed to GitHub',
+    },
+    {
+      theme: 'cobalt',
+      pending: 1,
+      paused: false,
+      failure: false,
+      latest: 'synced',
+      label: 'Syncing',
+    },
+    {
+      theme: 'cobalt',
+      pending: 0,
+      paused: true,
+      failure: false,
+      latest: 'synced',
+      label: 'Paused',
+    },
+    {
+      theme: 'cobalt',
+      pending: 0,
+      paused: false,
+      failure: true,
+      latest: 'synced',
+      label: 'Needs attention',
+    },
+    {
+      theme: 'cobalt',
+      pending: 0,
+      paused: false,
+      failure: false,
+      latest: 'skipped',
+      label: 'Ready to sync',
+    },
+    {
+      theme: 'cobalt',
+      pending: 0,
+      paused: false,
+      failure: false,
+      latest: 'noop',
+      label: 'Up to date',
+    },
+  ] as const;
+
+  it.each(statusCases)(
+    'shows $label for the $theme layout and current history',
+    async ({ theme, pending, paused, failure, latest, label }) => {
+      const storage = new FakeStorage();
+      const settings = {
+        ...defaultSettings(),
+        theme: theme as Theme,
+        paused,
+        repo: { owner: 'octocat', name: 'repo', branch: 'main', private: true },
+      };
+      const entry = { title: 'Two Sum', languageLabel: 'Python 3', at: 1000 };
+      await storage.set({
+        history: [
+          { ...entry, id: 'latest', submissionId: '2', status: latest },
+          ...(failure ? [{ ...entry, id: 'older', submissionId: '1', status: 'failed' }] : []),
+        ],
+      });
+      const messaging = createMockMessaging((type) => {
+        if (type === 'PING') return { ok: true, data: { version: '0.1.0' } };
+        if (type === 'GET_STATUS')
+          return { ok: true, data: { state: 'idle', activeJobCount: pending } };
+        if (type === 'GET_SETTINGS') return { ok: true, data: settings };
         return { ok: true, data: { authenticated: true, verified: true, username: 'octocat' } };
-      if (type === 'GET_SETTINGS') return { ok: true, data: settings };
-      if (type === 'UPDATE_SETTINGS') return { ok: true, data: { ...settings, ...payload } };
-      return { ok: false, error: { code: 'BAD_REQUEST', message: 'unknown' } };
-    });
-
-    const root = new FakeDomElement('div');
-    await initPopup(root as unknown as HTMLElement, messaging, storage);
-
-    expect(root.findById('popup-status')?.textContent).toBe('Background: ok, v0.1.0');
-    expect(root.findById('popup-sync-count')?.textContent).toBe('2');
-    expect(
-      root.findById('popup-latest')?.findAll((element) => element.tagName === 'STRONG')[0]
-        ?.textContent
-    ).toBe('Two Sum');
-    expect(root.findById('popup-pause-toggle')).toBeNull();
-    const links = root.findAll((element) => element.tagName === 'A');
-    expect(links.filter(({ href }) => href.endsWith('.html')).map(({ href }) => href)).toEqual([
-      'onboarding.html',
-      'options.html',
-    ]);
-    expect(links.find(({ href }) => href === 'onboarding.html')?.getAttribute('aria-label')).toBe(
-      'Open HackerSync dashboard'
-    );
-    expect(links.find(({ href }) => href === 'options.html')?.getAttribute('aria-label')).toBe(
-      'Settings'
-    );
-    expect(links.find(({ textContent }) => textContent === 'GitHub')?.href).toMatch(
-      /^https:\/\/github\.com\//
-    );
-    expect(links.find(({ textContent }) => textContent === 'LinkedIn')?.href).toMatch(
-      /^https:\/\/www\.linkedin\.com\/in\//
-    );
-    expect(links.find(({ textContent }) => textContent === 'Email')?.href).toMatch(/^mailto:/);
-  });
+      });
+      const root = new FakeDomElement('div');
+      await initPopup(root as unknown as HTMLElement, messaging, storage);
+      expect(root.findAll((element) => element.textContent === label)).toHaveLength(1);
+      expect(
+        root.findAll((element) => element.className.includes('hs-popup-status-card--success'))
+      ).toHaveLength(label === 'Up to date' ? 1 : 0);
+      if (theme === 'apricot') {
+        expect(root.findAll((element) => element.className === 'hs-popup-event')).toHaveLength(1);
+        expect(root.findAll((element) => element.textContent === 'View commit')).toHaveLength(0);
+      }
+    }
+  );
 
   it('advances automatically only after the GitHub identity is verified', async () => {
     vi.useFakeTimers();
@@ -493,6 +614,14 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
     expect(settings.paused).toBe(true);
     root.findById('options-nav-import')?.click();
     expect(root.findById('options-bulk-import')).not.toBeNull();
+
+    root.findById('options-nav-about')?.click();
+    const about = root.findById('settings-panel-about');
+    expect(
+      about?.findAll((element) => element.className.startsWith('hs-project-icon '))
+    ).toHaveLength(4);
+    expect(about?.findAll((element) => element.href.startsWith('mailto:'))).toHaveLength(1);
+    expect(about?.findAll((element) => element.href.endsWith('/issues'))).toHaveLength(1);
 
     // Reset dialog opens and clears storage on confirm
     await storage.set({ customKey: 'val' });

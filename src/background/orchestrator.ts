@@ -103,6 +103,7 @@ interface WorkingContext {
   solutionHash?: string;
   files?: Array<{ path: string; content: string }>;
   commitMessage?: string;
+  acceptedAt?: number;
   ownedFolders?: Set<string>;
 }
 
@@ -387,6 +388,7 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
 
       const normalized = subOutcome.normalized;
       ctx.normalized = normalized;
+      ctx.acceptedAt = deps.clock.now();
 
       const syncRecord = await readSyncRecord(deps.storage);
       const mappedFolder = Object.hasOwn(syncRecord.slugFolders, normalized.slug)
@@ -709,6 +711,7 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
         title: ctx.challenge?.title ?? normalized.title,
         languageLabel: normalized.languageLabel,
         status: commitRes.value.status === 'committed' ? 'synced' : 'noop',
+        acceptedAt: ctx.acceptedAt,
         commitUrl,
         at: deps.clock.now(),
       });

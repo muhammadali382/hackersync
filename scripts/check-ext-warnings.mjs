@@ -6,32 +6,43 @@
  * Ensures zero errors and fails if any unexpected warning code is emitted.
  */
 
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import console from 'node:console';
-import { resolve } from 'node:path';
+import { closeSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import process from 'node:process';
 
 export const ALLOWED_WARNING_CODES = new Set(['MISSING_DATA_COLLECTION_PERMISSIONS']);
 
 export function verifyExtWarnings(distDir = resolve(process.cwd(), 'dist')) {
   const webExtBin = resolve(process.cwd(), 'node_modules', '.bin', 'web-ext');
-  let output;
+  const directory = mkdtempSync(join(tmpdir(), 'hackersync-lint-report-'));
+  const reportPath = join(directory, 'lint.json');
+  const report = openSync(reportPath, 'w');
+  let lint;
+  let result;
   try {
-    output = execFileSync(webExtBin, ['lint', '--source-dir', distDir, '--output', 'json'], {
-      encoding: 'utf-8',
-      stdio: ['ignore', 'pipe', 'pipe'],
+    // Capture the complete JSON even when the CLI exits without draining a stdout pipe.
+    lint = spawnSync(webExtBin, ['lint', '--source-dir', distDir, '--output', 'json'], {
+      stdio: ['ignore', report, 'inherit'],
     });
-  } catch (err) {
-    output = err.stdout?.toString() || '';
-    if (!output) {
-      throw err;
-    }
+    if (lint.error) throw lint.error;
+    const output = readFileSync(reportPath, 'utf8');
+    if (!output.trim()) throw new Error('web-ext lint did not produce a JSON report.');
+    result = JSON.parse(output);
+  } finally {
+    closeSync(report);
+    rmSync(directory, { recursive: true, force: true });
   }
 
-  const result = JSON.parse(output);
   const errorCount = result.summary?.errors ?? result.errors?.length ?? 0;
   if (errorCount > 0) {
     throw new Error(`web-ext lint reported ${errorCount} error(s).`);
+  }
+
+  if (lint.status !== 0) {
+    throw new Error('web-ext lint did not exit successfully.');
   }
 
   const warnings = result.warnings || [];
