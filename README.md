@@ -31,9 +31,11 @@ Strict layer isolation enforced by ESLint (`eslint.config.js`) and tested in `te
 
 ## Extension settings
 
-Use **Options → Account & repository** to change where future solutions go. **Sync settings** previews the message for a new solution and an update. The template supports `{action}`, `{title}`, `{language}`, and `{slug}`. Bulk imports use one summary message per batch.
+Click the HackerSync logo or name in the popup to open the dashboard. The gear opens Settings.
 
-**Import** scans accepted practice submissions and shows the destination before you start. **Appearance** sets the light theme across the popup, setup, and Options. Lilac Link is the default.
+Use **Account & repository** to change the sync destination. **Output & templates** previews the commit message for a new or updated solution. The template supports `{action}`, `{title}`, `{language}`, and `{slug}`. **Sync behavior** controls auto-sync and filtering.
+
+**Import history** scans accepted practice submissions and shows the destination before you start. **Theme** previews the four light palettes and saves your selection across the extension. Lilac Link is the default.
 
 ## Privacy & Data Safety
 

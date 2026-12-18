@@ -10,7 +10,14 @@ import type {
 } from '../../shared/messages.ts';
 import type { MessagingPort, StoragePort } from '../../shared/ports.ts';
 import { clearChildren, el } from '../components/dom.ts';
-import { HACKERRANK_PRACTICE, hackerSyncWordmark, repositoryUrl } from '../components/identity.ts';
+import {
+  HACKERRANK_PRACTICE,
+  hackerSyncWordmark,
+  projectLinks,
+  repositoryUrl,
+  settingsLink,
+  syncStats,
+} from '../components/identity.ts';
 import { createButton } from '../components/primitives.ts';
 import { copyToClipboard, sendBgRequest, subscribeStorageKeys } from '../hooks/client.ts';
 import { readSyncSummary } from '../hooks/sync-summary.ts';
@@ -39,7 +46,7 @@ export async function initOnboarding(
   let summary = await readSyncSummary(storage);
   let verified = false;
   let choosing = repository;
-  let confirmUnlink = false;
+  const setupOnly = authenticate || repository;
   let device: GitHubLoginStatusResponseData | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let generation = 0;
@@ -254,23 +261,6 @@ export async function initOnboarding(
       }
       await saveRepository(created);
     }
-  }
-
-  async function unlinkRepository(): Promise<void> {
-    busy = true;
-    error = '';
-    render();
-    const result = await sendBgRequest('UNLINK_REPO', {}, messaging);
-    busy = false;
-    if (result.ok) {
-      currentRepo = undefined;
-      confirmUnlink = false;
-      choosing = false;
-      resetRepositoryForm();
-    } else {
-      error = result.message;
-    }
-    render(true);
   }
 
   function authenticationPage(): HTMLElement {
@@ -532,16 +522,11 @@ export async function initOnboarding(
               (mode === 'existing' && !candidate) ||
               (publicRepo && !publicAcknowledged && !created),
           }),
-          choosing
-            ? createButton({
-                label: 'Back',
-                variant: 'ghost',
-                disabled: busy,
-                onClick: () => {
-                  choosing = false;
-                  resetRepositoryForm();
-                  render(true);
-                },
+          choosing && currentRepo
+            ? el('a', {
+                className: 'hs-btn hs-btn--ghost',
+                href: 'options.html#account',
+                text: 'Back to settings',
               })
             : null
         )
@@ -549,21 +534,14 @@ export async function initOnboarding(
     );
   }
 
-  function dashboard(repo: Repo): HTMLElement {
-    const counts = [
-      { label: 'Easy', value: summary.easy, tone: 'easy' },
-      { label: 'Medium', value: summary.medium, tone: 'medium' },
-      { label: 'Hard', value: summary.hard, tone: 'hard' },
-    ];
-    if (summary.unrated) counts.push({ label: 'Unrated', value: summary.unrated, tone: 'unrated' });
+  function dashboard(repo: Repo, heading: HTMLElement): HTMLElement {
     return el(
       'section',
       { className: 'hs-flow-card hs-stack' },
-      el('h2', { text: 'Your sync dashboard' }),
+      heading,
       el(
         'div',
         { className: 'hs-destination' },
-        el('span', { className: 'hs-state-pill', text: 'Repository linked' }),
         el('a', {
           className: 'hs-destination__name',
           href: repositoryUrl(repo.owner, repo.name),
@@ -573,119 +551,76 @@ export async function initOnboarding(
         }),
         el('span', {
           className: 'hs-muted',
-          text: `${repo.branch} · ${repo.private ? 'Private' : 'Public'}`,
+          text: repo.branch + ' · ' + (repo.private ? 'Private' : 'Public'),
         })
       ),
-      el(
-        'dl',
-        { className: 'hs-sync-stats', attrs: { 'aria-label': 'Sync statistics' } },
-        el(
-          'div',
-          { className: 'hs-sync-stat hs-sync-stat--total' },
-          el('dt', { text: 'Problems synced' }),
-          el('dd', { id: 'onboarding-sync-count', text: String(summary.total) })
-        ),
-        ...counts.map(({ label, value, tone }) =>
-          el(
-            'div',
-            { className: `hs-sync-stat hs-sync-stat--${tone}` },
-            el('dt', { text: label }),
-            el('dd', { text: String(value) })
-          )
-        )
-      ),
-      el(
-        'div',
-        { className: 'hs-row' },
-        el('a', {
-          className: 'hs-btn hs-btn--primary',
-          href: HACKERRANK_PRACTICE,
-          target: '_blank',
-          rel: 'noopener noreferrer',
-          text: 'Open HackerRank',
-        }),
-        createButton({
-          label: 'Change repository',
-          variant: 'ghost',
-          disabled: busy,
-          onClick: () => {
-            choosing = true;
-            confirmUnlink = false;
-            resetRepositoryForm();
-            render(true);
-          },
-        }),
-        !confirmUnlink
-          ? createButton({
-              id: 'onboarding-unlink',
-              label: 'Unlink',
-              variant: 'ghost',
-              onClick: () => {
-                confirmUnlink = true;
-                render();
-              },
-            })
-          : null
-      ),
-      confirmUnlink
-        ? el(
-            'div',
-            { className: 'hs-unlink-confirm hs-stack' },
-            el('p', {
-              text: 'Stop syncing to this repository? Its files and commits will stay on GitHub.',
-            }),
-            el(
-              'div',
-              { className: 'hs-row' },
-              createButton({
-                id: 'onboarding-confirm-unlink',
-                label: 'Unlink repository',
-                variant: 'danger',
-                loading: busy,
-                onClick: () => void unlinkRepository(),
-              }),
-              createButton({
-                label: 'Cancel',
-                variant: 'ghost',
-                disabled: busy,
-                onClick: () => {
-                  confirmUnlink = false;
-                  error = '';
-                  render();
-                },
-              })
-            )
-          )
-        : null
+      syncStats(summary, 'onboarding-sync-count'),
+      el('a', {
+        className: 'hs-btn hs-btn--primary',
+        href: HACKERRANK_PRACTICE,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        text: 'Open HackerRank',
+      }),
+      projectLinks()
+    );
+  }
+
+  function repositoryLinked(repo: Repo): HTMLElement {
+    return el(
+      'section',
+      { className: 'hs-flow-card hs-stack' },
+      el('h2', { text: 'Repository linked' }),
+      el('a', {
+        className: 'hs-destination__name',
+        href: repositoryUrl(repo.owner, repo.name),
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        text: repoKey(repo),
+      }),
+      el('p', {
+        className: 'hs-muted',
+        text: 'Accepted practice submissions can now sync to this repository.',
+      }),
+      el('a', { className: 'hs-btn', href: 'options.html#account', text: 'Back to settings' })
     );
   }
 
   function render(focus = false): void {
     const oldFocus = document.activeElement?.id;
     clearChildren(root);
-    const content = !verified
-      ? authenticationPage()
-      : currentRepo && !choosing
-        ? dashboard(currentRepo)
-        : repositoryPage();
+    const linked = verified && !choosing ? currentRepo : undefined;
+    const showDashboard = Boolean(linked && !setupOnly);
     const heading = el('h1', {
       id: 'onboarding-heading',
       tabIndex: -1,
-      text: 'HackerRank to GitHub',
+      text: showDashboard ? 'Sync dashboard' : 'HackerRank to GitHub',
     });
+    const content = linked
+      ? setupOnly
+        ? repositoryLinked(linked)
+        : dashboard(linked, heading)
+      : verified
+        ? repositoryPage()
+        : authenticationPage();
     root.appendChild(
       el(
         'main',
-        { id: 'onboarding-container', className: 'hs-flow' },
-        el(
-          'header',
-          { className: 'hs-flow-intro' },
-          hackerSyncWordmark(),
-          heading,
-          el('p', {
-            text: 'Sync accepted practice solutions and their READMEs to your GitHub repository.',
-          })
-        ),
+        {
+          id: 'onboarding-container',
+          className: showDashboard ? 'hs-flow hs-flow--dashboard' : 'hs-flow',
+        },
+        showDashboard
+          ? el('header', { className: 'hs-dashboard-header' }, hackerSyncWordmark(), settingsLink())
+          : el(
+              'header',
+              { className: 'hs-flow-intro' },
+              hackerSyncWordmark(true),
+              heading,
+              el('p', {
+                text: 'Sync accepted practice solutions and their READMEs to your GitHub repository.',
+              })
+            ),
         el(
           'div',
           { className: 'hs-stack' },
@@ -718,7 +653,7 @@ export async function initOnboarding(
     () => {
       void readSyncSummary(storage).then((counts) => {
         summary = counts;
-        if (verified && currentRepo && !choosing) render();
+        if (verified && currentRepo && !choosing && !setupOnly) render();
       });
     },
     storage

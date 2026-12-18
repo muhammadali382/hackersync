@@ -48,7 +48,7 @@
 }
 
 .hs-settings-nav-button:hover,
-.hs-settings-nav-button[aria-current='page'] {
+.hs-settings-nav-button[aria-selected='true'] {
   background: var(--hs-brand-wash);
   color: var(--hs-primary);
 }
@@ -86,10 +86,11 @@
 
 .hs-settings-block,
 .hs-theme-card {
+  margin: 0;
   border: 1px solid var(--hs-brand-line);
   border-radius: 14px;
   padding: 16px;
-  min-width: 0;
+  min-inline-size: 0;
 }
 
 .hs-setting-value {
@@ -283,11 +284,4 @@
   .hs-commit-preview {
     grid-template-columns: 1fr;
   }
-}
-
-.hs-settings-fields {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  min-inline-size: 0;
 }

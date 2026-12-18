@@ -1,11 +1,18 @@
+import type { SyncSummary } from '../hooks/sync-summary.ts';
 import { el } from './dom.ts';
 
 export const HACKERRANK_PRACTICE = 'https://www.hackerrank.com/dashboard';
 
-export function hackerSyncWordmark(): HTMLElement {
+export function hackerSyncWordmark(dashboard = false, newTab = false): HTMLElement {
   return el(
-    'div',
-    { className: 'hs-wordmark' },
+    dashboard ? 'a' : 'div',
+    {
+      className: 'hs-wordmark',
+      href: dashboard ? 'onboarding.html' : undefined,
+      target: newTab ? '_blank' : undefined,
+      rel: newTab ? 'noopener noreferrer' : undefined,
+      attrs: dashboard ? { 'aria-label': 'Open HackerSync dashboard' } : undefined,
+    },
     el('img', {
       className: 'hs-wordmark__icon',
       attrs: { src: 'brand/hackersync-mark.png', alt: '', width: '42', height: '42' },
@@ -16,4 +23,71 @@ export function hackerSyncWordmark(): HTMLElement {
 
 export function repositoryUrl(owner: string, name: string): string {
   return `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
+}
+
+export function settingsLink(newTab = false): HTMLElement {
+  return el(
+    'a',
+    {
+      className: 'hs-settings-link',
+      href: 'options.html',
+      target: newTab ? '_blank' : undefined,
+      rel: newTab ? 'noopener noreferrer' : undefined,
+      attrs: { 'aria-label': 'Settings', title: 'Settings' },
+    },
+    el('span', { className: 'hs-settings-icon', attrs: { 'aria-hidden': 'true' } })
+  );
+}
+
+export function projectLinks(): HTMLElement {
+  return el(
+    'footer',
+    { className: 'hs-project-links', attrs: { 'aria-label': 'HackerSync project and contact' } },
+    el('a', {
+      href: 'https://github.com/muhammadali382/hackersync',
+      target: '_blank',
+      rel: 'noopener noreferrer',
+      text: 'GitHub',
+      attrs: { 'aria-label': 'HackerSync source on GitHub' },
+    }),
+    el('a', {
+      href: 'https://www.linkedin.com/in/muhammadali38/',
+      target: '_blank',
+      rel: 'noopener noreferrer',
+      text: 'LinkedIn',
+      attrs: { 'aria-label': 'Muhammad Ali on LinkedIn' },
+    }),
+    el('a', {
+      href: 'mailto:muhammadali.aiml92@gmail.com',
+      text: 'Email',
+      attrs: { 'aria-label': 'Email Muhammad Ali' },
+    })
+  );
+}
+
+export function syncStats(summary: SyncSummary, totalId: string): HTMLElement {
+  const counts = [
+    { label: 'Easy', value: summary.easy, tone: 'easy' },
+    { label: 'Medium', value: summary.medium, tone: 'medium' },
+    { label: 'Hard', value: summary.hard, tone: 'hard' },
+  ];
+  if (summary.unrated) counts.push({ label: 'Unrated', value: summary.unrated, tone: 'unrated' });
+  return el(
+    'dl',
+    { className: 'hs-sync-stats', attrs: { 'aria-label': 'Sync statistics' } },
+    el(
+      'div',
+      { className: 'hs-sync-stat hs-sync-stat--total' },
+      el('dt', { text: 'Problems synced' }),
+      el('dd', { id: totalId, text: String(summary.total) })
+    ),
+    ...counts.map(({ label, value, tone }) =>
+      el(
+        'div',
+        { className: 'hs-sync-stat hs-sync-stat--' + tone },
+        el('dt', { text: label }),
+        el('dd', { text: String(value) })
+      )
+    )
+  );
 }

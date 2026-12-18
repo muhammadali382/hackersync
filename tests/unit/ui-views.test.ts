@@ -35,9 +35,23 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
     env.cleanup();
   });
 
-  it('Popup shows latest activity and toggles automatic sync', async () => {
+  it('shows the popup summary with only the wordmark and gear for extension navigation', async () => {
     const storage = new FakeStorage();
+    const solve = {
+      hash: 'hash',
+      commitSha: 'commit',
+      commitUrl: 'https://github.com/octocat/repo',
+      at: 1000,
+    };
     await storage.set({
+      synced: {
+        slugFolders: {},
+        solves: {
+          'two-sum::py': { ...solve, path: 'two-sum/Solution.py', difficulty: 'easy' },
+          'two-sum::js': { ...solve, path: 'two-sum/Solution.js' },
+          'arrays::py': { ...solve, path: 'arrays/Solution.py', difficulty: 'medium' },
+        },
+      },
       history: [
         {
           id: 'h1',
@@ -75,17 +89,30 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
     await initPopup(root as unknown as HTMLElement, messaging, storage);
 
     expect(root.findById('popup-status')?.textContent).toBe('Background: ok, v0.1.0');
-    const historyList = root.findById('popup-history-list');
-    expect(historyList?.children).toHaveLength(1);
-
-    const pauseBtn = root.findById('popup-pause-toggle');
-    expect(pauseBtn?.getAttribute('aria-checked')).toBe('true');
-    pauseBtn?.click();
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(messaging.send).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'UPDATE_SETTINGS', payload: { paused: true } })
+    expect(root.findById('popup-sync-count')?.textContent).toBe('2');
+    expect(
+      root.findById('popup-latest')?.findAll((element) => element.tagName === 'STRONG')[0]
+        ?.textContent
+    ).toBe('Two Sum');
+    expect(root.findById('popup-pause-toggle')).toBeNull();
+    const links = root.findAll((element) => element.tagName === 'A');
+    expect(links.filter(({ href }) => href.endsWith('.html')).map(({ href }) => href)).toEqual([
+      'onboarding.html',
+      'options.html',
+    ]);
+    expect(links.find(({ href }) => href === 'onboarding.html')?.getAttribute('aria-label')).toBe(
+      'Open HackerSync dashboard'
     );
+    expect(links.find(({ href }) => href === 'options.html')?.getAttribute('aria-label')).toBe(
+      'Settings'
+    );
+    expect(links.find(({ textContent }) => textContent === 'GitHub')?.href).toMatch(
+      /^https:\/\/github\.com\//
+    );
+    expect(links.find(({ textContent }) => textContent === 'LinkedIn')?.href).toMatch(
+      /^https:\/\/www\.linkedin\.com\/in\//
+    );
+    expect(links.find(({ textContent }) => textContent === 'Email')?.href).toMatch(/^mailto:/);
   });
 
   it('advances automatically only after the GitHub identity is verified', async () => {
@@ -253,7 +280,7 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
     }
   );
 
-  it('links only an explicitly chosen writable repository', async () => {
+  it('links an explicitly chosen writable repository and stays in setup', async () => {
     const storage = new FakeStorage();
     const repo = {
       id: 1,
@@ -282,7 +309,7 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
       throw new Error(type);
     });
     const root = new FakeDomElement('div');
-    await initOnboarding(root as unknown as HTMLElement, messaging, storage);
+    await initOnboarding(root as unknown as HTMLElement, messaging, storage, { repository: true });
     const mode = root.findById('onboarding-repo-mode')!;
     mode.value = 'existing';
     mode.dispatchEvent('change');
@@ -303,7 +330,9 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
         payload: { owner: 'octocat', name: 'practice', expectedPrivate: true },
       })
     );
-    expect(root.findById('onboarding-sync-count')?.textContent).toBe('0');
+    expect(root.findById('onboarding-sync-count')).toBeNull();
+    expect(root.findAll((element) => element.textContent === 'Repository linked')).toHaveLength(1);
+    expect(root.findAll((element) => element.href === 'onboarding.html')).toHaveLength(1);
   });
 
   it('opens the GitHub connection page directly from the signed-out popup', async () => {
@@ -331,7 +360,7 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
     }
   });
 
-  it('counts problems rather than languages and keeps GitHub connected when unlinking', async () => {
+  it('counts unique problems on the dashboard and unlinks from Account without disconnecting', async () => {
     const storage = new FakeStorage();
     const solve = {
       hash: 'hash',
@@ -349,6 +378,7 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
         },
       },
     });
+    let linked = true;
     const messaging = createMockMessaging((type) => {
       if (type === 'GET_AUTH_STATUS')
         return { ok: true, data: { authenticated: true, verified: true, username: 'octocat' } };
@@ -357,32 +387,41 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
           ok: true,
           data: {
             ...defaultSettings(),
-            repo: { owner: 'octocat', name: 'sandbox', branch: 'main', private: true },
+            repo: linked
+              ? { owner: 'octocat', name: 'sandbox', branch: 'main', private: true }
+              : undefined,
           },
         };
-      if (type === 'UNLINK_REPO') return { ok: true, data: { ok: true } };
+      if (type === 'UNLINK_REPO') {
+        linked = false;
+        return { ok: true, data: { ok: true } };
+      }
       throw new Error(type);
     });
-    const root = new FakeDomElement('div');
-    await initOnboarding(root as unknown as HTMLElement, messaging, storage);
-    expect(root.findById('onboarding-sync-count')?.textContent).toBe('2');
+    const dashboard = new FakeDomElement('div');
+    await initOnboarding(dashboard as unknown as HTMLElement, messaging, storage);
+    expect(dashboard.findById('onboarding-sync-count')?.textContent).toBe('2');
     expect(
-      root.findAll((element) => element.tagName === 'DT').map((element) => element.textContent)
+      dashboard.findAll((element) => element.tagName === 'DT').map((element) => element.textContent)
     ).toEqual(['Problems synced', 'Easy', 'Medium', 'Hard', 'Unrated']);
-    root.findById('onboarding-unlink')?.click();
+    expect(dashboard.findAll((element) => element.href === 'options.html')).toHaveLength(1);
+
+    const settingsPage = new FakeDomElement('div');
+    await initOptions(settingsPage as unknown as HTMLElement, messaging, storage);
+    settingsPage.findById('options-unlink')?.click();
     expect(messaging.send).not.toHaveBeenCalledWith(
       expect.objectContaining({ type: 'UNLINK_REPO' })
     );
-    root.findById('onboarding-confirm-unlink')?.click();
+    settingsPage.findById('options-unlink-dialog-confirm')?.click();
     await flushAsync();
-    expect(root.findById('onboarding-repo-mode')?.value).toBe('');
-    expect(root.findById('onboarding-sync-count')).toBeNull();
+    expect(settingsPage.findById('options-repo-summary')?.textContent).toBe('No repository linked');
+    expect(settingsPage.findById('options-account-summary')?.textContent).toBe('@octocat');
     expect(messaging.send).not.toHaveBeenCalledWith(
       expect.objectContaining({ type: 'GITHUB_LOGOUT' })
     );
   });
 
-  it('Options validates nameDir, updates live template preview, and confirms Reset Data', async () => {
+  it('saves output, behavior, and theme in separate tabs and confirms Reset Data', async () => {
     const storage = new FakeStorage();
     let settings = defaultSettings();
 
@@ -403,7 +442,15 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
     await initOptions(root as unknown as HTMLElement, messaging, storage);
 
     expect(root.findById('options-account-summary')?.textContent).toBe('@octocat');
-    root.findById('options-nav-sync')?.click();
+    const accountTab = root.findById('options-nav-account');
+    expect(accountTab?.getAttribute('aria-selected')).toBe('true');
+    accountTab?.dispatchEvent('keydown', { key: 'ArrowDown', preventDefault: vi.fn() });
+    expect(root.findById('options-nav-output')?.getAttribute('aria-selected')).toBe('true');
+    expect(root.findById('options-skip-languages')).toBeNull();
+    const submitCurrent = () =>
+      root
+        .findAll((element) => element.tagName === 'FORM')[0]
+        ?.dispatchEvent('submit', { preventDefault: vi.fn() });
     const template = root.findById('options-commit-template')!;
     template.value = '{action} {slug}';
     template.dispatchEvent('input');
@@ -412,23 +459,40 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
 
     const nameDirInput = root.findById('options-namedir')!;
     nameDirInput.value = '../bad';
-    root.findById('options-save')?.click();
+    submitCurrent();
     await flushAsync();
     expect(root.findById('options-notice')?.textContent).toContain('two lowercase folder segments');
 
     const validFolderInput = root.findById('options-namedir')!;
     validFolderInput.value = 'practice/arrays';
-    root.findById('options-save')?.click();
+    submitCurrent();
     await flushAsync();
     expect(settings.nameDir).toBe('practice/arrays');
+    expect(settings.commitTemplate).toBe('{action} {slug}');
+
+    root.findById('options-nav-behavior')?.click();
+    expect(root.findById('options-commit-template')).toBeNull();
+    root.findById('options-auto-sync')!.checked = false;
+    root.findById('options-skip-languages')!.value = 'BASH, sql, bash';
+    submitCurrent();
+    await flushAsync();
+    expect(settings.paused).toBe(true);
+    expect(settings.skipLanguages).toEqual(['bash', 'sql']);
     expect(settings.commitTemplate).toBe('{action} {slug}');
 
     root.findById('options-nav-theme')?.click();
     expect(root.findById('theme-lilac')?.getAttribute('aria-pressed')).toBe('true');
     root.findById('theme-mint')?.click();
+    expect(settings.theme).toBe('lilac');
+    expect(root.findById('theme-mint')?.getAttribute('aria-pressed')).toBe('true');
+    root.findById('options-save-theme')?.click();
     await flushAsync();
     expect(settings.theme).toBe('mint');
     expect(root.findById('theme-mint')?.getAttribute('aria-pressed')).toBe('true');
+
+    expect(settings.paused).toBe(true);
+    root.findById('options-nav-import')?.click();
+    expect(root.findById('options-bulk-import')).not.toBeNull();
 
     // Reset dialog opens and clears storage on confirm
     await storage.set({ customKey: 'val' });

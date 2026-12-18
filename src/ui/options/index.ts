@@ -12,10 +12,11 @@ import type {
   AuthStatusResponseData,
   DiagnosticsResponseData,
   SettingsResponseData,
+  UpdateSettingsPayload,
 } from '../../shared/messages.ts';
 import type { MessagingPort, StoragePort } from '../../shared/ports.ts';
 import { clearChildren, el } from '../components/dom.ts';
-import { hackerSyncWordmark, repositoryUrl } from '../components/identity.ts';
+import { hackerSyncWordmark, projectLinks, repositoryUrl } from '../components/identity.ts';
 import { createButton, createDialog } from '../components/primitives.ts';
 import { copyToClipboard, sendBgRequest, subscribeStorageKeys } from '../hooks/client.ts';
 import { applyTheme, schemes, watchTheme } from '../hooks/theme.ts';
@@ -24,15 +25,28 @@ import { mountDevHarness } from './dev-harness.ts';
 
 const sections = [
   { id: 'account', label: 'Account & repository' },
-  { id: 'sync', label: 'Sync settings' },
-  { id: 'import', label: 'Import' },
-  { id: 'theme', label: 'Appearance' },
-  { id: 'advanced', label: 'Advanced' },
+  { id: 'output', label: 'Output & templates' },
+  { id: 'theme', label: 'Theme' },
+  { id: 'behavior', label: 'Sync behavior' },
+  { id: 'import', label: 'Import history' },
+  { id: 'advanced', label: 'Diagnostics & data' },
   { id: 'about', label: 'About' },
 ] as const;
 
 type Section = (typeof sections)[number]['id'];
 type Notice = { error: boolean; text: string };
+type OutputDraft = Pick<
+  Settings,
+  'nameDir' | 'commitTemplate' | 'includeReadme' | 'includeStatement'
+>;
+type BehaviorDraft = Pick<Settings, 'assessmentGuard' | 'paused'> & { languages: string };
+type PreferenceSection = 'output' | 'behavior' | 'theme';
+
+const savedMessages: Record<PreferenceSection, string> = {
+  output: 'Output settings saved.',
+  behavior: 'Sync behavior saved.',
+  theme: 'Theme saved across HackerSync.',
+};
 
 export async function initOptions(
   root: HTMLElement,
@@ -43,14 +57,18 @@ export async function initOptions(
   let section: Section =
     hash === 'options-bulk-import'
       ? 'import'
-      : (sections.find(({ id }) => id === hash)?.id ?? 'account');
+      : hash === 'sync'
+        ? 'output'
+        : (sections.find(({ id }) => id === hash)?.id ?? 'account');
   let settings: Settings = defaultSettings();
   let auth: AuthStatusResponseData = { authenticated: false, verified: false };
   let notice: Notice | undefined;
   let busy = false;
-  let resetConfirmation = false;
+  let confirmation: 'reset' | 'unlink' | undefined;
   let disposeImport: (() => void) | undefined;
-  let draft: Settings | undefined;
+  let outputDraft: OutputDraft | undefined;
+  let behaviorDraft: BehaviorDraft | undefined;
+  let themeDraft: Theme | undefined;
 
   async function refresh(): Promise<void> {
     const [preferences, identity] = await Promise.all([
@@ -63,8 +81,11 @@ export async function initOptions(
     else if (!identity.ok) notice = { error: true, text: identity.message };
   }
 
-  async function accountAction(type: 'GITHUB_VERIFY' | 'GITHUB_LOGOUT'): Promise<void> {
+  async function accountAction(
+    type: 'GITHUB_VERIFY' | 'GITHUB_LOGOUT' | 'UNLINK_REPO'
+  ): Promise<void> {
     if (busy) return;
+    confirmation = undefined;
     busy = true;
     render();
     const response = await sendBgRequest(type, {}, messaging);
@@ -72,7 +93,12 @@ export async function initOptions(
     notice = response.ok
       ? {
           error: false,
-          text: type === 'GITHUB_VERIFY' ? 'GitHub account verified.' : 'GitHub disconnected.',
+          text:
+            type === 'GITHUB_VERIFY'
+              ? 'GitHub account verified.'
+              : type === 'UNLINK_REPO'
+                ? 'Repository unlinked.'
+                : 'GitHub disconnected.',
         }
       : { error: true, text: response.message };
     await refresh();
@@ -145,43 +171,75 @@ export async function initOptions(
               className: 'hs-muted',
               text: 'No repository linked',
             }),
-        auth.authenticated
-          ? el('a', {
-              className: 'hs-btn',
-              href: 'onboarding.html?repository=1',
-              text: repo ? 'Change repository' : 'Choose repository',
-            })
+        auth.verified
+          ? el(
+              'div',
+              { className: 'hs-row' },
+              el('a', {
+                className: 'hs-btn',
+                href: 'onboarding.html?repository=1',
+                text: repo ? 'Change repository' : 'Choose repository',
+              }),
+              repo
+                ? createButton({
+                    id: 'options-unlink',
+                    label: 'Unlink',
+                    variant: 'ghost',
+                    disabled: busy,
+                    onClick: () => {
+                      confirmation = 'unlink';
+                      render();
+                    },
+                  })
+                : null
+            )
           : null
       )
     );
   }
 
-  function syncPanel(): HTMLElement {
-    const preferences = draft ?? settings;
-    function saveDraft(): void {
-      draft = {
-        ...preferences,
+  async function savePreferences(
+    panel: PreferenceSection,
+    payload: UpdateSettingsPayload
+  ): Promise<void> {
+    if (busy) return;
+    busy = true;
+    render();
+    const result = await sendBgRequest<SettingsResponseData>('UPDATE_SETTINGS', payload, messaging);
+    busy = false;
+    if (result.ok) {
+      settings = result.data;
+      if (panel === 'output') outputDraft = undefined;
+      if (panel === 'behavior') behaviorDraft = undefined;
+      if (panel === 'theme') themeDraft = undefined;
+    }
+    notice = result.ok
+      ? { error: false, text: savedMessages[panel] }
+      : { error: true, text: result.message };
+    render(panel === 'theme' ? 'theme-' + (themeDraft ?? settings.theme) : 'options-save-' + panel);
+  }
+
+  function outputPanel(): HTMLElement {
+    const preferences = outputDraft ?? settings;
+    function readFields(): OutputDraft {
+      return {
         nameDir: folder.value,
         commitTemplate: template.value,
         includeReadme: readme.checked,
         includeStatement: statement.value as Settings['includeStatement'],
-        assessmentGuard: assessments.checked,
-        paused: !automatic.checked,
-        skipLanguages: languages.value
-          .split(',')
-          .map((language) => language.trim().toLowerCase())
-          .filter(Boolean),
       };
     }
 
+    const remember = () => {
+      outputDraft = readFields();
+    };
     const folder = el('input', {
       id: 'options-namedir',
-      disabled: busy,
       className: 'hs-input',
       type: 'text',
       value: preferences.nameDir,
       placeholder: 'Repository root',
-      onInput: saveDraft,
+      onInput: remember,
     });
     const example = (isUpdate: boolean, value = preferences.commitTemplate): string =>
       formatCommitMessage({
@@ -200,7 +258,7 @@ export async function initOptions(
       value: effectiveCommitTemplate(preferences.commitTemplate),
       attrs: { maxlength: '200' },
       onInput: () => {
-        saveDraft();
+        remember();
         added.textContent = example(false, template.value);
         updated.textContent = example(true, template.value);
       },
@@ -210,7 +268,7 @@ export async function initOptions(
       type: 'checkbox',
       checked: preferences.includeReadme,
       onChange: () => {
-        saveDraft();
+        remember();
         statement.disabled = !readme.checked;
       },
     });
@@ -220,113 +278,46 @@ export async function initOptions(
         id: 'options-include-statement',
         className: 'hs-select',
         disabled: !preferences.includeReadme,
-        onChange: saveDraft,
+        onChange: remember,
       },
       el('option', { value: 'auto', text: 'Private repositories only' }),
       el('option', { value: 'always', text: 'All repositories' }),
       el('option', { value: 'never', text: 'Never' })
     );
     statement.value = preferences.includeStatement;
-    const assessments = el('input', {
-      id: 'options-assessment-guard',
-      type: 'checkbox',
-      checked: preferences.assessmentGuard,
-      onChange: saveDraft,
-    });
-    const automatic = el('input', {
-      id: 'options-auto-sync',
-      type: 'checkbox',
-      checked: !preferences.paused,
-      onChange: saveDraft,
-    });
-    const languages = el('input', {
-      id: 'options-skip-languages',
-      className: 'hs-input',
-      type: 'text',
-      value: preferences.skipLanguages.join(', '),
-      placeholder: 'bash, sql',
-      onInput: saveDraft,
-    });
-
-    async function save(): Promise<void> {
-      if (busy) return;
-      saveDraft();
-      if (!draft) return;
-      const prefix = draft.nameDir.trim();
-      if (!isValidNameDir(prefix)) {
-        notice = {
-          error: true,
-          text: 'Use up to two lowercase folder segments, such as practice/arrays.',
-        };
-        render();
-        return;
-      }
-      const commitTemplate = effectiveCommitTemplate(draft.commitTemplate);
-      const skipLanguages = [...new Set(draft.skipLanguages)];
-      const { includeReadme, includeStatement, assessmentGuard, paused } = draft;
-      busy = true;
-      render();
-      const result = await sendBgRequest<SettingsResponseData>(
-        'UPDATE_SETTINGS',
-        {
-          nameDir: prefix,
-          commitTemplate,
-          skipLanguages,
-          includeReadme,
-          includeStatement,
-          assessmentGuard,
-          paused,
-        },
-        messaging
-      );
-      busy = false;
-      if (result.ok) {
-        settings = result.data;
-        draft = undefined;
-      }
-      notice = result.ok
-        ? { error: false, text: 'Sync settings saved.' }
-        : { error: true, text: result.message };
-      render();
-    }
 
     return el(
-      'fieldset',
+      'form',
       {
-        className: 'hs-settings-fields hs-stack',
-        disabled: busy,
-        attrs: { 'aria-label': 'Sync preferences' },
+        className: 'hs-stack',
+        onSubmit: (event) => {
+          event.preventDefault();
+          outputDraft = readFields();
+          const nameDir = outputDraft.nameDir.trim();
+          if (!isValidNameDir(nameDir)) {
+            notice = {
+              error: true,
+              text: 'Use up to two lowercase folder segments, such as practice/arrays.',
+            };
+            render('options-namedir');
+            return;
+          }
+          void savePreferences('output', {
+            ...outputDraft,
+            nameDir,
+            commitTemplate: effectiveCommitTemplate(outputDraft.commitTemplate),
+          });
+        },
       },
       el(
-        'section',
-        { className: 'hs-settings-block hs-stack' },
-        el('h2', { text: 'Automatic syncing' }),
-        el(
-          'label',
-          { className: 'hs-setting-toggle' },
-          'Sync accepted practice submissions',
-          automatic
-        ),
-        el(
-          'label',
-          { className: 'hs-setting-toggle' },
-          'Skip assessments and private contests',
-          assessments
-        ),
-        el('label', { htmlFor: 'options-skip-languages' }, 'Skip languages'),
-        languages
-      ),
-      el(
-        'section',
-        { className: 'hs-settings-block hs-stack' },
-        el('h2', { text: 'Files and commits' }),
+        'fieldset',
+        { className: 'hs-settings-block hs-stack', disabled: busy },
         el('label', { htmlFor: 'options-commit-template' }, 'Commit message'),
         template,
-        el(
-          'p',
-          { className: 'hs-muted' },
-          'Available fields: {action}, {title}, {language}, {slug}. Used when a new submission changes files.'
-        ),
+        el('p', {
+          className: 'hs-muted',
+          text: 'Available fields: {action}, {title}, {language}, {slug}.',
+        }),
         el(
           'dl',
           { className: 'hs-commit-preview' },
@@ -340,66 +331,154 @@ export async function initOptions(
         statement,
         el('label', { htmlFor: 'options-namedir' }, 'Import folder prefix'),
         folder,
-        el(
-          'p',
-          { className: 'hs-muted' },
-          'Applies to bulk import. New automatic syncs start at the repository root.'
-        )
+        el('p', {
+          className: 'hs-muted',
+          text: 'Applies to bulk import. New automatic syncs start at the repository root.',
+        })
       ),
       createButton({
-        id: 'options-save',
-        label: 'Save sync settings',
+        id: 'options-save-output',
+        label: 'Save output settings',
+        type: 'submit',
         variant: 'primary',
         loading: busy,
-        onClick: () => void save(),
       })
     );
   }
 
-  async function changeTheme(theme: Theme): Promise<void> {
-    if (busy || theme === settings.theme) return;
-    busy = true;
-    applyTheme(theme);
-    const result = await sendBgRequest<SettingsResponseData>(
-      'UPDATE_SETTINGS',
-      { theme },
-      messaging
+  function behaviorPanel(): HTMLElement {
+    const preferences = behaviorDraft ?? {
+      ...settings,
+      languages: settings.skipLanguages.join(', '),
+    };
+    function remember(): void {
+      behaviorDraft = {
+        assessmentGuard: assessments.checked,
+        paused: !automatic.checked,
+        languages: languages.value,
+      };
+    }
+    const assessments = el('input', {
+      id: 'options-assessment-guard',
+      type: 'checkbox',
+      checked: preferences.assessmentGuard,
+      onChange: remember,
+    });
+    const automatic = el('input', {
+      id: 'options-auto-sync',
+      type: 'checkbox',
+      checked: !preferences.paused,
+      onChange: remember,
+    });
+    const languages = el('input', {
+      id: 'options-skip-languages',
+      className: 'hs-input',
+      type: 'text',
+      value: preferences.languages,
+      placeholder: 'bash, sql',
+      onInput: remember,
+    });
+    return el(
+      'form',
+      {
+        className: 'hs-stack',
+        onSubmit: (event) => {
+          event.preventDefault();
+          remember();
+          const skipLanguages = [
+            ...new Set(
+              languages.value
+                .split(',')
+                .map((language) => language.trim().toLowerCase())
+                .filter(Boolean)
+            ),
+          ];
+          void savePreferences('behavior', {
+            assessmentGuard: assessments.checked,
+            paused: !automatic.checked,
+            skipLanguages,
+          });
+        },
+      },
+      el(
+        'fieldset',
+        { className: 'hs-settings-block hs-stack', disabled: busy },
+        el(
+          'label',
+          { className: 'hs-setting-toggle' },
+          'Auto-sync accepted practice submissions',
+          automatic
+        ),
+        el(
+          'label',
+          { className: 'hs-setting-toggle' },
+          'Skip assessments and private contests',
+          assessments
+        ),
+        el('label', { htmlFor: 'options-skip-languages' }, 'Skip languages'),
+        languages,
+        el('p', { className: 'hs-muted', text: 'Separate HackerRank language IDs with commas.' })
+      ),
+      createButton({
+        id: 'options-save-behavior',
+        label: 'Save sync behavior',
+        type: 'submit',
+        variant: 'primary',
+        loading: busy,
+      })
     );
-    busy = false;
-    if (result.ok) settings = result.data;
-    applyTheme(settings.theme);
-    notice = result.ok ? undefined : { error: true, text: result.message };
-    render();
-    document.getElementById(`theme-${settings.theme}`)?.focus?.();
   }
 
   function themePanel(): HTMLElement {
+    const selected = themeDraft ?? settings.theme;
     return el(
       'div',
-      { className: 'hs-theme-grid', role: 'group', attrs: { 'aria-label': 'Light themes' } },
-      ...schemes.map(({ key, label, swatches }) =>
-        el(
-          'button',
-          {
-            id: `theme-${key}`,
-            type: 'button',
-            className: 'hs-theme-card',
-            disabled: busy,
-            attrs: { 'aria-pressed': String(settings.theme === key) },
-            onClick: () => void changeTheme(key),
-          },
+      { className: 'hs-stack' },
+      el('p', {
+        className: 'hs-muted',
+        text: 'Preview a light theme, then save it for the popup, dashboard, and settings.',
+      }),
+      el(
+        'div',
+        { className: 'hs-theme-grid', role: 'group', attrs: { 'aria-label': 'Light themes' } },
+        ...schemes.map(({ key, label, swatches }) =>
           el(
-            'span',
+            'button',
             {
-              className: `hs-theme-swatches hs-theme-swatches--${key}`,
-              attrs: { 'aria-hidden': 'true' },
+              id: 'theme-' + key,
+              type: 'button',
+              className: 'hs-theme-card',
+              disabled: busy,
+              attrs: { 'aria-pressed': String(selected === key) },
+              onClick: () => {
+                themeDraft = key;
+                notice = undefined;
+                render('theme-' + key);
+              },
             },
-            ...swatches.map(() => el('span'))
-          ),
-          el('span', { className: 'hs-theme-label', text: label }),
-          settings.theme === key ? el('span', { className: 'hs-state-pill', text: 'Active' }) : null
+            el(
+              'span',
+              {
+                className: 'hs-theme-swatches hs-theme-swatches--' + key,
+                attrs: { 'aria-hidden': 'true' },
+              },
+              ...swatches.map(() => el('span'))
+            ),
+            el('span', { className: 'hs-theme-label', text: label }),
+            settings.theme === key
+              ? el('span', { className: 'hs-state-pill', text: 'Active' })
+              : null
+          )
         )
-      )
+      ),
+      createButton({
+        id: 'options-save-theme',
+        label: 'Save theme',
+        variant: 'primary',
+        loading: busy,
+        disabled: selected === settings.theme,
+        onClick: () => void savePreferences('theme', { theme: selected }),
+      })
     );
   }
 
@@ -448,7 +527,7 @@ export async function initOptions(
           label: 'Reset local data',
           variant: 'danger',
           onClick: () => {
-            resetConfirmation = true;
+            confirmation = 'reset';
             render();
           },
         })
@@ -465,7 +544,7 @@ export async function initOptions(
       : cancellation;
     busy = false;
     if (!disconnect.ok) {
-      resetConfirmation = false;
+      confirmation = undefined;
       notice = { error: true, text: disconnect.message };
       render();
       return;
@@ -473,8 +552,10 @@ export async function initOptions(
     await storage.clear();
     settings = defaultSettings();
     auth = { authenticated: false, verified: false };
-    draft = undefined;
-    resetConfirmation = false;
+    outputDraft = undefined;
+    behaviorDraft = undefined;
+    themeDraft = undefined;
+    confirmation = undefined;
     applyTheme(settings.theme);
     notice = { error: false, text: 'Local data cleared.' };
     render();
@@ -489,45 +570,34 @@ export async function initOptions(
         className: 'hs-muted',
         text: 'HackerSync uses your active browser session to read accepted practice submissions from HackerRank. It is an independent project.',
       }),
-      el(
-        'div',
-        { className: 'hs-row' },
-        el('a', {
-          className: 'hs-btn',
-          href: 'https://github.com/muhammadali382/hackersync',
-          target: '_blank',
-          rel: 'noopener noreferrer',
-          text: 'Source repository',
-        }),
-        el('a', {
-          className: 'hs-btn',
-          href: 'https://www.linkedin.com/in/muhammadali38/',
-          target: '_blank',
-          rel: 'noopener noreferrer',
-          text: 'LinkedIn',
-        }),
-        el('a', { className: 'hs-btn', href: 'mailto:muhammadali.aiml92@gmail.com', text: 'Email' })
-      )
+      projectLinks()
     );
 
-  function render(focus = false): void {
+  function activate(id: Section): void {
+    if (busy || id === section) return;
+    section = id;
+    notice = undefined;
+    if (typeof window !== 'undefined') window.history.replaceState(null, '', '#' + id);
+    render('options-nav-' + id);
+  }
+
+  function render(focusId?: string): void {
+    applyTheme(section === 'theme' ? (themeDraft ?? settings.theme) : settings.theme);
     disposeImport?.();
     disposeImport = undefined;
     clearChildren(root);
     const title = sections.find(({ id }) => id === section)?.label;
-    const heading = el('h1', { id: 'settings-heading', tabIndex: -1, text: title });
-    const content =
-      section === 'account'
-        ? accountPanel()
-        : section === 'sync'
-          ? syncPanel()
-          : section === 'theme'
-            ? themePanel()
-            : section === 'advanced'
-              ? advancedPanel()
-              : section === 'about'
-                ? about()
-                : el('div', { id: 'options-bulk-import' });
+    const heading = el('h1', { id: 'settings-heading', text: title });
+    const panels = {
+      account: accountPanel,
+      output: outputPanel,
+      theme: themePanel,
+      behavior: behaviorPanel,
+      import: () => el('div', { id: 'options-bulk-import' }),
+      advanced: advancedPanel,
+      about,
+    };
+    const content = panels[section]();
     root.appendChild(
       el(
         'main',
@@ -535,23 +605,47 @@ export async function initOptions(
         el(
           'aside',
           { className: 'hs-settings-sidebar' },
-          hackerSyncWordmark(),
+          hackerSyncWordmark(true),
           el(
-            'nav',
-            { className: 'hs-settings-nav', attrs: { 'aria-label': 'Settings' } },
-            ...sections.map(({ id, label }) =>
+            'div',
+            {
+              className: 'hs-settings-nav',
+              role: 'tablist',
+              attrs: { 'aria-label': 'Settings', 'aria-orientation': 'vertical' },
+            },
+            ...sections.map(({ id, label }, index) =>
               el('button', {
-                id: `options-nav-${id}`,
+                id: 'options-nav-' + id,
                 type: 'button',
+                role: 'tab',
                 className: 'hs-settings-nav-button',
                 text: label,
-                attrs: { 'aria-current': id === section ? 'page' : 'false' },
-                onClick: () => {
-                  section = id;
-                  notice = undefined;
-                  if (typeof window !== 'undefined')
-                    window.history.replaceState(null, '', `#${id}`);
-                  render(true);
+                tabIndex: id === section ? 0 : -1,
+                attrs: {
+                  'aria-selected': String(id === section),
+                  'aria-controls': 'settings-panel-' + id,
+                },
+                onClick: () => activate(id),
+                onKeyDown: (event) => {
+                  const offsets: Record<string, number> = {
+                    ArrowDown: 1,
+                    ArrowRight: 1,
+                    ArrowUp: -1,
+                    ArrowLeft: -1,
+                  };
+                  const offset = offsets[event.key];
+                  const nextIndex =
+                    event.key === 'Home'
+                      ? 0
+                      : event.key === 'End'
+                        ? sections.length - 1
+                        : offset === undefined
+                          ? undefined
+                          : (index + offset + sections.length) % sections.length;
+                  if (nextIndex === undefined) return;
+                  event.preventDefault();
+                  const next = sections[nextIndex];
+                  if (next) activate(next.id);
                 },
               })
             )
@@ -560,8 +654,11 @@ export async function initOptions(
         el(
           'section',
           {
+            id: 'settings-panel-' + section,
             className: 'hs-settings-content hs-stack',
-            attrs: { 'aria-labelledby': 'settings-heading' },
+            role: 'tabpanel',
+            tabIndex: 0,
+            attrs: { 'aria-labelledby': 'options-nav-' + section },
           },
           heading,
           notice
@@ -574,7 +671,16 @@ export async function initOptions(
             : null,
           content
         ),
-        resetConfirmation
+        ...sections
+          .filter(({ id }) => id !== section)
+          .map(({ id }) =>
+            el('div', {
+              id: 'settings-panel-' + id,
+              role: 'tabpanel',
+              attrs: { hidden: '', 'aria-labelledby': 'options-nav-' + id },
+            })
+          ),
+        confirmation === 'reset'
           ? createDialog({
               id: 'options-reset-dialog',
               title: 'Reset local data?',
@@ -583,18 +689,32 @@ export async function initOptions(
               destructive: true,
               onConfirm: () => void resetData(),
               onCancel: () => {
-                resetConfirmation = false;
+                confirmation = undefined;
                 render();
               },
             })
-          : null
+          : confirmation === 'unlink'
+            ? createDialog({
+                id: 'options-unlink-dialog',
+                title: 'Unlink repository?',
+                message:
+                  'This stops syncing to the selected repository. Your GitHub account stays connected, and existing files and commits stay in the repository.',
+                confirmLabel: 'Unlink repository',
+                destructive: true,
+                onConfirm: () => void accountAction('UNLINK_REPO'),
+                onCancel: () => {
+                  confirmation = undefined;
+                  render('options-unlink');
+                },
+              })
+            : null
       )
     );
     if (section === 'import')
       disposeImport = mountBulkImportPanel(content, messaging, storage, settings.repo);
     if (section === 'advanced' && typeof __HACKERSYNC_DEV__ !== 'undefined' && __HACKERSYNC_DEV__)
       mountDevHarness(content);
-    if (focus) heading.focus?.();
+    if (focusId) document.getElementById(focusId)?.focus?.();
   }
 
   await refresh();

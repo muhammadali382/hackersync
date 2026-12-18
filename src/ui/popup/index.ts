@@ -7,23 +7,28 @@ import type {
   StatusResponseData,
 } from '../../shared/messages.ts';
 import type { MessagingPort, StoragePort } from '../../shared/ports.ts';
-import { clearChildren, el } from '../components/dom.ts';
-import { hackerSyncWordmark, repositoryUrl } from '../components/identity.ts';
+import { el } from '../components/dom.ts';
+import {
+  hackerSyncWordmark,
+  projectLinks,
+  repositoryUrl,
+  settingsLink,
+  syncStats,
+} from '../components/identity.ts';
 import { createButton } from '../components/primitives.ts';
 import { readRecentHistory, sendBgRequest } from '../hooks/client.ts';
 import { readSyncSummary } from '../hooks/sync-summary.ts';
 
 import { watchTheme } from '../hooks/theme.ts';
 
-type ExtensionPage =
-  | 'onboarding.html'
-  | 'onboarding.html?authenticate=1'
-  | 'onboarding.html?repository=1'
-  | 'options.html'
-  | 'options.html#import';
-
-function openExtensionPage(path: ExtensionPage): void {
-  if (typeof window !== 'undefined') window.open(path, '_blank', 'noopener,noreferrer');
+function openSetup(verified: boolean): void {
+  if (typeof window !== 'undefined') {
+    window.open(
+      verified ? 'onboarding.html?repository=1' : 'onboarding.html?authenticate=1',
+      '_blank',
+      'noopener,noreferrer'
+    );
+  }
 }
 
 function safeGitHubLink(candidate?: string): string | undefined {
@@ -52,15 +57,12 @@ export async function initPopup(
       el(
         'header',
         { className: 'hs-popup-head' },
-        hackerSyncWordmark(),
-        createButton({
-          label: 'Options',
-          variant: 'ghost',
-          onClick: () => openExtensionPage('options.html'),
-        })
+        hackerSyncWordmark(true, true),
+        settingsLink(true)
       ),
       status,
-      body
+      body,
+      projectLinks()
     )
   );
 
@@ -82,9 +84,6 @@ export async function initPopup(
         role: 'alert',
         text: 'HackerSync couldn’t load. Reopen the popup to retry.',
       })
-    );
-    body.appendChild(
-      createButton({ label: 'Options', onClick: () => openExtensionPage('options.html') })
     );
     return;
   }
@@ -111,10 +110,7 @@ export async function initPopup(
           id: accountVerified ? 'popup-choose-repo' : 'popup-authenticate',
           label: accountVerified ? 'Choose repository' : 'Authenticate with GitHub',
           variant: 'primary',
-          onClick: () =>
-            openExtensionPage(
-              accountVerified ? 'onboarding.html' : 'onboarding.html?authenticate=1'
-            ),
+          onClick: () => openSetup(accountVerified),
         })
       )
     );
@@ -122,158 +118,79 @@ export async function initPopup(
   }
 
   const [history, summary] = await Promise.all([
-    readRecentHistory(storage, 5),
+    readRecentHistory(storage, 1),
     readSyncSummary(storage),
   ]);
-  const active = syncStatus.data.activeJobCount > 0;
-  let paused = settings.data.paused;
-  let busy = false;
-  let error = '';
-
-  function renderConnected(target: NonNullable<SettingsResponseData['repo']>): void {
-    clearChildren(body);
-    const latest = history[0];
-    const latestHref = safeGitHubLink(latest?.commitUrl);
-    const latestResult =
-      latest?.status === 'failed'
+  const latest = history[0];
+  const latestHref = safeGitHubLink(latest?.commitUrl);
+  const syncLabel = settings.data.paused
+    ? 'Sync paused'
+    : syncStatus.data.activeJobCount > 0
+      ? 'Syncing'
+      : latest?.status === 'failed'
         ? 'Needs attention'
-        : latest?.status === 'skipped'
-          ? 'Skipped'
-          : latest?.status === 'noop'
-            ? 'Already up to date'
-            : 'Pushed to GitHub';
-    const syncLabel = paused
-      ? 'Paused'
-      : active
-        ? 'Syncing'
-        : latest?.status === 'failed'
-          ? 'Needs attention'
-          : 'Up to date';
-    body.appendChild(
-      el(
-        'section',
-        { className: 'hs-popup-panel hs-popup-dashboard' },
-        el(
-          'div',
-          { className: 'hs-popup-status' },
-          el('span', { className: 'hs-state-pill', text: 'GitHub connected' }),
-          el('strong', { text: syncLabel }),
-          el('span', { className: 'hs-muted', text: `${summary.total} synced` })
-        ),
-        el(
-          'div',
-          { className: 'hs-popup-repository hs-row-between' },
-          el(
-            'div',
-            {},
-            el('span', { className: 'hs-muted', text: 'Repository' }),
-            el('a', {
-              className: 'hs-destination__name',
-              href: repositoryUrl(target.owner, target.name),
-              target: '_blank',
-              rel: 'noopener noreferrer',
-              text: `${target.owner}/${target.name}`,
-            }),
-            el('span', {
-              className: 'hs-muted',
-              text: `${target.branch} · ${target.private ? 'Private' : 'Public'}`,
-            })
-          ),
-          createButton({
-            label: 'Change',
-            ariaLabel: 'Change sync repository',
-            variant: 'ghost',
-            onClick: () => openExtensionPage('onboarding.html?repository=1'),
-          })
-        ),
-        el(
-          'div',
-          { className: 'hs-popup-toggle-row hs-row-between' },
-          el('span', { id: 'popup-auto-label', text: 'Auto-sync accepted solutions' }),
-          el('button', {
-            id: 'popup-pause-toggle',
-            type: 'button',
-            className: 'hs-switch',
-            role: 'switch',
-            attrs: { 'aria-checked': String(!paused), 'aria-labelledby': 'popup-auto-label' },
-            disabled: busy,
-            onClick: async () => {
-              busy = true;
-              error = '';
-              renderConnected(target);
-              const response = await sendBgRequest<SettingsResponseData>(
-                'UPDATE_SETTINGS',
-                { paused: !paused },
-                messaging
-              );
-              busy = false;
-              if (response.ok) paused = response.data.paused;
-              else error = response.message;
-              renderConnected(target);
-              document.getElementById('popup-pause-toggle')?.focus?.();
-            },
-          })
-        ),
-        el(
-          'div',
-          {
-            className: 'hs-popup-latest hs-stack',
-            attrs: { 'data-result': latest?.status ?? 'empty' },
-          },
-          el('h2', { text: 'Latest activity' }),
-          latest
-            ? el(
-                'ul',
-                { id: 'popup-history-list', className: 'hs-popup-history' },
-                el(
-                  'li',
-                  {},
-                  el('strong', { text: latest.title }),
-                  el('span', { className: 'hs-muted', text: latest.languageLabel }),
-                  latestHref
-                    ? el('a', {
-                        href: latestHref,
-                        target: '_blank',
-                        rel: 'noopener noreferrer',
-                        text: latestResult,
-                      })
-                    : el('span', { className: 'hs-muted', text: latestResult })
-                )
-              )
-            : el('p', { className: 'hs-muted', text: 'No sync activity yet.' })
-        ),
-        el('a', {
-          className: 'hs-btn hs-btn--primary hs-popup-open-repo',
-          href: repositoryUrl(target.owner, target.name),
-          target: '_blank',
-          rel: 'noopener noreferrer',
-          text: 'Open repository',
-        })
-      )
-    );
-    body.appendChild(
+        : 'Sync enabled';
+  const latestResult =
+    latest?.status === 'failed'
+      ? 'Needs attention'
+      : latest?.status === 'skipped'
+        ? 'Skipped'
+        : latest?.status === 'noop'
+          ? 'Already synced'
+          : 'View commit';
+  body.appendChild(
+    el(
+      'section',
+      { className: 'hs-popup-panel hs-stack' },
       el(
         'div',
-        { className: 'hs-popup-actions' },
-        createButton({
-          id: 'popup-open-onboarding',
-          label: 'Dashboard',
-          variant: 'ghost',
-          onClick: () => openExtensionPage('onboarding.html'),
+        { className: 'hs-popup-repository hs-stack' },
+        el('a', {
+          className: 'hs-destination__name',
+          href: repositoryUrl(repo.owner, repo.name),
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          text: repo.owner + '/' + repo.name,
         }),
-        createButton({
-          id: 'popup-open-import',
-          label: 'Import history',
-          variant: 'ghost',
-          onClick: () => openExtensionPage('options.html#import'),
-        })
-      )
-    );
-    if (error)
-      body.appendChild(el('p', { className: 'hs-flow-error', role: 'alert', text: error }));
-  }
-
-  renderConnected(repo);
+        el(
+          'div',
+          { className: 'hs-row-between' },
+          el('span', {
+            className: 'hs-muted',
+            text: repo.branch + ' · ' + (repo.private ? 'Private' : 'Public'),
+          }),
+          el('span', {
+            className: 'hs-state-pill hs-popup-sync-state',
+            text: syncLabel,
+            attrs: {
+              'data-attention': String(latest?.status === 'failed' && !settings.data.paused),
+            },
+          })
+        )
+      ),
+      syncStats(summary, 'popup-sync-count'),
+      latest
+        ? el(
+            'div',
+            { id: 'popup-latest', className: 'hs-popup-latest' },
+            el('h2', { text: 'Latest activity' }),
+            el(
+              'div',
+              { className: 'hs-row-between' },
+              el('strong', { text: latest.title }),
+              latestHref
+                ? el('a', {
+                    href: latestHref,
+                    target: '_blank',
+                    rel: 'noopener noreferrer',
+                    text: latestResult,
+                  })
+                : el('span', { className: 'hs-muted', text: latestResult })
+            )
+          )
+        : null
+    )
+  );
 }
 
 if (typeof document !== 'undefined') {
