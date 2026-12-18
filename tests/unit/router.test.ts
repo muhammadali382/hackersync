@@ -498,6 +498,32 @@ describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
       }
     );
 
+    it('unlinks only the local repository and leaves the GitHub account connected', async () => {
+      const account = { token: 'mock-token', username: 'octocat', scope: 'repo', verified: true };
+      await storage.set({
+        auth: account,
+        onboardingComplete: true,
+        settings: {
+          ...defaultSettings(),
+          paused: true,
+          repo: { owner: 'octocat', name: 'sandbox', branch: 'main', private: true },
+        },
+        synced: { solves: {}, slugFolders: { problem: 'problem' } },
+      });
+      const result = await router({
+        v: 1,
+        id: 'unlink-repository',
+        type: 'UNLINK_REPO',
+        payload: {},
+      });
+      expect(result.ok).toBe(true);
+      const stored = await storage.get(['auth', 'settings', 'onboardingComplete', 'synced']);
+      expect(stored.auth).toEqual(account);
+      expect(stored.settings).toEqual({ ...defaultSettings(), paused: true });
+      expect(stored.onboardingComplete).toBe(false);
+      expect(stored.synced).toEqual({ solves: {}, slugFolders: {} });
+    });
+
     it('clears settings.repo on GITHUB_LOGOUT while preserving other settings (Item 8)', async () => {
       await storage.set({
         auth: { token: 'mock-token', username: 'octocat', scope: 'repo', verified: true },

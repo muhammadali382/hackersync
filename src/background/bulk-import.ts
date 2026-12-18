@@ -25,6 +25,7 @@ import {
   type RejectedImportItem,
 } from '../core/import-planner.js';
 import { renderReadme, shouldIncludeStatement } from '../core/readme.js';
+import { normalizeDifficulty, type Difficulty } from '../shared/domain.js';
 import { ErrorCode } from '../shared/errors.js';
 import type { Logger } from '../shared/logger.js';
 import type {
@@ -165,6 +166,7 @@ export function createBulkImportExecutor(deps: BulkImportDeps): BulkImportExecut
         readonly ok: true;
         readonly files: Array<{ path: string; content: string }>;
         readonly hash: string;
+        readonly difficulty: Difficulty | undefined;
         readonly item: PlannedImportItem;
       }
     | { readonly ok: false; readonly failure: RejectedImportItem }
@@ -233,9 +235,9 @@ export function createBulkImportExecutor(deps: BulkImportDeps): BulkImportExecut
       { path: item.solutionPath, content: normalized.code },
     ];
 
+    let difficulty: string | null = null;
     if (options.includeReadme) {
       let statementHtml: string | null = null;
-      let difficulty: string | null = null;
       let domain: string | null = normalized.domain;
 
       if (shouldIncludeStatement(options.includeStatement, options.isPrivateRepo)) {
@@ -269,7 +271,7 @@ export function createBulkImportExecutor(deps: BulkImportDeps): BulkImportExecut
       files.push({ path: item.readmePath, content: readme });
     }
 
-    return { ok: true, files, hash, item };
+    return { ok: true, files, hash, difficulty: normalizeDifficulty(difficulty), item };
   }
 
   return {
@@ -381,7 +383,11 @@ export function createBulkImportExecutor(deps: BulkImportDeps): BulkImportExecut
         const slice = state.items.slice(state.cursor, batchEnd);
 
         const preparedFiles: Array<{ path: string; content: string }> = [];
-        const preparedMeta: Array<{ item: PlannedImportItem; hash: string }> = [];
+        const preparedMeta: Array<{
+          item: PlannedImportItem;
+          hash: string;
+          difficulty: Difficulty | undefined;
+        }> = [];
         const batchFailures: RejectedImportItem[] = [];
 
         for (const item of slice) {
@@ -395,7 +401,7 @@ export function createBulkImportExecutor(deps: BulkImportDeps): BulkImportExecut
             batchFailures.push(prep.failure);
           } else {
             preparedFiles.push(...prep.files);
-            preparedMeta.push({ item: prep.item, hash: prep.hash });
+            preparedMeta.push({ item: prep.item, hash: prep.hash, difficulty: prep.difficulty });
           }
         }
 
@@ -439,6 +445,7 @@ export function createBulkImportExecutor(deps: BulkImportDeps): BulkImportExecut
                 commitSha,
                 commitUrl,
                 path: meta.item.solutionPath,
+                difficulty: meta.difficulty,
                 at: deps.clock.now(),
               },
             });
@@ -558,6 +565,7 @@ export function createBulkImportExecutor(deps: BulkImportDeps): BulkImportExecut
             commitRes.value.url ??
             `https://github.com/${settings.repo.owner}/${settings.repo.name}`,
           path: item.solutionPath,
+          difficulty: prep.difficulty,
           at: deps.clock.now(),
         },
       });

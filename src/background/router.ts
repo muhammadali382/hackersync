@@ -419,6 +419,21 @@ export function createRouter(
         return responseOk(data);
       }
 
+      case 'UNLINK_REPO': {
+        const importState = await deps.bulkImport?.getState();
+        if (importState?.state === 'running' || importState?.state === 'scanning') {
+          return responseErr(ErrorCode.VALIDATION_FAILED, 'Pause your import before unlinking.');
+        }
+        const settings = await getSettingsFromStorage(storage);
+        delete settings.repo;
+        await storage.set({
+          settings,
+          onboardingComplete: false,
+          synced: { solves: {}, slugFolders: {} },
+        });
+        return responseOk({ ok: true } satisfies SimpleOkResponseData);
+      }
+
       case 'CREATE_REPO': {
         const client = await getGitHubClient();
         if (!client) {

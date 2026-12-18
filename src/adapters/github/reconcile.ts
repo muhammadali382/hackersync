@@ -126,7 +126,10 @@ export function recordSyncedSolve(
   return {
     solves: {
       ...record.solves,
-      [solveKey]: input.solve,
+      [solveKey]: {
+        ...input.solve,
+        difficulty: input.solve.difficulty ?? record.solves[solveKey]?.difficulty,
+      },
     },
     slugFolders: {
       ...record.slugFolders,

@@ -39,6 +39,7 @@ import { computeRetryDelayMs, shouldRetry } from '../core/retry.js';
 import {
   JobSchema,
   JobState,
+  normalizeDifficulty,
   type Job,
   type NormalizedChallenge,
   type NormalizedSubmission,
@@ -613,6 +614,7 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
             commitSha: 'remote-reconciled',
             commitUrl: `https://github.com/${settings.repo.owner}/${settings.repo.name}`,
             path: solutionPath,
+            difficulty: normalizeDifficulty(ctx.challenge?.difficulty),
             at: deps.clock.now(),
           },
         });
@@ -689,6 +691,7 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
           commitSha,
           commitUrl,
           path: solutionPath,
+          difficulty: normalizeDifficulty(ctx.challenge?.difficulty),
           at: deps.clock.now(),
         },
       });

@@ -29,6 +29,7 @@ export const KNOWN_REQUEST_TYPES = [
   'GITHUB_VERIFY',
   'LIST_REPOS',
   'SELECT_REPO',
+  'UNLINK_REPO',
   'CREATE_REPO',
   'GET_IMPORT_STATUS',
   'IMPORT_SCAN',
@@ -161,6 +162,11 @@ export const SelectRepoRequestSchema = BaseEnvelopeSchema.extend({
 
 export type SelectRepoRequest = z.infer<typeof SelectRepoRequestSchema>;
 
+export const UnlinkRepoRequestSchema = BaseEnvelopeSchema.extend({
+  type: z.literal('UNLINK_REPO'),
+  payload: z.object({}).strict(),
+}).strict();
+
 export const CreateRepoRequestSchema = BaseEnvelopeSchema.extend({
   type: z.literal('CREATE_REPO'),
   payload: z
@@ -217,6 +223,7 @@ export const RequestMessageSchema = z.discriminatedUnion('type', [
   GitHubVerifyRequestSchema,
   ListReposRequestSchema,
   SelectRepoRequestSchema,
+  UnlinkRepoRequestSchema,
   CreateRepoRequestSchema,
   GetImportStatusRequestSchema,
   ImportScanRequestSchema,

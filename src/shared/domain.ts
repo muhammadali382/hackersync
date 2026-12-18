@@ -74,12 +74,21 @@ export type Job = z.infer<typeof JobSchema>;
 // Sync Record & Dedupe Schema (PLAN §5)
 // ============================================================================
 
+const DifficultySchema = z.enum(['easy', 'medium', 'hard']);
+export type Difficulty = z.infer<typeof DifficultySchema>;
+
+export function normalizeDifficulty(value: string | null | undefined): Difficulty | undefined {
+  const parsed = DifficultySchema.safeParse(value?.trim().toLowerCase());
+  return parsed.success ? parsed.data : undefined;
+}
+
 export const SolveRecordSchema = z
   .object({
     hash: z.string().min(1).max(128),
     commitSha: z.string().min(1).max(128),
     commitUrl: z.string().url().max(500),
     path: z.string().min(1).max(500),
+    difficulty: DifficultySchema.optional(),
     at: z.number().int().nonnegative(),
   })
   .strict();
