@@ -24,6 +24,7 @@ import {
 } from '../fakes/index.js';
 import { createMockGitHub, type MockRepo } from '../mocks/github/index.js';
 import { createMockHackerRank } from '../mocks/hackerrank/index.js';
+import { ErrorCode } from '../../src/shared/errors.js';
 
 function createTestHarness(initialSettings?: Partial<Settings>) {
   const storage = new FakeStorage();
@@ -205,6 +206,68 @@ describe('sync pipeline integration (QUALITY §2)', () => {
     expect(history[0]?.status).toBe('synced');
     expect(h.notifications.getShown()).toHaveLength(1);
     expect(h.badge.getText()).toBe('✓');
+  });
+
+  it('uses the problem title and keeps the same folder when that title changes', async () => {
+    const h = createTestHarness({ nameDir: 'legacy' });
+    await h.initStorage();
+    h.seedSubmission({
+      id: 109,
+      slug: 'canonical-problem',
+      name: 'Árray and Numbers!',
+      language: 'python3',
+      code: 'print(1)\n',
+    });
+    const { scheduler } = h.buildOrchestrator();
+    await scheduler.enqueueAndRun({
+      submissionId: '109',
+      slug: 'canonical-problem',
+      contestSlug: 'master',
+    });
+    expect(h.repo.files.get('array-and-numbers/Solution.py')).toBe('print(1)\n');
+
+    h.seedSubmission({
+      id: 110,
+      slug: 'canonical-problem',
+      name: 'Updated Problem Title',
+      language: 'cpp20',
+      code: 'int main() {}\n',
+    });
+    await scheduler.enqueueAndRun({
+      submissionId: '110',
+      slug: 'canonical-problem',
+      contestSlug: 'master',
+    });
+    expect(h.repo.files.get('array-and-numbers/Solution.cpp')).toBe('int main() {}\n');
+    expect(h.repo.files.has('updated-problem-title/Solution.cpp')).toBe(false);
+    expect(h.repo.files.get('array-and-numbers/README.md')).toContain('Solution.py');
+  });
+
+  it('refuses to overwrite the folder of a different challenge with the same title', async () => {
+    const h = createTestHarness();
+    await h.initStorage();
+    const { scheduler } = h.buildOrchestrator();
+    for (const [id, slug] of [
+      [111, 'first-challenge'],
+      [112, 'second-challenge'],
+    ] as const) {
+      h.seedSubmission({
+        id,
+        slug,
+        name: 'Shared Title',
+        language: 'python3',
+        code: `print(${id})\n`,
+      });
+      await scheduler.enqueueAndRun({ submissionId: String(id), slug, contestSlug: 'master' });
+      // Force the second submission to rely on the source link stored in the remote README.
+      await h.storage.remove('synced');
+    }
+    expect(h.repo.files.get('shared-title/Solution.py')).toBe('print(111)\n');
+    expect(
+      (await readHistory(h.storage)).some(
+        (entry) => entry.errorCode === ErrorCode.COLLISION_UNOWNED_PATH
+      )
+    ).toBe(true);
   });
 
   it('2. Same solution twice -> zero second commits', async () => {

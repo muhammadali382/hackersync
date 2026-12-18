@@ -20,7 +20,11 @@ import {
 } from '../adapters/github/reconcile.js';
 import type { HackerRankClient } from '../adapters/hackerrank/client.js';
 import { evaluateAssessmentGuard } from '../adapters/hackerrank/guard.js';
-import { normalizeChallenge, normalizeSubmission } from '../adapters/hackerrank/normalize.js';
+import {
+  buildProblemUrl,
+  normalizeChallenge,
+  normalizeSubmission,
+} from '../adapters/hackerrank/normalize.js';
 import { classifySubmissionVerdict } from '../adapters/hackerrank/verdict.js';
 import { computeSolutionHash } from '../core/hash.js';
 import { createJob, isRunnableJob, isTerminalJobState, transitionJob } from '../core/jobs.js';
@@ -94,6 +98,7 @@ interface WorkingContext {
   folder?: string;
   solutionPath?: string;
   readmePath?: string;
+  nameDir?: string;
   solutionHash?: string;
   files?: Array<{ path: string; content: string }>;
   commitMessage?: string;
@@ -382,19 +387,63 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
       const normalized = subOutcome.normalized;
       ctx.normalized = normalized;
 
-      const pathsRes = buildPaths({
+      const syncRecord = await readSyncRecord(deps.storage);
+      const mappedFolder = Object.hasOwn(syncRecord.slugFolders, normalized.slug)
+        ? syncRecord.slugFolders[normalized.slug]
+        : undefined;
+      const previousPath = mappedFolder
+        ? Object.entries(syncRecord.solves).find(([key]) =>
+            key.startsWith(`${mappedFolder}::`)
+          )?.[1].path
+        : undefined;
+      const pathOptions = {
         rawSlug: normalized.slug,
         langId: normalized.languageId,
-        nameDir: settings.nameDir,
+        nameDir:
+          previousPath?.split('/').slice(0, -2).join('/') ?? (mappedFolder ? settings.nameDir : ''),
+      };
+      let pathsRes = buildPaths({
+        ...pathOptions,
+        title: normalized.title,
+        existingFolder: mappedFolder,
       });
+      const canonicalPaths = buildPaths(pathOptions);
+      if (
+        !mappedFolder &&
+        pathsRes.ok &&
+        canonicalPaths.ok &&
+        canonicalPaths.value.folder !== pathsRes.value.folder
+      ) {
+        let retryDelay: number | undefined;
+        const existing = await inspectRemoteProblemFolder(ghClients.client, {
+          owner: settings.repo.owner,
+          repo: settings.repo.name,
+          branch: settings.repo.branch,
+          folderRelPath: canonicalPaths.value.readmePath.slice(0, -'/README.md'.length),
+          problemUrl: buildProblemUrl(normalized.contestSlug, normalized.slug),
+          requireProblemLink: true,
+          onRateLimit: (delay) => {
+            retryDelay = delay;
+          },
+        });
+        if (existing.ok && existing.value.exists) pathsRes = canonicalPaths;
+        if (!existing.ok && existing.error !== ErrorCode.COLLISION_UNOWNED_PATH) {
+          return handleStepFailure(
+            job,
+            existing.error,
+            'Existing problem folder lookup failed',
+            retryDelay
+          );
+        }
+      }
       if (!pathsRes.ok) {
         return handleStepFailure(job, pathsRes.error, 'Problem slug failed path allowlist');
       }
       ctx.folder = pathsRes.value.folder;
       ctx.solutionPath = pathsRes.value.solutionPath;
       ctx.readmePath = pathsRes.value.readmePath;
+      ctx.nameDir = pathOptions.nameDir;
 
-      const syncRecord = await readSyncRecord(deps.storage);
       ctx.ownedFolders = new Set(Object.values(syncRecord.slugFolders));
 
       const collision = detectSlugCollision(
@@ -492,7 +541,7 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
         return handleStepFailure(job, ErrorCode.INTERNAL_ERROR, 'Missing render context');
       }
 
-      const folderRelPath = settings.nameDir ? `${settings.nameDir}/${folder}` : folder;
+      const folderRelPath = readmePath.slice(0, -'/README.md'.length);
       const knownOwned = ctx.ownedFolders?.has(folder) ?? false;
       let rateLimitMs: number | undefined;
       const remoteRes = await inspectRemoteProblemFolder(ghClients.client, {
@@ -501,6 +550,7 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
         branch: settings.repo.branch,
         folderRelPath,
         knownOwned,
+        problemUrl: buildProblemUrl(normalized.contestSlug, normalized.slug),
         onRateLimit: (ms) => {
           rateLimitMs = ms;
         },
@@ -535,9 +585,7 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
           title: ctx.challenge?.title ?? normalized.title,
           difficulty: ctx.challenge?.difficulty,
           domain: ctx.challenge?.domain ?? normalized.domain,
-          url:
-            ctx.challenge?.url ??
-            `https://www.hackerrank.com/challenges/${encodeURIComponent(normalized.slug)}/problem`,
+          url: ctx.challenge?.url ?? buildProblemUrl(normalized.contestSlug, normalized.slug),
           lastSolvedDate: formatUtcDate(normalized.submittedAtMs),
           solutions: [...mergedSolutions.values()],
           statementHtml: ctx.challenge?.statementHtml,
@@ -618,7 +666,7 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
           branch: repoSettings.branch,
           files,
           message: commitMessage,
-          nameDir: settings.nameDir,
+          nameDir: ctx.nameDir,
           ownedFolders: ctx.ownedFolders,
         })
       );

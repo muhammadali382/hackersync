@@ -14,14 +14,14 @@ import '../../shared/zod-config.ts';
 import { type Result, ok, err } from '../../shared/result.ts';
 import { ErrorCode } from '../../shared/errors.ts';
 import type { Committer, CommitParams, CommitResult } from '../../shared/ports.ts';
-import { assertAllowedPath, OWNERSHIP_MARKER } from '../../core/pathing.ts';
+import { assertAllowedPath } from '../../core/pathing.ts';
+import { readProblemLink } from '../../core/readme.ts';
 import type { GitHubClient } from './api.ts';
+import { inspectRemoteProblemFolder } from './reconcile.ts';
 import {
   RefResponseSchema,
   CommitResponseSchema,
   TreeResponseSchema,
-  ContentResponseSchema,
-  FolderContentResponseSchema,
   CreateUpdateFileResponseSchema,
   EmptyBodySchema,
 } from './schemas.ts';
@@ -36,27 +36,6 @@ function toBase64(text: string): string {
     binary += String.fromCharCode(bytes[i]!);
   }
   return btoa(binary);
-}
-
-function fromBase64(base64: string): string {
-  const clean = base64.replace(/\s+/g, '');
-  if (typeof globalThis.Buffer !== 'undefined') {
-    return globalThis.Buffer.from(clean, 'base64').toString('utf8');
-  }
-  const binary = atob(clean);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return new TextDecoder().decode(bytes);
-}
-
-function encodePathSegments(path: string): string {
-  return path
-    .split('/')
-    .filter((segment) => segment.length > 0)
-    .map(encodeURIComponent)
-    .join('/');
 }
 
 export const MAX_REF_CONFLICT_RETRIES = 3;
@@ -142,59 +121,25 @@ export class GitDataCommitter implements Committer {
       }
     }
 
-    for (const folder of problemFolders) {
-      if (params.ownedFolders && params.ownedFolders.has(folder)) {
-        continue;
+    const verifyFolders = async (ref: string): Promise<Result<void, ErrorCode>> => {
+      for (const folder of problemFolders) {
+        const folderRelPath = params.nameDir ? `${params.nameDir}/${folder}` : folder;
+        const readme = params.files.find((file) => file.path === `${folderRelPath}/README.md`);
+        const problemUrl = readme ? readProblemLink(readme.content) : undefined;
+        const knownOwned = params.ownedFolders?.has(folder) === true;
+        if (knownOwned && !problemUrl) continue;
+        const existing = await inspectRemoteProblemFolder(this.client, {
+          owner,
+          repo,
+          branch: ref,
+          folderRelPath,
+          knownOwned,
+          problemUrl,
+        });
+        if (!existing.ok) return existing;
       }
-
-      const folderRelPath = params.nameDir ? `${params.nameDir}/${folder}` : folder;
-      const encodedFolder = encodePathSegments(folderRelPath);
-
-      // 1. Check if folder exists: GET /repos/{owner}/{repo}/contents/{encodedFolder}
-      const folderCheck = await this.client.get(
-        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedFolder}`,
-        { cache: 'no-store' },
-        FolderContentResponseSchema
-      );
-
-      if (!folderCheck.ok) {
-        // If 404 / REPO_MISSING: safe (folder does not exist yet)
-        if (folderCheck.error.code === ErrorCode.REPO_MISSING || folderCheck.error.status === 404) {
-          continue;
-        }
-        // Other error (5xx, 401, network, schema mismatch, etc.): fail closed!
-        return err(folderCheck.error.code);
-      }
-
-      // 2. Folder exists (200 / array). Check contents/{encodedFolder}/README.md
-      const readmeRelPath = `${folderRelPath}/README.md`;
-      const encodedReadme = encodePathSegments(readmeRelPath);
-      const readmeCheck = await this.client.get(
-        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedReadme}`,
-        { cache: 'no-store' },
-        ContentResponseSchema
-      );
-
-      if (readmeCheck.ok && readmeCheck.value.content) {
-        const decoded = fromBase64(readmeCheck.value.content);
-        const firstLine = decoded.split(/\r?\n/)[0]?.trim() ?? '';
-        if (firstLine !== OWNERSHIP_MARKER) {
-          return err(ErrorCode.COLLISION_UNOWNED_PATH);
-        }
-        // Marker matches -> allowed
-      } else if (!readmeCheck.ok) {
-        // 404 on README when folder exists -> foreign folder without HackerSync README!
-        if (readmeCheck.error.code === ErrorCode.REPO_MISSING || readmeCheck.error.status === 404) {
-          return err(ErrorCode.COLLISION_UNOWNED_PATH);
-        }
-        // Other error (5xx, 401, network, schema mismatch, etc.): fail closed!
-        return err(readmeCheck.error.code);
-      } else {
-        // OK but empty / no content
-        return err(ErrorCode.COLLISION_UNOWNED_PATH);
-      }
-    }
-
+      return ok(undefined);
+    };
     // ------------------------------------------------------------------------
     // Step 1: Probe branch ref and bootstrap if empty
     // ------------------------------------------------------------------------
@@ -260,6 +205,9 @@ export class GitDataCommitter implements Committer {
         }
         headSha = reloadRef.value.object.sha;
       }
+
+      const ownership = await verifyFolders(headSha);
+      if (!ownership.ok) return ownership;
 
       // Step 2: Read commit to get base_tree
       const commitRes = await this.client.get(

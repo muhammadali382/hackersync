@@ -88,96 +88,163 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
     );
   });
 
-  it('Onboarding walks through Welcome -> GitHub Device Flow -> Repo -> Preview and persists step', async () => {
-    const storage = new FakeStorage();
-    let authed = false;
-    let settings = defaultSettings();
-
-    const messaging = createMockMessaging((type, payload) => {
-      if (type === 'GET_AUTH_STATUS') {
-        return { ok: true, data: { authenticated: authed, verified: authed, username: 'octocat' } };
-      }
-      if (type === 'GET_SETTINGS') {
-        return { ok: true, data: settings };
-      }
-      if (type === 'GITHUB_LOGIN_START') {
-        return {
-          ok: true,
-          data: {
-            status: 'polling',
-            displayCode: 'ABCD-1234',
-            verificationUri: 'https://github.com/login/device',
-          },
-        };
-      }
-      if (type === 'GITHUB_LOGIN_STATUS') {
-        authed = true;
-        return { ok: true, data: { status: 'success', username: 'octocat' } };
-      }
-      if (type === 'LIST_REPOS') {
-        return {
-          ok: true,
-          data: {
-            repos: [
-              {
-                owner: 'octocat',
-                name: 'hr-solutions',
-                fullName: 'octocat/hr-solutions',
-                private: true,
-                defaultBranch: 'main',
-                canPush: true,
+  it('advances automatically only after the GitHub identity is verified', async () => {
+    vi.useFakeTimers();
+    try {
+      const storage = new FakeStorage();
+      let status = 'idle';
+      let verified = false;
+      const messaging = createMockMessaging((type) => {
+        switch (type) {
+          case 'GET_AUTH_STATUS':
+            return {
+              ok: true,
+              data: {
+                authenticated: status === 'success',
+                verified,
+                username: verified ? 'octocat' : null,
               },
-            ],
-          },
-        };
-      }
-      if (type === 'SELECT_REPO') {
-        settings = {
-          ...settings,
-          repo: {
-            owner: String(payload['owner']),
-            name: String(payload['name']),
-            branch: 'main',
-            private: true,
-          },
-        };
-        return { ok: true, data: { ok: true } };
-      }
-      if (type === 'UPDATE_SETTINGS') {
-        settings = { ...settings, ...payload };
-        return { ok: true, data: settings };
-      }
-      return { ok: false, error: { code: 'BAD_REQUEST', message: 'unknown' } };
-    });
+            };
+          case 'GET_SETTINGS':
+            return { ok: true, data: defaultSettings() };
+          case 'GITHUB_LOGIN_START':
+            status = 'pending';
+            return { ok: true, data: { status, displayCode: 'ABCD-1234' } };
+          case 'GITHUB_LOGIN_STATUS':
+            return {
+              ok: true,
+              data: { status, displayCode: status === 'pending' ? 'ABCD-1234' : undefined },
+            };
+          case 'LIST_REPOS':
+            return { ok: true, data: { repos: [] } };
+        }
+        throw new Error(type);
+      });
+      const root = new FakeDomElement('div');
+      await initOnboarding(root as unknown as HTMLElement, messaging, storage);
+      root.findById('onboarding-next-welcome')?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      root.findById('onboarding-start-login')?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(root.findById('onboarding-user-code')?.textContent).toBe('ABCD-1234');
 
-    const root = new FakeDomElement('div');
-    await initOnboarding(root as unknown as HTMLElement, messaging, storage);
+      status = 'success';
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(root.findById('onboarding-repo-select')).toBeNull();
 
-    // Step 1 -> Step 2
-    root.findById('onboarding-next-welcome')?.click();
-    await flushAsync();
-    expect((await storage.get(['onboardingStep']))['onboardingStep']).toBe(1);
-
-    // Start Device Flow & Poll
-    root.findById('onboarding-start-login')?.click();
-    await flushAsync();
-    expect(root.findById('onboarding-user-code')?.textContent).toBe('ABCD-1234');
-
-    root.findById('onboarding-poll-login')?.click();
-    await flushAsync();
-
-    // Next to Repo step
-    root.findById('onboarding-next-github')?.click();
-    await flushAsync();
-    expect((await storage.get(['onboardingStep']))['onboardingStep']).toBe(2);
-
-    // Select repo & advance to Preview
-    root.findById('onboarding-select-repo')?.click();
-    await flushAsync();
-    root.findById('onboarding-next-repo')?.click();
-    await flushAsync();
-    expect(root.findById('onboarding-path-preview')?.textContent).toContain('two-sum/Solution.py');
+      verified = true;
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(root.findById('onboarding-repo-select')?.value).toBe('');
+      expect((await storage.get('onboardingStep'))['onboardingStep']).toBe(2);
+      expect(root.findById('onboarding-poll-login')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
+
+  it.each([true, false])(
+    'keeps visibility private=%s and retries only selection after a create',
+    async (isPrivate) => {
+      const storage = new FakeStorage();
+      await storage.set({ onboardingStep: 2 });
+      let settings = defaultSettings();
+      let selectAttempts = 0;
+      const repo = {
+        id: 1,
+        owner: 'octocat',
+        name: 'sandbox',
+        fullName: 'octocat/sandbox',
+        private: isPrivate,
+        defaultBranch: 'main',
+        canPush: true,
+      };
+      const messaging = createMockMessaging((type) => {
+        switch (type) {
+          case 'GET_AUTH_STATUS':
+            return { ok: true, data: { authenticated: true, verified: true, username: 'octocat' } };
+          case 'GET_SETTINGS':
+            return { ok: true, data: settings };
+          case 'LIST_REPOS':
+            return { ok: true, data: { repos: [repo] } };
+          case 'CREATE_REPO':
+            return { ok: true, data: { ok: true, repo } };
+          case 'SELECT_REPO':
+            selectAttempts += 1;
+            if (selectAttempts === 1)
+              return { ok: false, error: { code: 'VALIDATION_FAILED', message: 'Try again' } };
+            settings = {
+              ...settings,
+              repo: {
+                owner: repo.owner,
+                name: repo.name,
+                private: repo.private,
+                branch: repo.defaultBranch,
+              },
+            };
+            return { ok: true, data: { ok: true } };
+        }
+        throw new Error(type);
+      });
+
+      const root = new FakeDomElement('div');
+      await initOnboarding(root as unknown as HTMLElement, messaging, storage);
+      expect(root.findById('onboarding-repo-select')?.value).toBe('');
+      expect(root.findById('onboarding-select-repo')?.disabled).toBe(true);
+      const name = root.findById('onboarding-new-repo-name')!;
+      expect(name.value).toBe('');
+      name.value = repo.name;
+      name.dispatchEvent('input');
+      if (!isPrivate) {
+        const visibility = root.findById('onboarding-visibility')!;
+        visibility.value = 'public';
+        visibility.dispatchEvent('change');
+        expect(root.findById('onboarding-create-repo')?.disabled).toBe(true);
+        const checkbox = root.findById('onboarding-public-ack')!;
+        checkbox.checked = true;
+        checkbox.dispatchEvent('change');
+        expect(root.findById('onboarding-visibility')?.value).toBe('public');
+        expect(root.findById('onboarding-new-repo-name')?.value).toBe(repo.name);
+      }
+
+      root.findById('onboarding-create-repo')?.click();
+      await flushAsync();
+      expect(root.findById('onboarding-create-error')?.textContent).toContain('Try again');
+      expect((await storage.get('onboardingComplete'))['onboardingComplete']).toBeUndefined();
+      root.findById('onboarding-create-repo')?.click();
+      await flushAsync();
+      expect((await storage.get('onboardingComplete'))['onboardingComplete']).toBe(true);
+      expect(messaging.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'CREATE_REPO',
+          payload: { name: 'sandbox', private: isPrivate },
+        })
+      );
+      expect(
+        vi
+          .mocked(messaging.send)
+          .mock.calls.filter(
+            ([message]) =>
+              typeof message === 'object' &&
+              message !== null &&
+              'type' in message &&
+              message.type === 'CREATE_REPO'
+          )
+      ).toHaveLength(1);
+      expect(messaging.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'SELECT_REPO',
+          payload: { owner: 'octocat', name: 'sandbox', expectedPrivate: isPrivate },
+        })
+      );
+      expect(root.findById('onboarding-path-preview')).toBeNull();
+      const reopened = new FakeDomElement('div');
+      await initOnboarding(reopened as unknown as HTMLElement, messaging, storage);
+      expect(reopened.findById('onboarding-repo-select')).toBeNull();
+      expect(
+        reopened.findAll((element) => element.href === 'https://www.hackerrank.com/dashboard')
+      ).toHaveLength(1);
+    }
+  );
 
   it('Options validates nameDir, updates live template preview, and confirms Reset Data', async () => {
     const storage = new FakeStorage();

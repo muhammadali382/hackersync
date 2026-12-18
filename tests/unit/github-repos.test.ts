@@ -182,6 +182,7 @@ describe('src/adapters/github/repos.ts (GitHub Repo Operations)', () => {
     if (!second.ok) {
       expect(second.error.code).toBe(ErrorCode.VALIDATION_FAILED);
       expect(second.error.status).toBe(422);
+      expect(second.error.message).toContain('already exists');
     }
   });
 });

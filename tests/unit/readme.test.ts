@@ -83,6 +83,18 @@ describe('sanitizeHtmlToMarkdown', () => {
     expect(md).toContain('| --- | --- |');
     expect(md).toContain('| 1 | 2 |');
   });
+
+  it('preserves an image in a linked table cell and indentation in an example', () => {
+    const markdown = sanitizeHtmlToMarkdown(
+      '<table><tr><th>Image</th></tr><tr><td><a href="/asset"><img src="./images/chart(1).png" alt="Graph"></a></td></tr></table>' +
+        '<pre><code>if ok:\n    print(ok)\n\n\n    done()</code></pre>',
+      'https://www.hackerrank.com/challenges/test/problem'
+    );
+    expect(markdown).toContain(
+      '![Graph](https://www.hackerrank.com/challenges/test/images/chart%281%29.png)'
+    );
+    expect(markdown).toContain('if ok:\n    print(ok)\n\n\n    done()');
+  });
 });
 
 describe('renderReadme', () => {

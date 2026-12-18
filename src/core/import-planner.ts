@@ -71,6 +71,10 @@ export function planBulkImport(input: {
 
     const pathsRes = buildPaths({
       rawSlug: cand.slug,
+      title: cand.title,
+      existingFolder: Object.hasOwn(slugFoldersCopy, cand.slug)
+        ? slugFoldersCopy[cand.slug]
+        : undefined,
       langId: cand.languageId,
       nameDir: input.nameDir ?? '',
     });

@@ -236,3 +236,32 @@ p {
   border-radius: var(--hs-radius-md);
   padding: var(--hs-space-4);
 }
+
+.hs-setup-body {
+  display: grid;
+  align-items: center;
+  min-height: 100vh;
+}
+
+.hs-setup {
+  width: min(100%, 42rem);
+}
+
+.hs-setup h1 {
+  margin: 0;
+}
+
+.hs-setup .hs-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hs-setup .hs-btn {
+  justify-self: start;
+  align-self: flex-start;
+}
+
+.hs-setup .hs-input,
+.hs-setup .hs-select {
+  width: 100%;
+}

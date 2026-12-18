@@ -9,7 +9,7 @@
 
 import '../../shared/zod-config.ts';
 import { OWNERSHIP_MARKER } from '../../core/pathing.js';
-import type { ReadmeSolutionEntry } from '../../core/readme.js';
+import { readProblemLink, type ReadmeSolutionEntry } from '../../core/readme.js';
 import { SyncRecordSchema, type SolveRecord, type SyncRecord } from '../../shared/domain.js';
 import { ErrorCode } from '../../shared/errors.js';
 import type { StoragePort } from '../../shared/ports.js';
@@ -225,6 +225,8 @@ export async function inspectRemoteProblemFolder(
     readonly branch?: string | undefined;
     readonly folderRelPath: string;
     readonly knownOwned?: boolean | undefined;
+    readonly problemUrl?: string | undefined;
+    readonly requireProblemLink?: boolean | undefined;
     readonly onRateLimit?: ((retryAfterMs: number) => void) | undefined;
   }
 ): Promise<Result<RemoteFolderInspection, ErrorCode>> {
@@ -253,7 +255,8 @@ export async function inspectRemoteProblemFolder(
     return err(folderRes.error.code);
   }
 
-  const items = Array.isArray(folderRes.value) ? folderRes.value : [folderRes.value];
+  if (!Array.isArray(folderRes.value)) return err(ErrorCode.COLLISION_UNOWNED_PATH);
+  const items = folderRes.value;
   const remoteBlobs: Record<string, string> = {};
   const existingSolutions: ReadmeSolutionEntry[] = [];
   let hasReadme = false;
@@ -277,7 +280,7 @@ export async function inspectRemoteProblemFolder(
   }
 
   let owned = params.knownOwned === true;
-  if (!owned) {
+  if (!owned || (hasReadme && params.problemUrl)) {
     if (!hasReadme) {
       return err(ErrorCode.COLLISION_UNOWNED_PATH);
     }
@@ -294,8 +297,17 @@ export async function inspectRemoteProblemFolder(
       return err(readmeRes.error.code);
     }
     const decoded = readmeRes.value.content ? decodeBase64(readmeRes.value.content) : '';
-    const firstLine = decoded.split(/\r?\n/)[0]?.trim() ?? '';
+    const lines = decoded.split(/\r?\n/);
+    const firstLine = lines[0]?.trim() ?? '';
     if (firstLine !== OWNERSHIP_MARKER) {
+      return err(ErrorCode.COLLISION_UNOWNED_PATH);
+    }
+    const existingLink = readProblemLink(decoded);
+    if (
+      params.problemUrl &&
+      (existingLink || params.requireProblemLink) &&
+      existingLink !== params.problemUrl
+    ) {
       return err(ErrorCode.COLLISION_UNOWNED_PATH);
     }
     owned = true;

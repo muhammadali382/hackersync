@@ -16,6 +16,7 @@ import { type Result, ok, err } from '../../shared/result.ts';
 import { ErrorCode } from '../../shared/errors.ts';
 import type { ClockPort } from '../../shared/ports.ts';
 import { redactString } from '../../shared/logger.ts';
+import { RepositoryValidationErrorSchema } from './schemas.ts';
 
 export interface GitHubError {
   code: ErrorCode;
@@ -303,11 +304,28 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
         });
       }
       if (status === 422) {
-        return err({
-          code: ErrorCode.VALIDATION_FAILED,
-          status,
-          message: 'GitHub validation failed for request',
-        });
+        let message = 'GitHub validation failed for request';
+        if (method === 'POST' && urlObj.pathname === '/user/repos') {
+          const details = RepositoryValidationErrorSchema.safeParse(
+            await res.json().catch(() => null)
+          );
+          const nameIssue = details.success
+            ? details.data.errors?.find((issue) => issue.field === 'name')
+            : undefined;
+          if (
+            nameIssue?.code === 'already_exists' ||
+            /already exists|already taken/i.test(nameIssue?.message ?? '')
+          ) {
+            message =
+              'A repository with that name already exists. Select it above or use a different name.';
+          } else if (nameIssue) {
+            message = 'GitHub rejected the repository name. Enter a different name and try again.';
+          } else {
+            message =
+              'GitHub rejected the repository creation request. Check the name and try again.';
+          }
+        }
+        return err({ code: ErrorCode.VALIDATION_FAILED, status, message });
       }
       return err({
         code: ErrorCode.UNKNOWN,

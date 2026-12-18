@@ -443,48 +443,60 @@ describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
       expect(createRes.error.code).toBe(ErrorCode.NEEDS_AUTH);
     });
 
-    it('creates, lists, and selects repos when authenticated', async () => {
-      await storage.set({
-        auth: { token: 'mock-token', username: 'octocat', scope: 'repo' },
-      });
+    it.each([true, false])(
+      'creates, lists, and selects repositories with private=%s',
+      async (isPrivate) => {
+        await storage.set({
+          auth: { token: 'mock-token', username: 'octocat', scope: 'repo' },
+        });
 
-      // 1. Create repo
-      const createRes = await router({
-        v: 1,
-        id: 'create-1',
-        type: 'CREATE_REPO',
-        payload: { name: 'hackersync-solutions', private: true },
-      });
-      expect(createRes.ok).toBe(true);
-      expect(createRes.data.repo.name).toBe('hackersync-solutions');
-      expect(createRes.data.repo.private).toBe(true);
+        // 1. Create repo
+        const createRes = await router({
+          v: 1,
+          id: 'create-1',
+          type: 'CREATE_REPO',
+          payload: { name: 'hackersync-solutions', private: isPrivate },
+        });
+        expect(createRes.ok).toBe(true);
+        expect(createRes.data.repo.name).toBe('hackersync-solutions');
+        expect(createRes.data.repo.private).toBe(isPrivate);
 
-      // 2. List repos
-      const listRes = await router({
-        v: 1,
-        id: 'list-1',
-        type: 'LIST_REPOS',
-        payload: {},
-      });
-      expect(listRes.ok).toBe(true);
-      expect(listRes.data.repos.some((r: any) => r.name === 'hackersync-solutions')).toBe(true);
+        // 2. List repos
+        const listRes = await router({
+          v: 1,
+          id: 'list-1',
+          type: 'LIST_REPOS',
+          payload: {},
+        });
+        expect(listRes.ok).toBe(true);
+        expect(listRes.data.repos.some((r: any) => r.name === 'hackersync-solutions')).toBe(true);
 
-      // 3. Select repo
-      const selectRes = await router({
-        v: 1,
-        id: 'select-1',
-        type: 'SELECT_REPO',
-        payload: { owner: 'octocat', name: 'hackersync-solutions' },
-      });
-      expect(selectRes.ok).toBe(true);
-      expect(selectRes.data.repo.exists).toBe(true);
+        const mismatch = await router({
+          v: 1,
+          id: 'select-mismatched-visibility',
+          type: 'SELECT_REPO',
+          payload: { owner: 'octocat', name: 'hackersync-solutions', expectedPrivate: !isPrivate },
+        });
+        expect(mismatch.ok).toBe(false);
+        expect(mismatch.error.code).toBe(ErrorCode.VALIDATION_FAILED);
 
-      // Verify stored in storage
-      const stored = (await storage.get(['settings'])) as {
-        settings?: Settings;
-      };
-      expect(stored.settings?.repo?.name).toBe('hackersync-solutions');
-    });
+        // 3. Select repo
+        const selectRes = await router({
+          v: 1,
+          id: 'select-1',
+          type: 'SELECT_REPO',
+          payload: { owner: 'octocat', name: 'hackersync-solutions', expectedPrivate: isPrivate },
+        });
+        expect(selectRes.ok).toBe(true);
+        expect(selectRes.data.repo.exists).toBe(true);
+
+        // Verify stored in storage
+        const stored = (await storage.get(['settings'])) as {
+          settings?: Settings;
+        };
+        expect(stored.settings?.repo?.name).toBe('hackersync-solutions');
+      }
+    );
 
     it('clears settings.repo on GITHUB_LOGOUT while preserving other settings (Item 8)', async () => {
       await storage.set({

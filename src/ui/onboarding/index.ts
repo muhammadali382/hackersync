@@ -1,519 +1,542 @@
-/**
- * src/ui/onboarding/index.ts
- *
- * 4-step Onboarding wizard: Welcome -> GitHub Device Flow -> Repo Picker/Creator -> Folder Preview (P5-T3).
- */
-
 import { messagingPort } from '../../platform/messaging.ts';
 import { storagePort } from '../../platform/storage.ts';
-import { isValidNameDir, normalizeSlug, type Settings } from '../../shared/domain.ts';
 import type {
   AuthStatusResponseData,
-  GitHubLoginStartResponseData,
+  CreateRepoResponseData,
   GitHubLoginStatusResponseData,
   ListReposResponseData,
   SettingsResponseData,
 } from '../../shared/messages.ts';
 import type { MessagingPort, StoragePort } from '../../shared/ports.ts';
 import { clearChildren, el } from '../components/dom.ts';
-import { createErrorBanner } from '../components/error-banner.ts';
-import {
-  createBanner,
-  createButton,
-  createCard,
-  createStepper,
-  type StepItem,
-} from '../components/primitives.ts';
+import { createBanner, createButton, createCard, createStepper } from '../components/primitives.ts';
 import { sendBgRequest } from '../hooks/client.ts';
 
-const ONBOARDING_STEPS: readonly StepItem[] = [
+const steps = [
   { id: 'welcome', label: 'Welcome' },
   { id: 'github', label: 'GitHub' },
   { id: 'repo', label: 'Repository' },
-  { id: 'preview', label: 'Preview' },
 ];
-
-export interface OnboardingState {
-  step: number;
-  deviceCode?: GitHubLoginStartResponseData | undefined;
-  authStatus?: AuthStatusResponseData | undefined;
-  repos?: ListReposResponseData['repos'] | undefined;
-  settings?: Settings | undefined;
-  errorMsg?: string | undefined;
-  publicAck: boolean;
-  finished: boolean;
-}
+type Repo = Pick<ListReposResponseData['repos'][number], 'owner' | 'name' | 'private'>;
 
 export async function initOnboarding(
   root: HTMLElement,
   messaging: MessagingPort = messagingPort,
   storage: StoragePort = storagePort
 ): Promise<void> {
-  const stored = await storage.get(['onboardingStep']);
-  const initialStep =
-    typeof stored['onboardingStep'] === 'number' &&
-    stored['onboardingStep'] >= 0 &&
-    stored['onboardingStep'] < ONBOARDING_STEPS.length
-      ? stored['onboardingStep']
-      : 0;
+  const stored = await storage.get(['onboardingStep', 'onboardingComplete']);
+  const savedStep = stored['onboardingStep'];
+  let step = savedStep === 1 ? 1 : savedStep === 2 || savedStep === 3 ? 2 : 0;
+  let finished = false;
+  let account: AuthStatusResponseData | undefined;
+  let currentRepo: Repo | undefined;
+  let repos: ListReposResponseData['repos'] = [];
+  let repoPage = 0;
+  let moreRepos = false;
+  let device: GitHubLoginStatusResponseData | undefined;
+  let statusTimer: ReturnType<typeof setTimeout> | undefined;
+  let authGeneration = 0;
+  let busy = false;
+  let error = '';
+  let repoError = '';
+  let createError = '';
+  let selected = '';
+  let name = '';
+  let visibility = 'private';
+  let acknowledgedSelection = '';
+  let acknowledgedCreation = false;
+  let created: Repo | undefined;
 
-  const state: OnboardingState = {
-    step: initialStep,
-    publicAck: false,
-    finished: false,
-  };
-
-  async function setStep(next: number): Promise<void> {
-    state.step = Math.max(0, Math.min(ONBOARDING_STEPS.length - 1, next));
-    state.errorMsg = undefined;
-    await storage.set({ onboardingStep: state.step });
+  async function saveStep(next: number): Promise<void> {
+    step = next;
+    error = '';
+    await storage.set({ onboardingStep: step });
     render();
   }
 
-  async function refreshData(): Promise<void> {
-    const authRes = await sendBgRequest<AuthStatusResponseData>('GET_AUTH_STATUS', {}, messaging);
-    if (authRes.ok) state.authStatus = authRes.data;
-
-    const settingsRes = await sendBgRequest<SettingsResponseData>('GET_SETTINGS', {}, messaging);
-    if (settingsRes.ok) state.settings = settingsRes.data;
-  }
-
-  function renderWelcomeStep(): HTMLElement {
-    return createCard(
-      'Welcome to HackerSync',
-      el('p', {
-        text: 'HackerSync automatically syncs your accepted HackerRank practice solutions and generated READMEs to a GitHub repository of your choice.',
-      }),
-      createBanner({
-        tone: 'info',
-        title: 'Privacy & Unofficial Notice',
-        message:
-          'HackerSync is an unofficial extension. It uses your existing HackerRank browser session read-only and sends code only to the GitHub repository you select.',
-      }),
-      el(
-        'div',
-        { className: 'hs-row-between' },
-        el('span', { className: 'hs-muted', text: 'Private repos are used by default.' }),
-        createButton({
-          id: 'onboarding-next-welcome',
-          label: 'Get Started',
-          variant: 'primary',
-          onClick: () => {
-            void setStep(1);
-          },
-        })
-      )
+  async function loadRepos(page = 1): Promise<void> {
+    busy = true;
+    repoError = '';
+    render();
+    const response = await sendBgRequest<ListReposResponseData>(
+      'LIST_REPOS',
+      { page, perPage: 100 },
+      messaging
     );
+    if (response.ok) {
+      const writable = response.data.repos.filter((repo) => repo.canPush);
+      const previous = page === 1 ? [] : repos;
+      const byName = new Map(previous.map((repo) => [repoKey(repo), repo]));
+      for (const repo of writable) byName.set(repoKey(repo), repo);
+      repos = [...byName.values()];
+      repoPage = page;
+      moreRepos = response.data.repos.length === 100;
+    } else {
+      repoError = response.message;
+    }
+    busy = false;
+    render();
   }
 
-  function renderGitHubStep(): HTMLElement {
-    const connected = state.authStatus?.authenticated === true;
-    const content: HTMLElement[] = [];
+  async function enterRepository(): Promise<void> {
+    authGeneration += 1;
+    clearTimeout(statusTimer);
+    device = undefined;
+    await saveStep(2);
+    await loadRepos();
+  }
 
-    if (connected && state.authStatus) {
-      content.push(
-        createBanner({
-          tone: 'success',
-          title: `Connected as @${state.authStatus.username ?? 'github-user'}`,
-          message: state.authStatus.verified
-            ? 'GitHub identity verified.'
-            : 'Token saved; click Verify if needed.',
-        })
-      );
-    } else if (state.deviceCode) {
-      content.push(
-        el('p', { text: '1. Open GitHub verification page and enter this one-time code:' }),
-        el('div', {
-          id: 'onboarding-user-code',
-          className: 'hs-code-box',
-          text: state.deviceCode.displayCode ?? '',
-        }),
-        el('a', {
-          href: state.deviceCode.verificationUri ?? 'https://github.com/login/device',
-          target: '_blank',
-          rel: 'noopener noreferrer',
-          text: `Open ${state.deviceCode.verificationUri ?? 'https://github.com/login/device'}`,
-        }),
-        el(
-          'div',
-          { className: 'hs-row' },
-          createButton({
-            id: 'onboarding-poll-login',
-            label: 'Check Authorization Status',
-            variant: 'primary',
-            onClick: async () => {
-              const res = await sendBgRequest<GitHubLoginStatusResponseData>(
-                'GITHUB_LOGIN_STATUS',
-                {},
-                messaging
-              );
-              if (!res.ok) {
-                state.errorMsg = res.message;
-              } else if (res.data.status === 'success') {
-                state.deviceCode = undefined;
-                await refreshData();
-              } else if (res.data.status === 'expired' || res.data.status === 'error') {
-                state.deviceCode = undefined;
-                state.errorMsg = res.data.error ?? 'Device code expired. Start again.';
-              } else {
-                state.errorMsg = `Waiting for GitHub authorization (${res.data.status})...`;
-              }
-              render();
-            },
-          }),
-          createButton({
-            id: 'onboarding-cancel-login',
-            label: 'Cancel',
-            variant: 'ghost',
-            onClick: async () => {
-              await sendBgRequest('GITHUB_LOGIN_CANCEL', {}, messaging);
-              state.deviceCode = undefined;
-              render();
-            },
-          })
-        )
-      );
-    } else {
-      content.push(
-        el('p', {
-          text: 'Connect your GitHub account using OAuth Device Flow (no password or PAT copy-paste required).',
-        }),
-        createButton({
-          id: 'onboarding-start-login',
-          label: 'Connect GitHub',
-          variant: 'primary',
-          onClick: async () => {
-            const res = await sendBgRequest<GitHubLoginStartResponseData>(
-              'GITHUB_LOGIN_START',
-              {},
-              messaging
-            );
-            if (!res.ok) {
-              state.errorMsg = res.message;
-            } else {
-              state.deviceCode = res.data;
-              state.errorMsg = undefined;
-            }
-            render();
-          },
-        })
-      );
+  async function refreshLogin(generation = authGeneration): Promise<void> {
+    const previousCode = device?.displayCode;
+    const previouslyAuthorized = account?.authenticated;
+    const previousError = error;
+    const result = await sendBgRequest<GitHubLoginStatusResponseData>(
+      'GITHUB_LOGIN_STATUS',
+      {},
+      messaging
+    );
+    const identity = await sendBgRequest<AuthStatusResponseData>('GET_AUTH_STATUS', {}, messaging);
+    if (generation !== authGeneration || step !== 1) return;
+
+    if (identity.ok) account = identity.data;
+    if (account?.authenticated && account.verified && account.username) {
+      await enterRepository();
+      return;
     }
+    if (!result.ok) {
+      error = result.message;
+    } else {
+      switch (result.data.status) {
+        case 'pending':
+        case 'slow_down':
+          device = result.data;
+          break;
+        case 'success':
+          // The background may still be fetching /user after receiving the access token.
+          device = undefined;
+          break;
+        case 'expired':
+          device = undefined;
+          error = 'This code expired. Connect GitHub again to get a new code.';
+          break;
+        case 'denied':
+          device = undefined;
+          error = 'GitHub authorization was declined.';
+          break;
+        case 'error':
+          device = undefined;
+          error = 'GitHub authorization failed. Connect GitHub again.';
+          break;
+      }
+    }
+    if (
+      previousCode !== device?.displayCode ||
+      previouslyAuthorized !== account?.authenticated ||
+      previousError !== error
+    ) {
+      render();
+    }
+    if (device || account?.authenticated) {
+      statusTimer = setTimeout(() => void refreshLogin(generation), 1500);
+    }
+  }
 
+  async function startLogin(): Promise<void> {
+    busy = true;
+    error = '';
+    render();
+    const result = await sendBgRequest<GitHubLoginStatusResponseData>(
+      'GITHUB_LOGIN_START',
+      {},
+      messaging
+    );
+    busy = false;
+    if (result.ok) {
+      device = result.data;
+      const generation = ++authGeneration;
+      statusTimer = setTimeout(() => void refreshLogin(generation), 1500);
+    } else {
+      error = result.message;
+    }
+    render();
+  }
+
+  async function stopLogin(logout: boolean): Promise<void> {
+    authGeneration += 1;
+    clearTimeout(statusTimer);
+    busy = true;
+    render();
+    const response = await sendBgRequest(
+      logout ? 'GITHUB_LOGOUT' : 'GITHUB_LOGIN_CANCEL',
+      {},
+      messaging
+    );
+    busy = false;
+    if (!response.ok) {
+      error = response.message;
+      render();
+      return;
+    }
+    account = undefined;
+    device = undefined;
+    finished = false;
+    if (logout) {
+      currentRepo = undefined;
+      repos = [];
+      moreRepos = false;
+      repoPage = 0;
+    }
+    selected = '';
+    created = undefined;
+    acknowledgedSelection = '';
+    acknowledgedCreation = false;
+    await storage.set({ onboardingComplete: false });
+    await saveStep(1);
+  }
+
+  function loginPage(): HTMLElement {
+    const verifying = account?.authenticated === true;
     return createCard(
       'Connect GitHub',
-      ...content,
-      el(
-        'div',
-        { className: 'hs-row-between' },
-        createButton({
-          id: 'onboarding-back-github',
-          label: 'Back',
-          onClick: () => {
-            void setStep(0);
-          },
-        }),
-        createButton({
-          id: 'onboarding-next-github',
-          label: 'Next',
-          variant: 'primary',
-          disabled: !connected,
-          onClick: async () => {
-            const reposRes = await sendBgRequest<ListReposResponseData>(
-              'LIST_REPOS',
-              { page: 1, perPage: 30 },
-              messaging
-            );
-            if (reposRes.ok) {
-              state.repos = reposRes.data.repos;
-            }
-            await setStep(2);
-          },
-        })
-      )
-    );
-  }
-
-  function renderRepoStep(): HTMLElement {
-    const firstRepo = state.repos?.[0];
-    const repoSelect = el('select', {
-      id: 'onboarding-repo-select',
-      className: 'hs-select',
-      value: firstRepo ? `${firstRepo.owner}/${firstRepo.name}` : '',
-    });
-    for (const r of state.repos ?? []) {
-      const opt = el('option', {
-        value: `${r.owner}/${r.name}`,
-        text: `${r.fullName} (${r.private ? 'private' : 'public'})`,
-      });
-      repoSelect.appendChild(opt);
-    }
-
-    const newRepoInput = el('input', {
-      id: 'onboarding-new-repo-name',
-      className: 'hs-input',
-      type: 'text',
-      placeholder: 'hackerrank-solutions',
-      value: 'hackerrank-solutions',
-    });
-
-    const isPrivateCheck = el('input', {
-      id: 'onboarding-new-repo-private',
-      type: 'checkbox',
-      checked: true,
-    });
-
-    const publicAckCheck = el('input', {
-      id: 'onboarding-public-ack',
-      type: 'checkbox',
-      checked: state.publicAck,
-      onChange: (ev) => {
-        state.publicAck = (ev.target as HTMLInputElement).checked;
-        render();
-      },
-    });
-
-    const selectedRepo = state.settings?.repo;
-
-    return createCard(
-      'Choose Target Repository',
-      selectedRepo
-        ? createBanner({
-            tone: 'success',
-            title: `Selected: ${selectedRepo.owner}/${selectedRepo.name}`,
-            message: `Branch: ${selectedRepo.branch} · Visibility: ${selectedRepo.private ? 'Private' : 'Public'}`,
+      verifying
+        ? el('p', { text: 'GitHub authorized HackerSync. Checking your account…' })
+        : el('p', {
+            text: device
+              ? 'Enter this code on GitHub. Setup continues here once you authorize.'
+              : 'Authorize HackerSync to write to the repository you choose.',
+          }),
+      device?.displayCode
+        ? el('div', {
+            id: 'onboarding-user-code',
+            className: 'hs-code-box',
+            text: device.displayCode,
           })
         : null,
-      el('label', {
-        className: 'hs-label',
-        htmlFor: 'onboarding-repo-select',
-        text: 'Existing repositories',
-      }),
+      device?.displayCode
+        ? el('a', {
+            className: 'hs-btn hs-btn--primary',
+            href: 'https://github.com/login/device',
+            target: '_blank',
+            rel: 'noopener noreferrer',
+            text: 'Open GitHub',
+          })
+        : null,
       el(
         'div',
         { className: 'hs-row' },
-        repoSelect,
-        createButton({
-          id: 'onboarding-select-repo',
-          label: 'Use Selected Repo',
-          onClick: async () => {
-            const val = (repoSelect as HTMLSelectElement).value;
-            const [owner, name] = val.split('/');
-            if (!owner || !name) return;
-            const found = (state.repos ?? []).find((r) => r.owner === owner && r.name === name);
-            if (found && !found.private && !state.publicAck) {
-              state.errorMsg =
-                'Please confirm public repository warning below before selecting a public repo.';
-              render();
-              return;
-            }
-            const res = await sendBgRequest('SELECT_REPO', { owner, name }, messaging);
-            if (!res.ok) {
-              state.errorMsg = res.message;
-            } else {
-              await refreshData();
-            }
-            render();
-          },
-        })
-      ),
-      el('hr'),
-      el('label', {
-        className: 'hs-label',
-        htmlFor: 'onboarding-new-repo-name',
-        text: 'Or create a new repository',
-      }),
-      newRepoInput,
-      el(
-        'label',
-        { className: 'hs-row', htmlFor: 'onboarding-new-repo-private' },
-        isPrivateCheck,
-        el('span', { text: 'Private repository (recommended)' })
-      ),
-      el(
-        'label',
-        { className: 'hs-row', htmlFor: 'onboarding-public-ack' },
-        publicAckCheck,
-        el('span', {
-          className: 'hs-muted',
-          text: 'I understand public repositories expose synced solutions publicly.',
-        })
-      ),
-      createButton({
-        id: 'onboarding-create-repo',
-        label: 'Create & Select Repo',
-        variant: 'primary',
-        onClick: async () => {
-          const name = (newRepoInput as HTMLInputElement).value.trim();
-          const isPrivate = (isPrivateCheck as HTMLInputElement).checked;
-          if (!isPrivate && !state.publicAck) {
-            state.errorMsg = 'Confirm the public repository warning before creating a public repo.';
-            render();
-            return;
-          }
-          const createRes = await sendBgRequest<{
-            ok: boolean;
-            repo: { owner: string; name: string; defaultBranch: string };
-          }>('CREATE_REPO', { name, private: isPrivate }, messaging);
-          if (!createRes.ok) {
-            state.errorMsg = createRes.message;
-            render();
-            return;
-          }
-          await sendBgRequest(
-            'SELECT_REPO',
-            {
-              owner: createRes.data.repo.owner,
-              name: createRes.data.repo.name,
-              branch: createRes.data.repo.defaultBranch,
-            },
-            messaging
-          );
-          await refreshData();
-          render();
-        },
-      }),
-      el(
-        'div',
-        { className: 'hs-row-between' },
-        createButton({
-          id: 'onboarding-back-repo',
-          label: 'Back',
-          onClick: () => {
-            void setStep(1);
-          },
-        }),
-        createButton({
-          id: 'onboarding-next-repo',
-          label: 'Next',
-          variant: 'primary',
-          disabled: !state.settings?.repo,
-          onClick: () => {
-            void setStep(3);
-          },
-        })
+        device || verifying
+          ? createButton({
+              label: verifying ? 'Use another account' : 'Cancel',
+              disabled: busy,
+              onClick: () => void stopLogin(verifying),
+            })
+          : createButton({
+              id: 'onboarding-start-login',
+              label: 'Connect GitHub',
+              variant: 'primary',
+              loading: busy,
+              onClick: () => void startLogin(),
+            }),
+        verifying
+          ? createButton({
+              label: 'Retry account verification',
+              disabled: busy,
+              onClick: async () => {
+                busy = true;
+                render();
+                const result = await sendBgRequest('GITHUB_VERIFY', {}, messaging);
+                busy = false;
+                error = result.ok ? '' : result.message;
+                clearTimeout(statusTimer);
+                render();
+                await refreshLogin();
+              },
+            })
+          : null
       )
     );
   }
 
-  function renderPreviewStep(): HTMLElement {
-    const sampleFolderRes = normalizeSlug('two_sum');
-    const folder = sampleFolderRes.ok ? sampleFolderRes.value : 'two-sum';
-    const currentNameDir = state.settings?.nameDir ?? '';
-    const prefix = currentNameDir ? `${currentNameDir}/` : '';
+  function repoKey(repo: Repo): string {
+    return `${repo.owner}/${repo.name}`;
+  }
 
-    const nameDirInput = el('input', {
-      id: 'onboarding-namedir-input',
-      className: 'hs-input',
-      type: 'text',
-      placeholder: 'Optional subfolder prefix (e.g. hackerrank)',
-      value: currentNameDir,
-    });
+  async function selectRepository(repo: Repo, fromCreate: boolean): Promise<void> {
+    const response = await sendBgRequest(
+      'SELECT_REPO',
+      { owner: repo.owner, name: repo.name, expectedPrivate: repo.private },
+      messaging
+    );
+    busy = false;
+    if (!response.ok) {
+      if (fromCreate) createError = `Repository created. Selection failed. ${response.message}`;
+      else repoError = response.message;
+      render();
+      return;
+    }
+    currentRepo = repo;
+    await storage.set({ onboardingStep: 2, onboardingComplete: true });
+    finished = true;
+    render();
+  }
 
-    const previewPath = `${prefix}${folder}/Solution.py & ${prefix}${folder}/README.md`;
+  function publicConfirmation(creating: boolean): HTMLElement {
+    return el(
+      'label',
+      { className: 'hs-row' },
+      el('input', {
+        id: creating ? 'onboarding-public-ack' : 'onboarding-existing-public-ack',
+        type: 'checkbox',
+        checked: creating ? acknowledgedCreation : acknowledgedSelection === selected,
+        disabled: busy,
+        onChange: (event) => {
+          const checked = (event.target as HTMLInputElement).checked;
+          if (creating) acknowledgedCreation = checked;
+          else acknowledgedSelection = checked ? selected : '';
+          render();
+        },
+      }),
+      'I understand that anyone can see solutions synced to this repository.'
+    );
+  }
+
+  function repositoryPage(): HTMLElement {
+    const candidate = repos.find((repo) => repoKey(repo) === selected);
+    const createPublic = visibility === 'public';
+    const options = el(
+      'select',
+      {
+        id: 'onboarding-repo-select',
+        className: 'hs-select',
+        disabled: busy,
+        onChange: (event) => {
+          selected = (event.target as HTMLSelectElement).value;
+          acknowledgedSelection = '';
+          repoError = '';
+          render();
+        },
+      },
+      el('option', { value: '', text: 'Select a repository…' }),
+      ...repos.map((repo) =>
+        el('option', {
+          value: repoKey(repo),
+          text: `${repo.fullName} (${repo.private ? 'private' : 'public'})`,
+        })
+      )
+    );
+    options.value = selected;
+
+    const visibilitySelect = el(
+      'select',
+      {
+        id: 'onboarding-visibility',
+        className: 'hs-select',
+        disabled: busy || !!created,
+        onChange: (event) => {
+          visibility = (event.target as HTMLSelectElement).value;
+          acknowledgedCreation = false;
+          createError = '';
+          render();
+        },
+      },
+      el('option', { value: 'private', text: 'Private (recommended)' }),
+      el('option', { value: 'public', text: 'Public' })
+    );
+    visibilitySelect.value = visibility;
 
     return createCard(
-      'Folder & README Preview',
-      el('label', {
-        className: 'hs-label',
-        htmlFor: 'onboarding-namedir-input',
-        text: 'Optional folder prefix (nameDir)',
-      }),
-      nameDirInput,
-      el('p', {
-        id: 'onboarding-path-preview',
-        className: 'hs-mono',
-        text: `Example path: ${previewPath}`,
-      }),
-      el('p', {
-        className: 'hs-muted',
-        text: `Problem statement inclusion: ${state.settings?.includeStatement ?? 'auto'} (${state.settings?.repo?.private ? 'included on private repo' : 'omitted on public repo'})`,
-      }),
-      state.finished
-        ? createBanner({
-            tone: 'success',
-            title: 'Setup complete!',
-            message:
-              'HackerSync is ready. Solve any HackerRank practice problem to sync automatically.',
-          })
-        : null,
+      'Choose a repository',
       el(
         'div',
         { className: 'hs-row-between' },
+        el('p', { text: `Connected to GitHub as @${account?.username ?? ''}` }),
         createButton({
-          id: 'onboarding-back-preview',
-          label: 'Back',
+          label: 'Switch GitHub account',
+          variant: 'ghost',
+          disabled: busy,
+          onClick: () => void stopLogin(true),
+        })
+      ),
+      currentRepo
+        ? el('p', { className: 'hs-muted', text: `Current repository: ${repoKey(currentRepo)}` })
+        : null,
+      el('label', { htmlFor: 'onboarding-repo-select', text: 'Existing repository' }),
+      options,
+      candidate && !candidate.private ? publicConfirmation(false) : null,
+      repoError ? el('p', { id: 'onboarding-repo-error', role: 'alert', text: repoError }) : null,
+      el(
+        'div',
+        { className: 'hs-row' },
+        createButton({
+          id: 'onboarding-select-repo',
+          label: 'Use selected repository',
+          disabled:
+            busy || !candidate || (!candidate.private && acknowledgedSelection !== selected),
           onClick: () => {
-            void setStep(2);
+            if (!candidate || busy) return;
+            busy = true;
+            repoError = '';
+            render();
+            void selectRepository(candidate, false);
           },
         }),
         createButton({
-          id: 'onboarding-finish',
-          label: 'Save & Finish',
-          variant: 'primary',
-          onClick: async () => {
-            const val = (nameDirInput as HTMLInputElement).value.trim();
-            if (!isValidNameDir(val)) {
-              state.errorMsg =
-                'Invalid folder prefix. Use lowercase alphanumeric segments separated by /.';
-              render();
-              return;
-            }
-            const res = await sendBgRequest('UPDATE_SETTINGS', { nameDir: val }, messaging);
-            if (!res.ok) {
-              state.errorMsg = res.message;
-              render();
-              return;
-            }
-            state.finished = true;
-            await refreshData();
+          label: 'Refresh list',
+          variant: 'ghost',
+          disabled: busy,
+          onClick: () => void loadRepos(),
+        }),
+        moreRepos
+          ? createButton({
+              label: 'Load more',
+              disabled: busy,
+              onClick: () => void loadRepos(repoPage + 1),
+            })
+          : null
+      ),
+      el('hr'),
+      el('h3', { text: 'Create a repository' }),
+      el('label', { htmlFor: 'onboarding-new-repo-name', text: 'Repository name' }),
+      el('input', {
+        id: 'onboarding-new-repo-name',
+        className: 'hs-input',
+        type: 'text',
+        value: name,
+        placeholder: 'hackerrank-solutions',
+        disabled: busy || !!created,
+        onInput: (event) => {
+          name = (event.target as HTMLInputElement).value;
+        },
+      }),
+      el('label', { htmlFor: 'onboarding-visibility', text: 'Visibility' }),
+      visibilitySelect,
+      createPublic && !created ? publicConfirmation(true) : null,
+      createError
+        ? el('p', { id: 'onboarding-create-error', role: 'alert', text: createError })
+        : null,
+      createButton({
+        id: 'onboarding-create-repo',
+        label: created ? 'Retry repository selection' : 'Create & select repository',
+        variant: 'primary',
+        disabled: busy || (createPublic && !acknowledgedCreation && !created),
+        onClick: async () => {
+          if (busy) return;
+          const trimmed = name.trim();
+          if (
+            !created &&
+            (!/^[A-Za-z0-9._-]{1,100}$/.test(trimmed) || trimmed === '.' || trimmed === '..')
+          ) {
+            createError =
+              'Enter a repository name using letters, numbers, periods, hyphens or underscores.';
             render();
-          },
-        })
-      )
+            return;
+          }
+          busy = true;
+          createError = '';
+          render();
+          if (!created) {
+            const response = await sendBgRequest<CreateRepoResponseData>(
+              'CREATE_REPO',
+              { name: trimmed, private: !createPublic },
+              messaging
+            );
+            if (!response.ok) {
+              createError = response.message;
+              busy = false;
+              render();
+              return;
+            }
+            created = { ...response.data.repo, private: !createPublic };
+          }
+          await selectRepository(created, true);
+        },
+      })
     );
   }
 
   function render(): void {
     clearChildren(root);
-    const page = el(
-      'main',
-      { id: 'onboarding-container', className: 'hs-page-container hs-stack' },
-      el('h1', { text: 'HackerSync Setup' }),
-      createStepper(ONBOARDING_STEPS, state.step),
-      state.errorMsg
-        ? createBanner({
-            id: 'onboarding-error',
-            tone: 'error',
-            title: 'Attention',
-            message: state.errorMsg,
+    const content = finished
+      ? createCard(
+          'Setup complete',
+          el('p', {
+            text: `${currentRepo ? repoKey(currentRepo) + ' is ready. ' : ''}Submit a practice solution on HackerRank to sync it when it’s accepted.`,
+          }),
+          el('a', {
+            className: 'hs-btn hs-btn--primary',
+            href: 'https://www.hackerrank.com/dashboard',
+            text: 'Open HackerRank',
+          }),
+          createButton({
+            label: 'Change repository',
+            variant: 'ghost',
+            onClick: async () => {
+              finished = false;
+              created = undefined;
+              selected = '';
+              name = '';
+              visibility = 'private';
+              acknowledgedSelection = '';
+              acknowledgedCreation = false;
+              await enterRepository();
+            },
           })
-        : null,
-      state.step === 0
-        ? renderWelcomeStep()
-        : state.step === 1
-          ? renderGitHubStep()
-          : state.step === 2
-            ? renderRepoStep()
-            : renderPreviewStep()
+        )
+      : step === 0
+        ? createCard(
+            'Sync your HackerRank solutions',
+            el('p', {
+              text: 'Send accepted practice solutions and their READMEs to a GitHub repository you choose.',
+            }),
+            createButton({
+              id: 'onboarding-next-welcome',
+              label: 'Get started',
+              variant: 'primary',
+              onClick: async () => {
+                await saveStep(1);
+                await refreshLogin();
+              },
+            })
+          )
+        : step === 1
+          ? loginPage()
+          : repositoryPage();
+
+    root.appendChild(
+      el(
+        'main',
+        { id: 'onboarding-container', className: 'hs-page-container hs-setup hs-stack' },
+        el('h1', { text: 'HackerSync Setup' }),
+        finished ? null : createStepper(steps, step),
+        error ? createBanner({ tone: 'error', title: 'GitHub connection', message: error }) : null,
+        content
+      )
     );
-    root.appendChild(page);
   }
 
-  await refreshData();
-  if (state.authStatus?.authenticated && state.step === 1) {
-    state.step = 2;
-  }
-  if (!state.authStatus?.authenticated && state.errorMsg) {
-    root.appendChild(createErrorBanner(state.errorMsg as never));
+  const identity = await sendBgRequest<AuthStatusResponseData>('GET_AUTH_STATUS', {}, messaging);
+  if (identity.ok) account = identity.data;
+  const settings = await sendBgRequest<SettingsResponseData>('GET_SETTINGS', {}, messaging);
+  if (settings.ok) currentRepo = settings.data.repo ?? undefined;
+  const verified = account?.authenticated && account.verified && account.username;
+  if (verified && stored['onboardingComplete'] === true && currentRepo) {
+    finished = true;
+  } else if (step > 0) {
+    if (verified) {
+      await enterRepository();
+      return;
+    }
+    step = 1;
+    render();
+    await refreshLogin();
+    return;
   }
   render();
 }
 
 if (typeof document !== 'undefined') {
   const start = (): void => {
-    const app = document.getElementById('app') ?? document.body;
-    void initOnboarding(app);
+    void initOnboarding(document.getElementById('app') ?? document.body);
   };
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', start);

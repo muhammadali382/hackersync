@@ -218,3 +218,15 @@ export const EmptyBodySchema = z.union([
 ]);
 
 export type EmptyBody = z.infer<typeof EmptyBodySchema>;
+
+export const RepositoryValidationErrorSchema = z.object({
+  errors: z
+    .array(
+      z.object({
+        field: z.string().optional(),
+        code: z.string().optional(),
+        message: z.string().optional(),
+      })
+    )
+    .optional(),
+});

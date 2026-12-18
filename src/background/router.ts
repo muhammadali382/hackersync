@@ -377,7 +377,7 @@ export function createRouter(
         if (!client) {
           return responseErr(ErrorCode.NEEDS_AUTH, 'GitHub authentication required');
         }
-        const { owner, name, branch } = req.payload;
+        const { owner, name, branch, expectedPrivate } = req.payload;
         const verifyRes = await verifyRepo(client, owner, name);
         if (!verifyRes.ok) {
           logger.warn('Failed to verify GitHub repository', { error: verifyRes.error.message });
@@ -389,6 +389,12 @@ export function createRouter(
         if (!verifyRes.value.canPush) {
           return responseErr(ErrorCode.REPO_MISSING, 'User lacks push access to repository');
         }
+        if (expectedPrivate !== undefined && expectedPrivate !== verifyRes.value.private) {
+          return responseErr(
+            ErrorCode.VALIDATION_FAILED,
+            'Repository visibility changed. Refresh the list and confirm the repository again.'
+          );
+        }
         const repoSetting = {
           owner,
           name,
@@ -396,11 +402,18 @@ export function createRouter(
           private: verifyRes.value.private,
         };
         const currentSettings = await getSettingsFromStorage(storage);
+        const previous = currentSettings.repo;
+        const changedTarget =
+          previous?.owner.toLowerCase() !== owner.toLowerCase() ||
+          previous?.name.toLowerCase() !== name.toLowerCase() ||
+          previous?.branch !== repoSetting.branch;
         await storage.set({
           settings: {
             ...currentSettings,
+            ...(changedTarget ? { nameDir: '' } : {}),
             repo: repoSetting,
           },
+          ...(changedTarget ? { synced: { solves: {}, slugFolders: {} } } : {}),
         });
         const data: SelectRepoResponseData = { ok: true, repo: verifyRes.value };
         return responseOk(data);

@@ -154,6 +154,7 @@ export const SelectRepoRequestSchema = BaseEnvelopeSchema.extend({
       owner: z.string().min(1),
       name: z.string().min(1),
       branch: z.string().min(1).optional(),
+      expectedPrivate: z.boolean().optional(),
     })
     .strict(),
 }).strict();

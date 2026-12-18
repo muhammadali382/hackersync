@@ -81,7 +81,7 @@ function decodeHtmlEntities(text: string): string {
   });
 }
 
-function sanitizeSafeUrl(rawUrl: string): string | null {
+function sanitizeSafeUrl(rawUrl: string, problemUrl?: string): string | null {
   const decoded = decodeHtmlEntities(rawUrl).trim();
   if (decoded.length === 0) return null;
 
@@ -89,11 +89,22 @@ function sanitizeSafeUrl(rawUrl: string): string | null {
   let compact = '';
   for (let i = 0; i < decoded.length; i += 1) {
     const code = decoded.charCodeAt(i);
-    if (code > 0x20 && code !== 0x7f) {
+    if (code < 0x20 || code === 0x7f) return null;
+    if (code > 0x20) {
       compact += decoded[i] ?? '';
     }
   }
   compact = compact.toLowerCase();
+  if (problemUrl && !/^(javascript|vbscript|data):/.test(compact)) {
+    try {
+      const url = new URL(decoded, problemUrl);
+      if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return null;
+      return url.href.replace(/[()<>]/g, (char) => `%${char.charCodeAt(0).toString(16)}`);
+    } catch {
+      return null;
+    }
+  }
+
   if (
     compact.startsWith('javascript:') ||
     compact.startsWith('vbscript:') ||
@@ -183,10 +194,10 @@ function convertLists(html: string): string {
  * Pure-TS HTML allowlist sanitizer + HTML-to-Markdown converter.
  * Strips dangerous tags/attributes/URLs without DOM globals or external packages.
  */
-export function sanitizeHtmlToMarkdown(html: string): string {
+export function sanitizeHtmlToMarkdown(html: string, problemUrl?: string): string {
   if (html.trim().length === 0) return '';
 
-  let s = html.replace(/\r\n?/g, '\n');
+  let s = html.replace(/\r\n?/g, '\n').replaceAll('\u0000', '');
 
   // Remove HTML comments
   s = s.replace(/<!--[\s\S]*?-->/g, '');
@@ -201,11 +212,13 @@ export function sanitizeHtmlToMarkdown(html: string): string {
   // Extract <pre><code>...</code></pre> or <pre>...</pre> into placeholders so inner code isn't mangled
   const preBlocks: string[] = [];
   s = s.replace(
-    /<pre\b[^>]*>\s*(?:<code\b[^>]*>)?([\s\S]*?)(?:<\/code>\s*)?<\/pre>/gi,
+    /<pre\b[^>]*>(?:[\t ]*<code\b[^>]*>)?([\s\S]*?)(?:<\/code>[\t ]*)?<\/pre>/gi,
     (_whole, inner: string) => {
       const plain = decodeHtmlEntities(inner.replace(/<[^>]*>/g, '')).replace(/^\n+|\n+$/g, '');
       const token = `\u0000PRE_${preBlocks.length}\u0000`;
-      preBlocks.push(`\`\`\`\n${plain}\n\`\`\``);
+      const runs = plain.match(/`+/g) ?? [];
+      const fence = '`'.repeat(runs.reduce((length, run) => Math.max(length, run.length + 1), 3));
+      preBlocks.push(`${fence}\n${plain}\n${fence}`);
       return `\n\n${token}\n\n`;
     }
   );
@@ -218,27 +231,33 @@ export function sanitizeHtmlToMarkdown(html: string): string {
     return plain.length > 0 ? `\`${plain.replace(/`/g, "'")}\`` : '';
   });
 
+  // Replace images before rendering containers such as linked figures, tables and lists.
+  const images: string[] = [];
+  s = s.replace(/<img\b([^>]*)\/?>/gi, (_whole, attrs: string) => {
+    const src = extractAttr(attrs, 'src') || extractAttr(attrs, 'data-src');
+    const safeSrc = src === null ? null : sanitizeSafeUrl(src, problemUrl);
+    if (safeSrc === null) return '';
+    const alt = decodeHtmlEntities(extractAttr(attrs, 'alt') ?? '')
+      .trim()
+      .replace(/[[\]\\]/g, '\\$&');
+    const token = `\u0000IMG_${images.length}\u0000`;
+    images.push(`![${alt}](${safeSrc})`);
+    return token;
+  });
+
   // Convert tables and lists before stripping generic tags
   s = convertTables(s);
   s = convertLists(s);
 
-  // Convert links and images with strict URL scheme allowlist
+  // Convert links with the same URL restrictions as images.
   s = s.replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (_whole, attrs: string, inner: string) => {
     const text = stripTags(inner);
     const hrefRaw = extractAttr(attrs, 'href');
-    const safeHref = hrefRaw !== null ? sanitizeSafeUrl(hrefRaw) : null;
+    const safeHref = hrefRaw !== null ? sanitizeSafeUrl(hrefRaw, problemUrl) : null;
     if (safeHref !== null && text.length > 0) {
       return `[${text}](${safeHref})`;
     }
     return text;
-  });
-
-  s = s.replace(/<img\b([^>]*)\/?>/gi, (_whole, attrs: string) => {
-    const srcRaw = extractAttr(attrs, 'src');
-    const safeSrc = srcRaw !== null ? sanitizeSafeUrl(srcRaw) : null;
-    if (safeSrc === null) return '';
-    const alt = decodeHtmlEntities(extractAttr(attrs, 'alt') ?? '').trim();
-    return `![${alt}](${safeSrc})`;
   });
 
   // Headings h1..h6
@@ -286,14 +305,6 @@ export function sanitizeHtmlToMarkdown(html: string): string {
   // Decode entities outside <pre>
   s = decodeHtmlEntities(s);
 
-  // Restore <pre> blocks
-  for (let i = 0; i < preBlocks.length; i += 1) {
-    const block = preBlocks[i];
-    if (block !== undefined) {
-      s = s.replace(`\u0000PRE_${i}\u0000`, block);
-    }
-  }
-
   // Normalize whitespace & blank lines
   s = s
     .split('\n')
@@ -304,7 +315,22 @@ export function sanitizeHtmlToMarkdown(html: string): string {
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
+  for (const [index, block] of preBlocks.entries()) {
+    s = s.replace(`\u0000PRE_${index}\u0000`, () => block);
+  }
+  for (const [index, image] of images.entries()) {
+    s = s.replace(`\u0000IMG_${index}\u0000`, () => image);
+  }
   return s;
+}
+
+export function readProblemLink(readme: string): string | undefined {
+  const prefix = '- **Problem:** ';
+  return readme
+    .split(/\r?\n/)
+    .find((line) => line.startsWith(prefix))
+    ?.slice(prefix.length)
+    .trim();
 }
 
 function compareAscii(a: string, b: string): number {
@@ -346,7 +372,7 @@ export function renderReadme(input: RenderReadmeInput): string {
 
   const allowStatement = shouldIncludeStatement(input.includeStatement, input.isPrivateRepo);
   if (allowStatement && input.statementHtml) {
-    const markdownBody = sanitizeHtmlToMarkdown(input.statementHtml);
+    const markdownBody = sanitizeHtmlToMarkdown(input.statementHtml, input.url);
     if (markdownBody.length > 0) {
       lines.push('', '## Problem', markdownBody);
     }

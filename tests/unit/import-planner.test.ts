@@ -59,7 +59,7 @@ describe('bulk import planner (P6-T2)', () => {
 
     const candidates = [
       makeCandidate(0, 'prob-0'),
-      makeCandidate(1, 'foo.bar'), // collides with foo_bar -> foo-bar
+      { ...makeCandidate(1, 'foo.bar'), title: 'Foo Bar' }, // collides with the saved folder
       makeCandidate(2, 'valid-new'),
     ];
 
@@ -68,7 +68,7 @@ describe('bulk import planner (P6-T2)', () => {
     expect(plan.rejected).toHaveLength(1);
     expect(plan.rejected[0]?.errorCode).toBe(ErrorCode.COLLISION_SLUG_NORMALIZATION);
     expect(plan.toImport).toHaveLength(1);
-    expect(plan.toImport[0]?.folder).toBe('valid-new');
+    expect(plan.toImport[0]?.folder).toBe('problem-2');
     expect(chunkImportItems(plan.toImport, 25)).toHaveLength(1);
   });
 });

@@ -176,17 +176,24 @@ export function assertAllowedPath(
  */
 export function buildPaths(options: {
   rawSlug: string;
+  title?: string | undefined;
+  existingFolder?: string | undefined;
   langId?: string;
   ext?: string;
   nameDir?: string;
 }): Result<{ solutionPath: string; readmePath: string; folder: string }, ErrorCode> {
-  const { rawSlug, langId, ext: explicitExt, nameDir = '' } = options;
+  const { rawSlug, title, existingFolder, langId, ext: explicitExt, nameDir = '' } = options;
+  const canonical = normalizeSlug(rawSlug);
+  if (!canonical.ok) return canonical;
 
-  const folderRes = normalizeSlug(rawSlug);
-  if (!folderRes.ok) {
-    return err(folderRes.error);
-  }
-  const folder = folderRes.value;
+  const titleSlug = title
+    ?.normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  const fromTitle = titleSlug ? normalizeSlug(titleSlug) : canonical;
+  const folder = existingFolder ?? (fromTitle.ok ? fromTitle.value : canonical.value);
 
   const nameDirRes = validateNameDir(nameDir);
   if (!nameDirRes.ok) {
