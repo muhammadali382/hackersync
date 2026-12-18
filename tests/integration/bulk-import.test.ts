@@ -213,6 +213,28 @@ describe('bulk import integration (P6-T3..T5, QUALITY §2)', () => {
     expect(h.repo.commits.size).toBe(5); // 1 init + 4 total batches (zero duplicates)
   });
 
+  it('keeps the saved cursor when the user pauses between batches and resumes the remaining work', async () => {
+    const h = createBulkHarness();
+    await h.initStorage();
+    h.seedDistinctAccepted(3);
+    const executor = h.buildExecutor();
+    await executor.scan();
+
+    const paused = await executor.run({
+      batchSize: 1,
+      throttleMs: 1,
+      wait: async () => {
+        await executor.pause();
+      },
+    });
+    expect(paused).toMatchObject({ state: 'paused', cursor: 1, done: 1 });
+    expect(h.repo.commits.size).toBe(2);
+
+    const resumed = await executor.run({ batchSize: 1 });
+    expect(resumed).toMatchObject({ state: 'completed', cursor: 3, done: 3 });
+    expect(h.repo.commits.size).toBe(4);
+  });
+
   it('3. Partial failure -> failed items listed and individually retryable', async () => {
     const h = createBulkHarness();
     await h.initStorage();
@@ -283,21 +305,27 @@ describe('bulk import integration (P6-T3..T5, QUALITY §2)', () => {
     };
 
     const root = new FakeDomElement('div');
-    await mountBulkImportPanel(root as unknown as HTMLElement, messaging);
+    const dispose = mountBulkImportPanel(root as unknown as HTMLElement, messaging, h.storage, {
+      owner: 'octocat',
+      name: 'bulk-repo',
+      branch: 'main',
+      private: true,
+    });
+    await vi.waitFor(() => expect(root.findById('import-scan-btn')?.disabled).toBe(false));
 
     root.findById('import-scan-btn')?.click();
-    await new Promise((r) => setTimeout(r, 0));
-    expect(root.findById('import-summary')?.textContent).toContain('Status: ready');
+    await vi.waitFor(() =>
+      expect(root.findById('import-summary')?.textContent).toBe('Ready to import')
+    );
 
     // Start opens confirmation dialog
     root.findById('import-start-btn')?.click();
     expect(root.findById('import-confirm-dialog')).not.toBeNull();
     root.findById('import-confirm-dialog-confirm')?.click();
-    await new Promise((r) => setTimeout(r, 10));
-
-    expect(root.findById('import-retry-5001')).not.toBeNull();
+    await vi.waitFor(() => expect(root.findById('import-retry-5001')).not.toBeNull());
     root.findById('import-retry-5001')?.click();
-    await new Promise((r) => setTimeout(r, 10));
-    expect(root.findById('import-summary')?.textContent).toContain('Failed: 0');
+    await vi.waitFor(() => expect(root.findById('import-retry-5001')).toBeNull());
+    expect(root.findById('import-summary')?.textContent).toBe('Import complete');
+    dispose();
   });
 });

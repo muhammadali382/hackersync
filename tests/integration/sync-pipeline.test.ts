@@ -326,7 +326,7 @@ describe('sync pipeline integration (QUALITY §2)', () => {
   });
 
   it('4. Same problem, new code -> one new commit in same folder', async () => {
-    const h = createTestHarness();
+    const h = createTestHarness({ commitTemplate: '{action} {slug} [{language}]' });
     await h.initStorage();
     h.seedSubmission({
       id: 401,
@@ -338,6 +338,9 @@ describe('sync pipeline integration (QUALITY §2)', () => {
 
     const { scheduler } = h.buildOrchestrator();
     await scheduler.enqueueAndRun({ submissionId: '401', slug: 'two-sum' });
+    expect(h.repo.commits.get(h.repo.branches.get('main')!)?.message).toBe(
+      'Add two-sum [Python 3]'
+    );
     const commitsAfterV1 = h.repo.commits.size;
 
     h.seedSubmission({
@@ -350,6 +353,9 @@ describe('sync pipeline integration (QUALITY §2)', () => {
     await scheduler.enqueueAndRun({ submissionId: '402', slug: 'two-sum' });
 
     expect(h.repo.commits.size).toBe(commitsAfterV1 + 1);
+    expect(h.repo.commits.get(h.repo.branches.get('main')!)?.message).toBe(
+      'Update two-sum [Python 3]'
+    );
     expect(h.repo.files.get('two-sum/Solution.py')).toBe('print("v2")\n');
   });
 

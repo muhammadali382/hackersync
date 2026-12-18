@@ -129,7 +129,8 @@ describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
       expect(response.ok).toBe(true);
       expect(response.data.nameDir).toBe('');
       expect(response.data.paused).toBe(false);
-      expect(response.data.commitTemplate).toBe('Add: {title} [{language}]');
+      expect(response.data.commitTemplate).toBe('{action}: {title} [{language}]');
+      expect(response.data.theme).toBe('lilac');
     });
 
     it('returns stored settings if present', async () => {

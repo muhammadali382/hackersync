@@ -5,7 +5,7 @@
  * Validates request schemas, dispatches to handlers, logs securely, and returns typed responses.
  */
 
-import { defaultSettings, parseSettings, type Settings } from '../shared/domain.ts';
+import { defaultSettings, parseSettings, type Job, type Settings } from '../shared/domain.ts';
 import { ErrorCode } from '../shared/errors.ts';
 import type { Logger } from '../shared/logger.ts';
 import type { DiagnosticsRingBuffer } from '../shared/diagnostics.ts';
@@ -44,7 +44,12 @@ import { UserResponseSchema } from '../adapters/github/schemas.ts';
 import { createRepo, listRepos, verifyRepo } from '../adapters/github/repos.ts';
 import { createGitDataCommitter } from '../adapters/github/committer.ts';
 import { OWNERSHIP_MARKER, normalizeSlug } from '../core/pathing.ts';
-import type { BulkImportExecutor } from './bulk-import.ts';
+import {
+  IMPORT_STORAGE_KEY,
+  type BulkImportExecutor,
+  type BulkImportState,
+} from './bulk-import.ts';
+import { isTerminalJobState } from '../core/jobs.ts';
 
 export interface RouterDependencies {
   storage: StoragePort;
@@ -55,6 +60,8 @@ export interface RouterDependencies {
   version: string;
   fetch?: typeof globalThis.fetch | undefined;
   bulkImport?: BulkImportExecutor | undefined;
+  listJobs?: (() => Promise<Job[]>) | undefined;
+  resumeSync?: (() => Promise<void>) | undefined;
 }
 
 export async function getSettingsFromStorage(storage: StoragePort): Promise<Settings> {
@@ -88,6 +95,25 @@ export function createRouter(
         return auth.token;
       },
     });
+  }
+
+  let importInFlight = false;
+
+  async function runImport(
+    action: (executor: BulkImportExecutor) => Promise<BulkImportState>
+  ): Promise<ResponseMessage> {
+    if (!deps.bulkImport) return responseErr(ErrorCode.INTERNAL_ERROR, 'Bulk import unavailable');
+    if (importInFlight)
+      return responseErr(
+        ErrorCode.VALIDATION_FAILED,
+        'Wait for the current import operation to finish.'
+      );
+    importInFlight = true;
+    try {
+      return responseOk(await action(deps.bulkImport));
+    } finally {
+      importInFlight = false;
+    }
   }
 
   return async (message: unknown): Promise<ResponseMessage> => {
@@ -203,9 +229,11 @@ export function createRouter(
 
       case 'GET_STATUS': {
         const settings = await getSettingsFromStorage(storage);
+        const jobs = await deps.listJobs?.();
+        const activeJobCount = jobs?.filter((job) => !isTerminalJobState(job.state)).length ?? 0;
         const data: StatusResponseData = {
-          state: settings.paused ? 'paused' : 'idle',
-          activeJobCount: 0,
+          state: settings.paused ? 'paused' : activeJobCount > 0 ? 'syncing' : 'idle',
+          activeJobCount,
           paused: settings.paused,
           version,
         };
@@ -229,7 +257,19 @@ export function createRouter(
           return responseErr(ErrorCode.INVALID_PAYLOAD, validation.error.message);
         }
 
+        const importPlanChanged =
+          current.nameDir !== validation.value.nameDir ||
+          current.assessmentGuard !== validation.value.assessmentGuard ||
+          current.skipLanguages.join(',') !== validation.value.skipLanguages.join(',');
+        if (importPlanChanged && importInFlight) {
+          return responseErr(
+            ErrorCode.VALIDATION_FAILED,
+            'Pause the import and wait for its current batch before changing import settings.'
+          );
+        }
         await storage.set({ settings: validation.value });
+        if (importPlanChanged && deps.bulkImport) await storage.remove([IMPORT_STORAGE_KEY]);
+        if (current.paused && !validation.value.paused) await deps.resumeSync?.();
         logger.info('Updated settings successfully');
         const data: SettingsResponseData = validation.value;
         return responseOk(data);
@@ -300,6 +340,12 @@ export function createRouter(
       }
 
       case 'GITHUB_LOGOUT': {
+        if (importInFlight)
+          return responseErr(
+            ErrorCode.VALIDATION_FAILED,
+            'Wait for the current import operation to finish before disconnecting.'
+          );
+        await storage.remove([IMPORT_STORAGE_KEY]);
         await logout({ storage, alarms, clock, fetch: deps.fetch });
         const data: SimpleOkResponseData = { ok: true };
         return responseOk(data);
@@ -407,6 +453,12 @@ export function createRouter(
           previous?.owner.toLowerCase() !== owner.toLowerCase() ||
           previous?.name.toLowerCase() !== name.toLowerCase() ||
           previous?.branch !== repoSetting.branch;
+        if (changedTarget && importInFlight) {
+          return responseErr(
+            ErrorCode.VALIDATION_FAILED,
+            'Pause the import and wait for its current batch before changing repositories.'
+          );
+        }
         await storage.set({
           settings: {
             ...currentSettings,
@@ -415,22 +467,26 @@ export function createRouter(
           },
           ...(changedTarget ? { synced: { solves: {}, slugFolders: {} } } : {}),
         });
+        if (changedTarget && deps.bulkImport) await storage.remove([IMPORT_STORAGE_KEY]);
         const data: SelectRepoResponseData = { ok: true, repo: verifyRes.value };
         return responseOk(data);
       }
 
       case 'UNLINK_REPO': {
-        const importState = await deps.bulkImport?.getState();
-        if (importState?.state === 'running' || importState?.state === 'scanning') {
-          return responseErr(ErrorCode.VALIDATION_FAILED, 'Pause your import before unlinking.');
-        }
         const settings = await getSettingsFromStorage(storage);
+        if (importInFlight) {
+          return responseErr(
+            ErrorCode.VALIDATION_FAILED,
+            'Pause the import and wait for its current batch before unlinking.'
+          );
+        }
         delete settings.repo;
         await storage.set({
           settings,
           onboardingComplete: false,
           synced: { solves: {}, slugFolders: {} },
         });
+        if (deps.bulkImport) await storage.remove([IMPORT_STORAGE_KEY]);
         return responseOk({ ok: true } satisfies SimpleOkResponseData);
       }
 
@@ -455,19 +511,11 @@ export function createRouter(
         return responseOk(await deps.bulkImport.getState());
       }
 
-      case 'IMPORT_SCAN': {
-        if (!deps.bulkImport) {
-          return responseErr(ErrorCode.INTERNAL_ERROR, 'Bulk import unavailable');
-        }
-        return responseOk(await deps.bulkImport.scan());
-      }
+      case 'IMPORT_SCAN':
+        return runImport((executor) => executor.scan());
 
-      case 'IMPORT_START': {
-        if (!deps.bulkImport) {
-          return responseErr(ErrorCode.INTERNAL_ERROR, 'Bulk import unavailable');
-        }
-        return responseOk(await deps.bulkImport.run());
-      }
+      case 'IMPORT_START':
+        return runImport((executor) => executor.run());
 
       case 'IMPORT_PAUSE': {
         if (!deps.bulkImport) {
@@ -483,12 +531,8 @@ export function createRouter(
         return responseOk(await deps.bulkImport.cancel());
       }
 
-      case 'IMPORT_RETRY_FAILED': {
-        if (!deps.bulkImport) {
-          return responseErr(ErrorCode.INTERNAL_ERROR, 'Bulk import unavailable');
-        }
-        return responseOk(await deps.bulkImport.retryFailedItem(req.payload.submissionId));
-      }
+      case 'IMPORT_RETRY_FAILED':
+        return runImport((executor) => executor.retryFailedItem(req.payload.submissionId));
 
       default: {
         return responseErr(ErrorCode.BAD_REQUEST, 'Unsupported request type');

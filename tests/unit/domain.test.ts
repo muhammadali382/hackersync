@@ -166,11 +166,25 @@ describe('Domain Schemas and Validation', () => {
       expect(defaults.includeStatement).toBe('auto');
       expect(defaults.assessmentGuard).toBe(true);
       expect(defaults.paused).toBe(false);
-      expect(defaults.commitTemplate).toBe('Add: {title} [{language}]');
+      expect(defaults.commitTemplate).toBe('{action}: {title} [{language}]');
+      expect(defaults.theme).toBe('lilac');
       expect(defaults.skipLanguages).toEqual([]);
       expect(defaults.repo).toBeUndefined();
 
       expect(SettingsSchema.safeParse(defaults).success).toBe(true);
+    });
+
+    it('updates the legacy default and preserves an intentionally fixed Add template', () => {
+      const legacy = parseSettings({ commitTemplate: 'Add: {title} [{language}]' });
+      expect(legacy).toMatchObject({
+        ok: true,
+        value: { commitTemplate: '{action}: {title} [{language}]', theme: 'lilac' },
+      });
+      const custom = parseSettings({ theme: 'mint', commitTemplate: 'Add: {title} [{language}]' });
+      expect(custom).toMatchObject({
+        ok: true,
+        value: { commitTemplate: 'Add: {title} [{language}]', theme: 'mint' },
+      });
     });
 
     it('parses valid settings with parseSettings', () => {

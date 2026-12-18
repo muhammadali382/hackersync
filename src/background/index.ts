@@ -166,6 +166,8 @@ const router = createRouter({
   diagnostics: diagnosticsBuffer,
   version: EXTENSION_VERSION,
   bulkImport,
+  listJobs: orchestrator.listJobs,
+  resumeSync: scheduler.scheduleFlush,
 });
 
 messagingPort.onMessage(router);

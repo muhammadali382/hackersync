@@ -635,11 +635,15 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
       }
 
       ctx.files = files;
-      const isUpdate = remoteSolutionSha !== undefined;
+      const isUpdate = remoteRes.value.existingSolutions.some(
+        ({ fileName }) => fileName === currentFileName
+      );
       ctx.commitMessage = formatCommitMessage({
         isUpdate,
         title: ctx.challenge?.title ?? normalized.title,
         languageLabel: normalized.languageLabel,
+        slug: normalized.slug,
+        template: settings.commitTemplate,
       });
 
       if (job.state === JobState.RENDERING) {

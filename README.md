@@ -29,6 +29,12 @@ Strict layer isolation enforced by ESLint (`eslint.config.js`) and tested in `te
 - `src/background/` — Resumable persist-before-side-effect orchestrator, alarm scheduler, auth flow, IPC router, history log, feedback.
 - `src/ui/` & `src/content/` — Accessible zero-dependency TypeScript + CSS UI (`popup`, `onboarding`, `options`) and passive Shadow DOM in-page toast.
 
+## Extension settings
+
+Use **Options → Account & repository** to change where future solutions go. **Sync settings** previews the message for a new solution and an update. The template supports `{action}`, `{title}`, `{language}`, and `{slug}`. Bulk imports use one summary message per batch.
+
+**Import** scans accepted practice submissions and shows the destination before you start. **Appearance** sets the light theme across the popup, setup, and Options. Lilac Link is the default.
+
 ## Privacy & Data Safety
 
 - **Private by default:** New repositories default to private; selecting or creating a public repo requires explicit confirmation.

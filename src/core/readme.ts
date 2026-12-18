@@ -19,12 +19,6 @@ export interface RenderReadmeInput {
   readonly isPrivateRepo: boolean;
 }
 
-export interface CommitMessageInput {
-  readonly isUpdate: boolean;
-  readonly title: string;
-  readonly languageLabel: string;
-}
-
 const NAMED_ENTITIES: Readonly<Record<string, string>> = {
   amp: '&',
   lt: '<',
@@ -386,10 +380,4 @@ export function renderReadme(input: RenderReadmeInput): string {
   return `${lines.join('\n')}\n`;
 }
 
-/**
- * Format deterministic commit message per PLAN §8.
- */
-export function formatCommitMessage(input: CommitMessageInput): string {
-  const prefix = input.isUpdate ? 'Update' : 'Add';
-  return `${prefix}: ${input.title} [${input.languageLabel}]`;
-}
+export { formatCommitMessage } from '../shared/commit-message.js';

@@ -35,7 +35,7 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
     env.cleanup();
   });
 
-  it('Popup renders connected idle state, last-5 history, and toggles pause', async () => {
+  it('Popup shows latest activity and toggles automatic sync', async () => {
     const storage = new FakeStorage();
     await storage.set({
       history: [
@@ -79,7 +79,7 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
     expect(historyList?.children).toHaveLength(1);
 
     const pauseBtn = root.findById('popup-pause-toggle');
-    expect(pauseBtn?.textContent).toBe('Pause Sync');
+    expect(pauseBtn?.getAttribute('aria-checked')).toBe('true');
     pauseBtn?.click();
     await Promise.resolve();
     await Promise.resolve();
@@ -308,7 +308,7 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
 
   it('opens the GitHub connection page directly from the signed-out popup', async () => {
     const open = vi.fn();
-    vi.stubGlobal('window', { open });
+    vi.stubGlobal('window', { open, addEventListener: vi.fn() });
     try {
       const messaging = createMockMessaging((type) => {
         if (type === 'PING') return { ok: true, data: { version: '0.1.0' } };
@@ -394,27 +394,45 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
         settings = { ...settings, ...payload };
         return { ok: true, data: settings };
       }
-      if (type === 'GITHUB_LOGOUT') return { ok: true, data: { ok: true } };
+      if (type === 'GITHUB_LOGOUT' || type === 'IMPORT_CANCEL')
+        return { ok: true, data: { ok: true } };
       return { ok: false, error: { code: 'BAD_REQUEST', message: 'unknown' } };
     });
 
     const root = new FakeDomElement('div');
     await initOptions(root as unknown as HTMLElement, messaging, storage);
 
-    // Invalid nameDir rejected client-side
+    expect(root.findById('options-account-summary')?.textContent).toBe('@octocat');
+    root.findById('options-nav-sync')?.click();
+    const template = root.findById('options-commit-template')!;
+    template.value = '{action} {slug}';
+    template.dispatchEvent('input');
+    expect(root.findById('options-template-preview')?.textContent).toBe('Add two-sum');
+    expect(root.findById('options-template-update-preview')?.textContent).toBe('Update two-sum');
+
     const nameDirInput = root.findById('options-namedir')!;
     nameDirInput.value = '../bad';
     root.findById('options-save')?.click();
     await flushAsync();
-    const noticeText =
-      root
-        .findById('options-notice')
-        ?.children.map((c) => c.textContent)
-        .join(' ') ?? '';
-    expect(noticeText).toContain('Invalid nameDir');
+    expect(root.findById('options-notice')?.textContent).toContain('two lowercase folder segments');
+
+    const validFolderInput = root.findById('options-namedir')!;
+    validFolderInput.value = 'practice/arrays';
+    root.findById('options-save')?.click();
+    await flushAsync();
+    expect(settings.nameDir).toBe('practice/arrays');
+    expect(settings.commitTemplate).toBe('{action} {slug}');
+
+    root.findById('options-nav-theme')?.click();
+    expect(root.findById('theme-lilac')?.getAttribute('aria-pressed')).toBe('true');
+    root.findById('theme-mint')?.click();
+    await flushAsync();
+    expect(settings.theme).toBe('mint');
+    expect(root.findById('theme-mint')?.getAttribute('aria-pressed')).toBe('true');
 
     // Reset dialog opens and clears storage on confirm
     await storage.set({ customKey: 'val' });
+    root.findById('options-nav-advanced')?.click();
     root.findById('options-reset-data')?.click();
     expect(root.findById('options-reset-dialog')).not.toBeNull();
     root.findById('options-reset-dialog-confirm')?.click();

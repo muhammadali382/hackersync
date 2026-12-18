@@ -15,6 +15,8 @@ import { createButton } from '../components/primitives.ts';
 import { copyToClipboard, sendBgRequest, subscribeStorageKeys } from '../hooks/client.ts';
 import { readSyncSummary } from '../hooks/sync-summary.ts';
 
+import { watchTheme } from '../hooks/theme.ts';
+
 type Repo = NonNullable<SettingsResponseData['repo']>;
 type ListedRepo = ListReposResponseData['repos'][number];
 type SetupMode = '' | 'existing' | 'create';
@@ -27,13 +29,16 @@ export async function initOnboarding(
   root: HTMLElement,
   messaging: MessagingPort = messagingPort,
   storage: StoragePort = storagePort,
-  { authenticate = false }: { authenticate?: boolean } = {}
+  {
+    authenticate = false,
+    repository = false,
+  }: { authenticate?: boolean; repository?: boolean } = {}
 ): Promise<void> {
   let account: AuthStatusResponseData | undefined;
   let currentRepo: Repo | undefined;
   let summary = await readSyncSummary(storage);
   let verified = false;
-  let choosing = false;
+  let choosing = repository;
   let confirmUnlink = false;
   let device: GitHubLoginStatusResponseData | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -707,6 +712,7 @@ export async function initOnboarding(
   if (identity.ok) setAccount(identity.data);
   else error = identity.message;
   if (settings.ok) currentRepo = settings.data.repo;
+  watchTheme(storage, settings.ok ? settings.data.theme : undefined);
   const unsubscribe = subscribeStorageKeys(
     ['synced'],
     () => {
@@ -739,12 +745,15 @@ export async function initOnboarding(
 
 if (typeof document !== 'undefined') {
   const start = (): void => {
-    const authenticate = new URLSearchParams(window.location.search).get('authenticate') === '1';
+    const query = new URLSearchParams(window.location.search);
     void initOnboarding(
       document.getElementById('app') ?? document.body,
       messagingPort,
       storagePort,
-      { authenticate }
+      {
+        authenticate: query.get('authenticate') === '1',
+        repository: query.get('repository') === '1',
+      }
     );
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

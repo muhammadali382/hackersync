@@ -7,6 +7,7 @@
 
 import './zod-config.ts';
 import { z } from 'zod';
+import { DEFAULT_COMMIT_TEMPLATE, LEGACY_COMMIT_TEMPLATE } from './commit-message.ts';
 import { ErrorCode } from './errors.ts';
 import { err, ok, type Result } from './result.ts';
 
@@ -213,11 +214,15 @@ export const RepoSettingsSchema = z
 
 export type RepoSettings = z.infer<typeof RepoSettingsSchema>;
 
+const ThemeSchema = z.enum(['lilac', 'mint', 'apricot', 'cobalt']);
+export type Theme = z.infer<typeof ThemeSchema>;
+
 export const SettingsSchema = z
   .object({
     repo: RepoSettingsSchema.optional(),
+    theme: ThemeSchema.default('lilac'),
     nameDir: NameDirSchema.default(''),
-    commitTemplate: z.string().min(1).max(200).default('Add: {title} [{language}]'),
+    commitTemplate: z.string().min(1).max(200).default(DEFAULT_COMMIT_TEMPLATE),
     includeReadme: z.boolean().default(true),
     includeStatement: z.enum(['auto', 'always', 'never']).default('auto'),
     assessmentGuard: z.boolean().default(true),
@@ -231,7 +236,8 @@ export type Settings = z.infer<typeof SettingsSchema>;
 export function defaultSettings(): Settings {
   return {
     nameDir: '',
-    commitTemplate: 'Add: {title} [{language}]',
+    theme: 'lilac',
+    commitTemplate: DEFAULT_COMMIT_TEMPLATE,
     includeReadme: true,
     includeStatement: 'auto',
     assessmentGuard: true,
@@ -243,7 +249,14 @@ export function defaultSettings(): Settings {
 export function parseSettings(input: unknown): Result<Settings, Error> {
   const result = SettingsSchema.safeParse(input);
   if (result.success) {
-    return ok(result.data);
+    const settings = result.data;
+    if (
+      settings.commitTemplate === LEGACY_COMMIT_TEMPLATE &&
+      !Object.hasOwn(input as object, 'theme')
+    ) {
+      return ok({ ...settings, commitTemplate: DEFAULT_COMMIT_TEMPLATE });
+    }
+    return ok(settings);
   }
   return err(
     new Error(result.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join('; '))

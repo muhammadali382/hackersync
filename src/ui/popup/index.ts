@@ -13,11 +13,14 @@ import { createButton } from '../components/primitives.ts';
 import { readRecentHistory, sendBgRequest } from '../hooks/client.ts';
 import { readSyncSummary } from '../hooks/sync-summary.ts';
 
+import { watchTheme } from '../hooks/theme.ts';
+
 type ExtensionPage =
   | 'onboarding.html'
   | 'onboarding.html?authenticate=1'
+  | 'onboarding.html?repository=1'
   | 'options.html'
-  | 'options.html#options-bulk-import';
+  | 'options.html#import';
 
 function openExtensionPage(path: ExtensionPage): void {
   if (typeof window !== 'undefined') window.open(path, '_blank', 'noopener,noreferrer');
@@ -46,7 +49,16 @@ export async function initPopup(
     el(
       'main',
       { id: 'popup-container', className: 'hs-stack' },
-      el('header', { className: 'hs-popup-head' }, hackerSyncWordmark()),
+      el(
+        'header',
+        { className: 'hs-popup-head' },
+        hackerSyncWordmark(),
+        createButton({
+          label: 'Options',
+          variant: 'ghost',
+          onClick: () => openExtensionPage('options.html'),
+        })
+      ),
       status,
       body
     )
@@ -77,6 +89,7 @@ export async function initPopup(
     return;
   }
   status.textContent = `Background: ok, v${ping.data.version}`;
+  watchTheme(storage, settings.data.theme);
   const accountVerified = Boolean(
     auth.data.authenticated && auth.data.verified && auth.data.username
   );
@@ -119,63 +132,125 @@ export async function initPopup(
 
   function renderConnected(target: NonNullable<SettingsResponseData['repo']>): void {
     clearChildren(body);
+    const latest = history[0];
+    const latestHref = safeGitHubLink(latest?.commitUrl);
+    const latestResult =
+      latest?.status === 'failed'
+        ? 'Needs attention'
+        : latest?.status === 'skipped'
+          ? 'Skipped'
+          : latest?.status === 'noop'
+            ? 'Already up to date'
+            : 'Pushed to GitHub';
+    const syncLabel = paused
+      ? 'Paused'
+      : active
+        ? 'Syncing'
+        : latest?.status === 'failed'
+          ? 'Needs attention'
+          : 'Up to date';
     body.appendChild(
       el(
         'section',
-        { className: 'hs-popup-panel hs-stack' },
+        { className: 'hs-popup-panel hs-popup-dashboard' },
         el(
           'div',
-          { className: 'hs-row-between' },
-          el('span', {
-            className: 'hs-state-pill',
-            text: paused ? 'Paused' : active ? 'Syncing' : 'Sync enabled',
-          }),
+          { className: 'hs-popup-status' },
+          el('span', { className: 'hs-state-pill', text: 'GitHub connected' }),
+          el('strong', { text: syncLabel }),
           el('span', { className: 'hs-muted', text: `${summary.total} synced` })
         ),
+        el(
+          'div',
+          { className: 'hs-popup-repository hs-row-between' },
+          el(
+            'div',
+            {},
+            el('span', { className: 'hs-muted', text: 'Repository' }),
+            el('a', {
+              className: 'hs-destination__name',
+              href: repositoryUrl(target.owner, target.name),
+              target: '_blank',
+              rel: 'noopener noreferrer',
+              text: `${target.owner}/${target.name}`,
+            }),
+            el('span', {
+              className: 'hs-muted',
+              text: `${target.branch} · ${target.private ? 'Private' : 'Public'}`,
+            })
+          ),
+          createButton({
+            label: 'Change',
+            ariaLabel: 'Change sync repository',
+            variant: 'ghost',
+            onClick: () => openExtensionPage('onboarding.html?repository=1'),
+          })
+        ),
+        el(
+          'div',
+          { className: 'hs-popup-toggle-row hs-row-between' },
+          el('span', { id: 'popup-auto-label', text: 'Auto-sync accepted solutions' }),
+          el('button', {
+            id: 'popup-pause-toggle',
+            type: 'button',
+            className: 'hs-switch',
+            role: 'switch',
+            attrs: { 'aria-checked': String(!paused), 'aria-labelledby': 'popup-auto-label' },
+            disabled: busy,
+            onClick: async () => {
+              busy = true;
+              error = '';
+              renderConnected(target);
+              const response = await sendBgRequest<SettingsResponseData>(
+                'UPDATE_SETTINGS',
+                { paused: !paused },
+                messaging
+              );
+              busy = false;
+              if (response.ok) paused = response.data.paused;
+              else error = response.message;
+              renderConnected(target);
+              document.getElementById('popup-pause-toggle')?.focus?.();
+            },
+          })
+        ),
+        el(
+          'div',
+          {
+            className: 'hs-popup-latest hs-stack',
+            attrs: { 'data-result': latest?.status ?? 'empty' },
+          },
+          el('h2', { text: 'Latest activity' }),
+          latest
+            ? el(
+                'ul',
+                { id: 'popup-history-list', className: 'hs-popup-history' },
+                el(
+                  'li',
+                  {},
+                  el('strong', { text: latest.title }),
+                  el('span', { className: 'hs-muted', text: latest.languageLabel }),
+                  latestHref
+                    ? el('a', {
+                        href: latestHref,
+                        target: '_blank',
+                        rel: 'noopener noreferrer',
+                        text: latestResult,
+                      })
+                    : el('span', { className: 'hs-muted', text: latestResult })
+                )
+              )
+            : el('p', { className: 'hs-muted', text: 'No sync activity yet.' })
+        ),
         el('a', {
-          className: 'hs-destination__name',
+          className: 'hs-btn hs-btn--primary hs-popup-open-repo',
           href: repositoryUrl(target.owner, target.name),
           target: '_blank',
           rel: 'noopener noreferrer',
-          text: `${target.owner}/${target.name}`,
-        }),
-        el('p', {
-          className: 'hs-muted',
-          text: `${target.branch} · ${target.private ? 'Private' : 'Public'}`,
+          text: 'Open repository',
         })
       )
     );
-
-    if (history.length > 0) {
-      body.appendChild(
-        el(
-          'section',
-          { className: 'hs-popup-panel hs-stack' },
-          el('h2', { text: 'Recent syncs' }),
-          el(
-            'ul',
-            { id: 'popup-history-list', className: 'hs-popup-history' },
-            ...history.map((item) => {
-              const href = safeGitHubLink(item.commitUrl);
-              return el(
-                'li',
-                { className: 'hs-row-between' },
-                el('span', { text: `${item.title} · ${item.languageLabel}` }),
-                href
-                  ? el('a', {
-                      href,
-                      target: '_blank',
-                      rel: 'noopener noreferrer',
-                      text: item.status,
-                    })
-                  : el('span', { className: 'hs-muted', text: item.status })
-              );
-            })
-          )
-        )
-      );
-    }
-
     body.appendChild(
       el(
         'div',
@@ -187,32 +262,10 @@ export async function initPopup(
           onClick: () => openExtensionPage('onboarding.html'),
         }),
         createButton({
-          id: 'popup-open-options',
-          label: 'Options',
-          variant: 'ghost',
-          onClick: () => openExtensionPage('options.html'),
-        }),
-        createButton({
           id: 'popup-open-import',
-          label: 'Import',
+          label: 'Import history',
           variant: 'ghost',
-          onClick: () => openExtensionPage('options.html#options-bulk-import'),
-        }),
-        createButton({
-          id: 'popup-pause-toggle',
-          label: paused ? 'Resume Sync' : 'Pause Sync',
-          variant: 'ghost',
-          loading: busy,
-          onClick: async () => {
-            busy = true;
-            error = '';
-            renderConnected(target);
-            const response = await sendBgRequest('UPDATE_SETTINGS', { paused: !paused }, messaging);
-            busy = false;
-            if (response.ok) paused = !paused;
-            else error = response.message;
-            renderConnected(target);
-          },
+          onClick: () => openExtensionPage('options.html#import'),
         })
       )
     );

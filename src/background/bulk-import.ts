@@ -361,7 +361,7 @@ export function createBulkImportExecutor(deps: BulkImportDeps): BulkImportExecut
       const throttleMs = options.throttleMs ?? 0;
 
       let state = await readBulkImportState(deps.storage, deps.clock.now());
-      if (state.state === 'cancelled' || state.state === 'completed') {
+      if (!['ready', 'paused', 'running', 'error'].includes(state.state)) {
         return state;
       }
 
@@ -404,6 +404,10 @@ export function createBulkImportExecutor(deps: BulkImportDeps): BulkImportExecut
             preparedMeta.push({ item: prep.item, hash: prep.hash, difficulty: prep.difficulty });
           }
         }
+
+        const beforeCommit = await readBulkImportState(deps.storage, deps.clock.now());
+        if (beforeCommit.state === 'paused' || beforeCommit.state === 'cancelled')
+          return beforeCommit;
 
         if (preparedFiles.length > 0) {
           const currentSynced = await readSyncRecord(deps.storage);
@@ -459,16 +463,26 @@ export function createBulkImportExecutor(deps: BulkImportDeps): BulkImportExecut
           failedMap.set(f.submissionId, f);
         }
 
+        const afterCommit = await readBulkImportState(deps.storage, deps.clock.now());
+        const interrupted = afterCommit.state === 'paused' || afterCommit.state === 'cancelled';
         state = {
           ...state,
           cursor: batchEnd,
           done: state.done + preparedMeta.length,
           failed: [...failedMap.values()],
-          state: batchEnd >= state.items.length ? 'completed' : 'running',
+          state:
+            afterCommit.state === 'cancelled'
+              ? 'cancelled'
+              : batchEnd >= state.items.length
+                ? 'completed'
+                : afterCommit.state === 'paused'
+                  ? 'paused'
+                  : 'running',
           updatedAt: deps.clock.now(),
         };
         await writeBulkImportState(deps.storage, state);
         batchesProcessed += 1;
+        if (interrupted && state.state !== 'completed') return state;
 
         if (throttleMs > 0 && options.wait && state.cursor < state.items.length) {
           await options.wait(throttleMs);
@@ -490,6 +504,7 @@ export function createBulkImportExecutor(deps: BulkImportDeps): BulkImportExecut
 
     async pause(): Promise<BulkImportState> {
       const cur = await readBulkImportState(deps.storage, deps.clock.now());
+      if (cur.state !== 'running') return cur;
       const next: BulkImportState = {
         ...cur,
         state: 'paused',
@@ -501,6 +516,7 @@ export function createBulkImportExecutor(deps: BulkImportDeps): BulkImportExecut
 
     async cancel(): Promise<BulkImportState> {
       const cur = await readBulkImportState(deps.storage, deps.clock.now());
+      if (!['ready', 'running', 'paused'].includes(cur.state)) return cur;
       const next: BulkImportState = {
         ...cur,
         state: 'cancelled',

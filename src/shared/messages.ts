@@ -73,7 +73,7 @@ export const GetSettingsRequestSchema = BaseEnvelopeSchema.extend({
 
 export type GetSettingsRequest = z.infer<typeof GetSettingsRequestSchema>;
 
-export const UpdateSettingsPayloadSchema = SettingsSchema.partial().strict();
+export const UpdateSettingsPayloadSchema = SettingsSchema.omit({ repo: true }).partial().strict();
 export type UpdateSettingsPayload = z.infer<typeof UpdateSettingsPayloadSchema>;
 
 export const UpdateSettingsRequestSchema = BaseEnvelopeSchema.extend({

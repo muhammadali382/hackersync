@@ -1,14 +1,18 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
-  --hs-bg: #f7f5fe;
+  --hs-bg: #f6f4ff;
+  --hs-accent-wash: #eee8ff;
+  --hs-accent-line: #e6def8;
+  --hs-secondary-wash: #c7f3e0;
+  --hs-mark-filter: none;
   --hs-surface: #ffffff;
   --hs-surface-muted: #f1f5f9;
   --hs-border: #cbd5e1;
   --hs-text: #0f172a;
   --hs-text-muted: #475569;
 
-  --hs-primary: #5632c8;
+  --hs-primary: #6040d8;
   --hs-primary-hover: #4421ad;
   --hs-primary-text: #ffffff;
 
@@ -46,38 +50,37 @@
   --hs-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --hs-bg: #0b1120;
-    --hs-surface: #111827;
-    --hs-surface-muted: #1e293b;
-    --hs-border: #334155;
-    --hs-text: #f8fafc;
-    --hs-text-muted: #94a3b8;
+:root[data-theme='mint'] {
+  --hs-bg: #f0fbf8;
+  --hs-accent-wash: #e0f6ef;
+  --hs-accent-line: #c1e2d9;
+  --hs-secondary-wash: #c4f1e5;
+  --hs-primary: #08756b;
+  --hs-primary-hover: #055a51;
+  --hs-focus: #08756b;
+  --hs-mark-filter: hue-rotate(290deg) saturate(0.95);
+}
 
-    --hs-primary: #bdaaff;
-    --hs-primary-hover: #d0c3ff;
-    --hs-primary-text: #26145b;
+:root[data-theme='apricot'] {
+  --hs-bg: #fff6ee;
+  --hs-accent-wash: #ffebde;
+  --hs-accent-line: #f2d4c4;
+  --hs-secondary-wash: #ffd5bf;
+  --hs-primary: #a84028;
+  --hs-primary-hover: #85311e;
+  --hs-focus: #a84028;
+  --hs-mark-filter: hue-rotate(125deg) saturate(0.85);
+}
 
-    --hs-danger: #f87171;
-    --hs-danger-hover: #ef4444;
-    --hs-danger-bg: #450a0a;
-    --hs-danger-border: #991b1b;
-
-    --hs-warn: #facc15;
-    --hs-warn-bg: #422006;
-    --hs-warn-border: #854d0e;
-
-    --hs-info: #60a5fa;
-    --hs-info-bg: #172554;
-    --hs-info-border: #1e40af;
-
-    --hs-success: #4ade80;
-    --hs-success-bg: #052e16;
-    --hs-success-border: #166534;
-
-    --hs-focus: #beadff;
-  }
+:root[data-theme='cobalt'] {
+  --hs-bg: #f2f6ff;
+  --hs-accent-wash: #e6efff;
+  --hs-accent-line: #ccd8f1;
+  --hs-secondary-wash: #ffe694;
+  --hs-primary: #254cc8;
+  --hs-primary-hover: #1c3ca1;
+  --hs-focus: #254cc8;
+  --hs-mark-filter: hue-rotate(335deg);
 }
 
 @media (prefers-reduced-motion: reduce) {
