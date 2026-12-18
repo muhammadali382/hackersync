@@ -121,22 +121,22 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
         throw new Error(type);
       });
       const root = new FakeDomElement('div');
-      await initOnboarding(root as unknown as HTMLElement, messaging, storage);
-      root.findById('onboarding-next-welcome')?.click();
-      await vi.advanceTimersByTimeAsync(0);
-      root.findById('onboarding-start-login')?.click();
-      await vi.advanceTimersByTimeAsync(0);
+      await initOnboarding(root as unknown as HTMLElement, messaging, storage, {
+        authenticate: true,
+      });
       expect(root.findById('onboarding-user-code')?.textContent).toBe('ABCD-1234');
 
       status = 'success';
       await vi.advanceTimersByTimeAsync(1500);
-      expect(root.findById('onboarding-repo-select')).toBeNull();
+      expect(root.findById('onboarding-repo-mode')).toBeNull();
 
       verified = true;
       await vi.advanceTimersByTimeAsync(1500);
-      expect(root.findById('onboarding-repo-select')?.value).toBe('');
-      expect((await storage.get('onboardingStep'))['onboardingStep']).toBe(2);
-      expect(root.findById('onboarding-poll-login')).toBeNull();
+      expect(root.findById('onboarding-repo-mode')?.value).toBe('');
+      expect(root.findById('onboarding-user-code')).toBeNull();
+      expect(messaging.send).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'LIST_REPOS' })
+      );
     } finally {
       vi.useRealTimers();
     }
@@ -146,7 +146,6 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
     'keeps visibility private=%s and retries only selection after a create',
     async (isPrivate) => {
       const storage = new FakeStorage();
-      await storage.set({ onboardingStep: 2 });
       let settings = defaultSettings();
       let selectAttempts = 0;
       const repo = {
@@ -181,15 +180,18 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
                 branch: repo.defaultBranch,
               },
             };
-            return { ok: true, data: { ok: true } };
+            return { ok: true, data: { ok: true, repo } };
         }
         throw new Error(type);
       });
 
       const root = new FakeDomElement('div');
       await initOnboarding(root as unknown as HTMLElement, messaging, storage);
-      expect(root.findById('onboarding-repo-select')?.value).toBe('');
+      const mode = root.findById('onboarding-repo-mode')!;
+      expect(mode.value).toBe('');
       expect(root.findById('onboarding-select-repo')?.disabled).toBe(true);
+      mode.value = 'create';
+      mode.dispatchEvent('change');
       const name = root.findById('onboarding-new-repo-name')!;
       expect(name.value).toBe('');
       name.value = repo.name;
@@ -206,13 +208,18 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
         expect(root.findById('onboarding-new-repo-name')?.value).toBe(repo.name);
       }
 
-      root.findById('onboarding-create-repo')?.click();
+      function submit(): void {
+        root
+          .findAll((element) => element.tagName === 'FORM')[0]
+          ?.dispatchEvent('submit', { preventDefault: vi.fn() });
+      }
+      submit();
       await flushAsync();
-      expect(root.findById('onboarding-create-error')?.textContent).toContain('Try again');
-      expect((await storage.get('onboardingComplete'))['onboardingComplete']).toBeUndefined();
-      root.findById('onboarding-create-repo')?.click();
+      expect(root.findById('onboarding-error')?.textContent).toContain('Try again');
+      expect(root.findById('onboarding-sync-count')).toBeNull();
+      submit();
       await flushAsync();
-      expect((await storage.get('onboardingComplete'))['onboardingComplete']).toBe(true);
+      expect(root.findById('onboarding-sync-count')?.textContent).toBe('0');
       expect(messaging.send).toHaveBeenCalledWith(
         expect.objectContaining({
           type: 'CREATE_REPO',
@@ -245,6 +252,135 @@ describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
       ).toHaveLength(1);
     }
   );
+
+  it('links only an explicitly chosen writable repository', async () => {
+    const storage = new FakeStorage();
+    const repo = {
+      id: 1,
+      owner: 'octocat',
+      name: 'practice',
+      fullName: 'octocat/practice',
+      private: true,
+      defaultBranch: 'main',
+      canPush: true,
+    };
+    const messaging = createMockMessaging((type) => {
+      if (type === 'GET_AUTH_STATUS')
+        return { ok: true, data: { authenticated: true, verified: true, username: 'octocat' } };
+      if (type === 'GET_SETTINGS') return { ok: true, data: defaultSettings() };
+      if (type === 'LIST_REPOS')
+        return {
+          ok: true,
+          data: {
+            repos: [
+              repo,
+              { ...repo, name: 'read-only', fullName: 'octocat/read-only', canPush: false },
+            ],
+          },
+        };
+      if (type === 'SELECT_REPO') return { ok: true, data: { ok: true, repo } };
+      throw new Error(type);
+    });
+    const root = new FakeDomElement('div');
+    await initOnboarding(root as unknown as HTMLElement, messaging, storage);
+    const mode = root.findById('onboarding-repo-mode')!;
+    mode.value = 'existing';
+    mode.dispatchEvent('change');
+    await flushAsync();
+    const choices = root.findById('onboarding-repo-select')!;
+    expect(choices.value).toBe('');
+    expect(choices.children.map((option) => option.value)).toEqual(['', 'octocat/practice']);
+    expect(root.findById('onboarding-select-repo')?.disabled).toBe(true);
+    choices.value = 'octocat/practice';
+    choices.dispatchEvent('change');
+    root
+      .findAll((element) => element.tagName === 'FORM')[0]
+      ?.dispatchEvent('submit', { preventDefault: vi.fn() });
+    await flushAsync();
+    expect(messaging.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'SELECT_REPO',
+        payload: { owner: 'octocat', name: 'practice', expectedPrivate: true },
+      })
+    );
+    expect(root.findById('onboarding-sync-count')?.textContent).toBe('0');
+  });
+
+  it('opens the GitHub connection page directly from the signed-out popup', async () => {
+    const open = vi.fn();
+    vi.stubGlobal('window', { open });
+    try {
+      const messaging = createMockMessaging((type) => {
+        if (type === 'PING') return { ok: true, data: { version: '0.1.0' } };
+        if (type === 'GET_AUTH_STATUS')
+          return { ok: true, data: { authenticated: false, verified: false } };
+        if (type === 'GET_SETTINGS') return { ok: true, data: defaultSettings() };
+        return { ok: true, data: { activeJobCount: 0 } };
+      });
+      const root = new FakeDomElement('div');
+      await initPopup(root as unknown as HTMLElement, messaging, new FakeStorage());
+      root.findById('popup-authenticate')?.click();
+      expect(open).toHaveBeenCalledWith(
+        'onboarding.html?authenticate=1',
+        '_blank',
+        'noopener,noreferrer'
+      );
+      expect(root.findById('popup-pause-toggle')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('counts problems rather than languages and keeps GitHub connected when unlinking', async () => {
+    const storage = new FakeStorage();
+    const solve = {
+      hash: 'hash',
+      commitSha: 'commit',
+      commitUrl: 'https://github.com/octocat/sandbox',
+      at: 10,
+    };
+    await storage.set({
+      synced: {
+        slugFolders: {},
+        solves: {
+          'one::py': { ...solve, path: 'one/Solution.py', difficulty: 'easy' },
+          'one::js': { ...solve, path: 'one/Solution.js' },
+          'two::py': { ...solve, path: 'two/Solution.py' },
+        },
+      },
+    });
+    const messaging = createMockMessaging((type) => {
+      if (type === 'GET_AUTH_STATUS')
+        return { ok: true, data: { authenticated: true, verified: true, username: 'octocat' } };
+      if (type === 'GET_SETTINGS')
+        return {
+          ok: true,
+          data: {
+            ...defaultSettings(),
+            repo: { owner: 'octocat', name: 'sandbox', branch: 'main', private: true },
+          },
+        };
+      if (type === 'UNLINK_REPO') return { ok: true, data: { ok: true } };
+      throw new Error(type);
+    });
+    const root = new FakeDomElement('div');
+    await initOnboarding(root as unknown as HTMLElement, messaging, storage);
+    expect(root.findById('onboarding-sync-count')?.textContent).toBe('2');
+    expect(
+      root.findAll((element) => element.tagName === 'DT').map((element) => element.textContent)
+    ).toEqual(['Problems synced', 'Easy', 'Medium', 'Hard', 'Unrated']);
+    root.findById('onboarding-unlink')?.click();
+    expect(messaging.send).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'UNLINK_REPO' })
+    );
+    root.findById('onboarding-confirm-unlink')?.click();
+    await flushAsync();
+    expect(root.findById('onboarding-repo-mode')?.value).toBe('');
+    expect(root.findById('onboarding-sync-count')).toBeNull();
+    expect(messaging.send).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'GITHUB_LOGOUT' })
+    );
+  });
 
   it('Options validates nameDir, updates live template preview, and confirms Reset Data', async () => {
     const storage = new FakeStorage();

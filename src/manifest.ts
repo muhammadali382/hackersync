@@ -10,6 +10,7 @@ export interface WebExtensionManifestV2 {
     };
   };
   permissions: string[];
+  icons: Record<number, string>;
   background: {
     scripts: string[];
     persistent: false;
@@ -21,6 +22,7 @@ export interface WebExtensionManifestV2 {
   }>;
   browser_action: {
     default_popup: string;
+    default_icon: Record<number, string>;
     default_title?: string;
   };
   options_ui: {
@@ -59,6 +61,10 @@ export function generateManifest(options: ManifestOptions = {}): WebExtensionMan
       'https://api.github.com/*',
       'https://github.com/*',
     ],
+    icons: {
+      48: 'brand/hackersync-48.png',
+      96: 'brand/hackersync-96.png',
+    },
     background: {
       scripts: ['background.js'],
       persistent: false,
@@ -72,6 +78,11 @@ export function generateManifest(options: ManifestOptions = {}): WebExtensionMan
     ],
     browser_action: {
       default_popup: 'popup.html',
+      default_title: 'HackerSync',
+      default_icon: {
+        16: 'brand/hackersync-16.png',
+        32: 'brand/hackersync-32.png',
+      },
     },
     options_ui: {
       page: 'options.html',

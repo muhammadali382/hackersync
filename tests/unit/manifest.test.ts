@@ -17,6 +17,11 @@ describe('Manifest Invariants (MV2)', () => {
     expect(generateManifest().name).toBe('HackerSync');
   });
 
+  it('registers the HackerSync toolbar and add-on artwork', () => {
+    expect(manifest.browser_action.default_icon[16]).toBe('brand/hackersync-16.png');
+    expect(manifest.icons[96]).toBe('brand/hackersync-96.png');
+  });
+
   it('matches the exact allowed permissions list', () => {
     const expectedPermissions = [
       'storage',
