@@ -221,14 +221,46 @@ describe('scripts/verify-all.mjs (parsing and formatting unit tests)', () => {
     });
 
     it('formats audit results with non-blocking indication', () => {
-      expect(formatDetail('npm audit (prod)', { exitCode: 0, durationMs: 900 })).toBe(
-        'found 0 vulnerabilities (900ms)'
-      );
+      const report = (total: number, critical = 0, moderate = 0) =>
+        JSON.stringify({ metadata: { vulnerabilities: { total, critical, moderate } } });
 
       expect(
-        formatDetail('npm audit (full)', { exitCode: 1, durationMs: 1200, nonBlocking: true })
-      ).toBe('9 moderate dev dependencies from minimatch (Risk R5) (non-blocking) (1.2s)');
+        formatDetail('npm audit (prod)', { exitCode: 0, durationMs: 900, stdout: report(0) })
+      ).toBe('found 0 vulnerabilities (900ms)');
+      expect(
+        formatDetail('npm audit (full)', {
+          exitCode: 1,
+          durationMs: 1200,
+          nonBlocking: true,
+          stdout: report(3, 2, 1),
+        })
+      ).toBe('found 3 vulnerabilities (2 critical, 1 moderate) (non-blocking) (1.2s)');
+      expect(
+        formatDetail('npm audit (prod)', {
+          exitCode: 1,
+          durationMs: 4000,
+          stdout: JSON.stringify({ error: { code: 'EAI_AGAIN' } }),
+        })
+      ).toBe('audit could not complete [EAI_AGAIN] (4.0s)');
     });
+  });
+
+  it('reports the registry reason separately from a verification process timeout', () => {
+    expect(
+      formatDetail('check-lockfile-age', {
+        exitCode: 1,
+        durationMs: 1800,
+        stderr:
+          'FAILED with 1 error(s):\n  - Could not read npm registry metadata for alpha: EAI_AGAIN',
+      })
+    ).toBe('Could not read npm registry metadata for alpha: EAI_AGAIN (1.8s)');
+    expect(
+      formatDetail('check-lockfile-age', {
+        exitCode: 1,
+        durationMs: 120000,
+        timedOut: true,
+      })
+    ).toBe('timed out (120.0s)');
   });
 
   describe('renderTable', () => {
@@ -262,7 +294,7 @@ describe('scripts/verify-all.mjs (parsing and formatting unit tests)', () => {
       expect(table).toContain('| :--- | :--- | :---: | :--- |');
       expect(table).toContain('| typecheck | `npm run typecheck` | 0 | 0 errors (1.2s) |');
       expect(table).toContain(
-        '| test | `npm test -- --reporter=json` | 0 | 190 passed | 1 skipped (16 files, 8.5s) |'
+        '| test | `npm test -- --reporter=json` | 0 | 190 passed \\| 1 skipped (16 files, 8.5s) |'
       );
     });
   });

@@ -11,17 +11,13 @@
  * Built with Node.js standard libraries only (no external dependencies).
  */
 
-import { Buffer } from 'node:buffer';
 import console from 'node:console';
 import { readFile } from 'node:fs/promises';
-import https from 'node:https';
 import { resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
-import zlib from 'node:zlib';
 
-// Shared HTTPS Agent with keepAlive for reuse across concurrent connections
-export const httpsAgent = new https.Agent({ keepAlive: true, maxSockets: 16 });
+const REGISTRY_ORIGIN = 'https://registry.npmjs.org';
 
 // ============================================================================
 // Lockfile Extraction & Static Validation
@@ -67,7 +63,7 @@ export function validatePackageOrigin(pkg) {
   } else {
     try {
       const parsedUrl = new URL(pkg.resolved);
-      if (parsedUrl.hostname !== 'registry.npmjs.org') {
+      if (parsedUrl.origin !== REGISTRY_ORIGIN || parsedUrl.username || parsedUrl.password) {
         errors.push(
           `Package ${pkg.name}@${pkg.version} resolved from forbidden host: ${parsedUrl.hostname} (must be registry.npmjs.org)`
         );
@@ -88,106 +84,57 @@ export function validatePackageOrigin(pkg) {
 // Built-in HTTPS Fetch Implementation (Zero Dependencies)
 // ============================================================================
 
-export function defaultFetch(url, options = {}) {
-  return new Promise((resolvePromise, rejectPromise) => {
-    const timeoutMs = options.timeoutMs || 60000;
-    const req = https.get(
-      url,
-      {
-        family: 4, // Force IPv4 to avoid IPv6 unreachable connection timeouts
-        agent: httpsAgent,
-        headers: {
-          'user-agent': 'hackersync-lockfile-age-checker/1.0',
-          accept: 'application/json',
-          'accept-encoding': 'gzip, deflate',
-        },
-      },
-      (res) => {
-        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-          defaultFetch(res.headers.location, options).then(resolvePromise, rejectPromise);
-          return;
-        }
-
-        let stream = res;
-        const encoding = res.headers['content-encoding'];
-        if (encoding === 'gzip') {
-          stream = res.pipe(zlib.createGunzip());
-        } else if (encoding === 'deflate') {
-          stream = res.pipe(zlib.createInflate());
-        }
-
-        const chunks = [];
-        stream.on('data', (chunk) => {
-          chunks.push(chunk);
-        });
-        stream.on('end', () => {
-          const body = Buffer.concat(chunks).toString('utf8');
-          try {
-            const data = JSON.parse(body);
-            resolvePromise({
-              ok: res.statusCode >= 200 && res.statusCode < 300,
-              status: res.statusCode,
-              statusText: res.statusMessage,
-              json: async () => data,
-            });
-          } catch (parseErr) {
-            rejectPromise(
-              new Error(`Failed to parse registry JSON for ${url}: ${parseErr.message}`)
-            );
-          }
-        });
-        stream.on('error', rejectPromise);
-      }
-    );
-
-    req.on('error', rejectPromise);
-    req.on('timeout', () => {
-      req.destroy(new Error(`Connection timed out after ${timeoutMs}ms for ${url}`));
-    });
-    req.setTimeout(timeoutMs);
+export function defaultFetch(url, { timeoutMs = 12_000, signal } = {}) {
+  const deadline = globalThis.AbortSignal.timeout(timeoutMs);
+  return globalThis.fetch(url, {
+    redirect: 'error',
+    headers: { accept: 'application/json' },
+    signal: signal ? globalThis.AbortSignal.any([signal, deadline]) : deadline,
   });
 }
-
-// ============================================================================
-// Concurrent Registry Fetcher with Retries
-// ============================================================================
 
 export async function fetchPackageTimeMap(
   packageName,
   fetchFn = defaultFetch,
-  maxRetries = 2,
-  timeoutMs = 15000
+  maxRetries = 1,
+  timeoutMs = 12_000,
+  signal
 ) {
-  const encodedName = packageName.startsWith('@')
-    ? '@' + encodeURIComponent(packageName.slice(1))
-    : encodeURIComponent(packageName);
-  const url = `https://registry.npmjs.org/${encodedName}`;
+  const encodedName = encodeURIComponent(packageName).replace(/^%40/, '@');
+  const url = REGISTRY_ORIGIN + '/' + encodedName;
+  let lastError;
 
-  let lastError = null;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    signal?.throwIfAborted();
     try {
-      const res = await fetchFn(url, { timeoutMs });
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status} ${res.statusText} for ${url}`);
+      const response = await fetchFn(url, { timeoutMs, signal });
+      if (!response.ok) {
+        await response.body?.cancel();
+        const error = new Error('HTTP ' + response.status + ' ' + (response.statusText ?? ''));
+        if (response.status < 500 && response.status !== 429) {
+          throw Object.assign(error, { permanent: true });
+        }
+        throw error;
       }
-      const data = await res.json();
-      return data.time || {};
-    } catch (err) {
-      lastError = err;
+      const metadata = await response.json();
+      return metadata?.time ?? {};
+    } catch (error) {
+      lastError = error;
+      if (error?.permanent || signal?.aborted) break;
     }
   }
 
-  throw new Error(
-    `Failed to fetch registry data for ${packageName} after ${maxRetries + 1} attempts: ${lastError?.message || lastError}`
-  );
+  const cause = lastError?.cause;
+  const reason = cause?.code ? cause.code + ': ' + cause.message : lastError?.message;
+  throw new Error('Could not read npm registry metadata for ' + packageName + ': ' + reason);
 }
 
-export async function runWithConcurrency(items, concurrency, fn) {
+export async function runWithConcurrency(items, concurrency, fn, signal) {
   const results = new Array(items.length);
   let currentIndex = 0;
 
   const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
-    while (currentIndex < items.length) {
+    while (!signal?.aborted && currentIndex < items.length) {
       const index = currentIndex++;
       try {
         results[index] = await fn(items[index]);
@@ -209,61 +156,78 @@ export async function verifyLockfile(lockfile, options = {}) {
   const {
     before = null,
     fetchFn = defaultFetch,
-    concurrency = 4,
-    maxRetries = 2,
-    timeoutMs = 60000,
+    concurrency = 12,
+    maxRetries = 1,
+    timeoutMs = 12_000,
+    deadlineMs = 240_000,
+    onProgress,
   } = options;
-
-  const errors = [];
-  const packages = extractPackagesFromLockfile(lockfile);
-
-  // 1. Static validation: resolved URL origin and integrity
-  for (const pkg of packages) {
-    const originErrors = validatePackageOrigin(pkg);
-    errors.push(...originErrors);
+  const cutoffMs = before ? Date.parse(before) : null;
+  if (before && Number.isNaN(cutoffMs)) {
+    throw new Error('Invalid --before date format: ' + before);
   }
 
-  // 2. Collect unique package names
-  const uniqueNames = Array.from(new Set(packages.map((p) => p.name)));
-  const timeCache = new Map();
+  const packages = extractPackagesFromLockfile(lockfile);
+  const errors = packages.flatMap(validatePackageOrigin);
+  const uniqueNames = [...new Set(packages.map((pkg) => pkg.name))];
+  const result = {
+    ok: false,
+    errors,
+    newest: [],
+    totalPackages: packages.length,
+    uniquePackages: uniqueNames.length,
+  };
+  if (errors.length) return result;
 
-  // 3. Fetch registry metadata concurrently
-  let completedCount = 0;
-  const onProgress = options.onProgress;
-  await runWithConcurrency(uniqueNames, concurrency, async (name) => {
+  const deadline = globalThis.AbortSignal.timeout(deadlineMs);
+  const timeCache = new Map();
+  let completed = 0;
+  async function checkRegistry(name) {
     try {
-      const times = await fetchPackageTimeMap(name, fetchFn, maxRetries, timeoutMs);
+      const times = await fetchPackageTimeMap(name, fetchFn, maxRetries, timeoutMs, deadline);
       timeCache.set(name, times);
-    } catch (err) {
-      errors.push(err.message);
+    } catch (error) {
+      if (!deadline.aborted) errors.push(error.message);
     } finally {
-      completedCount++;
-      if (onProgress) {
-        onProgress(completedCount, uniqueNames.length);
-      }
+      completed += 1;
+      onProgress?.(completed, uniqueNames.length);
     }
-  });
+  }
+
+  // Fail quickly when the registry is unavailable rather than retrying the entire tree.
+  const [first, ...rest] = uniqueNames;
+  if (first) {
+    await checkRegistry(first);
+    if (timeCache.has(first)) await runWithConcurrency(rest, concurrency, checkRegistry, deadline);
+  }
+  if (deadline.aborted) {
+    errors.push(
+      'Registry check reached its ' +
+        deadlineMs / 1000 +
+        's deadline with ' +
+        timeCache.size +
+        '/' +
+        uniqueNames.length +
+        ' package metadata responses.'
+    );
+  }
 
   // 4. Correlate package versions with publish dates
-  const cutoffMs = before ? new Date(before).getTime() : null;
-  if (before && Number.isNaN(cutoffMs)) {
-    throw new Error(`Invalid --before date format: ${before}`);
-  }
-
   const datedPackages = [];
 
   for (const pkg of packages) {
     const times = timeCache.get(pkg.name);
-    const publishTimeStr = times ? times[pkg.version] : undefined;
+    if (!times) continue;
+    const publishTimeStr = times[pkg.version];
+    const publishMs = typeof publishTimeStr === 'string' ? Date.parse(publishTimeStr) : NaN;
 
-    if (!publishTimeStr) {
+    if (!Number.isFinite(publishMs)) {
       errors.push(
         `Could not resolve publish time for ${pkg.name}@${pkg.version} from registry metadata.`
       );
       continue;
     }
 
-    const publishMs = new Date(publishTimeStr).getTime();
     datedPackages.push({
       name: pkg.name,
       version: pkg.version,
@@ -332,38 +296,34 @@ export async function main() {
     console.log(`Enforcing publish cutoff: ${before}`);
   }
 
-  try {
-    let lastLogTime = Date.now();
-    const result = await verifyLockfile(lockfile, {
-      before,
-      onProgress: (done, total) => {
-        const now = Date.now();
-        if (now - lastLogTime >= 5000 || done === total) {
-          console.log(`Progress: ${done}/${total} packages audited...`);
-          lastLogTime = now;
-        }
-      },
-    });
-
-    console.log('\nTop 5 newest packages in lockfile:');
-    for (const p of result.newest) {
-      console.log(`  - ${p.name}@${p.version} (${p.time})`);
-    }
-
-    if (!result.ok) {
-      console.error(`\nFAILED with ${result.errors.length} error(s):`);
-      for (const err of result.errors) {
-        console.error(`  - ${err}`);
+  let lastLogTime = Date.now();
+  const result = await verifyLockfile(lockfile, {
+    before,
+    onProgress: (done, total) => {
+      const now = Date.now();
+      if (now - lastLogTime >= 5000 || done === total) {
+        console.log('Progress: ' + done + '/' + total + ' packages checked.');
+        lastLogTime = now;
       }
-      process.exit(1);
-    }
+    },
+  });
 
-    console.log(
-      `\nPASSED: All ${result.totalPackages} package dependencies are valid and older than cutoff.`
-    );
-  } finally {
-    httpsAgent.destroy();
+  console.log('\nTop 5 newest packages in lockfile:');
+  for (const pkg of result.newest) {
+    console.log('  - ' + pkg.name + '@' + pkg.version + ' (' + pkg.time + ')');
   }
+
+  if (!result.ok) {
+    console.error('\nFAILED with ' + result.errors.length + ' error(s):');
+    for (const error of result.errors) console.error('  - ' + error);
+    process.exitCode = 1;
+    return;
+  }
+
+  const cutoffLabel = before ? ' and meet the cutoff' : '';
+  console.log(
+    '\nPASSED: All ' + result.totalPackages + ' dependency entries are valid' + cutoffLabel + '.'
+  );
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

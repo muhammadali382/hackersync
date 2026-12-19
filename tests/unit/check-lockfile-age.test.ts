@@ -185,4 +185,37 @@ describe('scripts/check-lockfile-age.mjs', () => {
     expect(result.ok).toBe(true);
     expect(callCount).toBe(2);
   });
+  it('tries only the registry probe when every request fails', async () => {
+    const fetchFn = vi.fn<FetchLike>().mockRejectedValue(new Error('Registry unavailable'));
+    const result = await verifyLockfile(sampleLockfile, { fetchFn, maxRetries: 1 });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(result.ok).toBe(false);
+    expect(result.errors).toEqual([
+      'Could not read npm registry metadata for alpha: Registry unavailable',
+    ]);
+    expect(result.newest).toEqual([]);
+  });
+
+  it('fails closed when the overall registry deadline expires', async () => {
+    const fetchFn: FetchLike = async (_url, { signal } = {}) =>
+      new Promise((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+      });
+    const result = await verifyLockfile(sampleLockfile, { fetchFn, deadlineMs: 20 });
+    expect(result.ok).toBe(false);
+    expect(result.errors).toEqual([
+      'Registry check reached its 0.02s deadline with 0/3 package metadata responses.',
+    ]);
+  });
+
+  it('rejects invalid publish timestamps even when npm returns valid JSON', async () => {
+    const fetchFn: FetchLike = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ time: { '1.0.0': 'invalid', '2.0.0': 'invalid', '3.0.0': 'invalid' } }),
+    });
+    const result = await verifyLockfile(sampleLockfile, { fetchFn, before: '2026-12-04' });
+    expect(result.ok).toBe(false);
+    expect(result.errors).toHaveLength(3);
+  });
 });

@@ -1,5 +1,3 @@
-import type { Agent } from 'node:https';
-
 export interface LockfilePackage {
   path: string;
   name: string;
@@ -25,7 +23,7 @@ export interface VerificationResult {
 
 export type FetchLike = (
   url: string,
-  options?: { timeoutMs?: number }
+  options?: { timeoutMs?: number; signal?: AbortSignal }
 ) => Promise<{
   ok: boolean;
   status: number;
@@ -39,10 +37,9 @@ export interface VerifyOptions {
   concurrency?: number;
   maxRetries?: number;
   timeoutMs?: number;
+  deadlineMs?: number;
   onProgress?: (completed: number, total: number) => void;
 }
-
-export const httpsAgent: Agent;
 
 export function extractPackagesFromLockfile(lockfile: {
   packages?: Record<
@@ -55,7 +52,7 @@ export function validatePackageOrigin(pkg: LockfilePackage): string[];
 
 export function defaultFetch(
   url: string,
-  options?: { timeoutMs?: number }
+  options?: { timeoutMs?: number; signal?: AbortSignal }
 ): Promise<{
   ok: boolean;
   status: number;
@@ -67,13 +64,15 @@ export function fetchPackageTimeMap(
   packageName: string,
   fetchFn?: FetchLike,
   maxRetries?: number,
-  timeoutMs?: number
+  timeoutMs?: number,
+  signal?: AbortSignal
 ): Promise<Record<string, string>>;
 
 export function runWithConcurrency<T, R>(
   items: T[],
   concurrency: number,
-  fn: (item: T) => Promise<R>
+  fn: (item: T) => Promise<R>,
+  signal?: AbortSignal
 ): Promise<Array<R | { error: unknown }>>;
 
 export function verifyLockfile(

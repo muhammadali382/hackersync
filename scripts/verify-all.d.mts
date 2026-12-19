@@ -49,6 +49,7 @@ export function formatDetail(
     durationMs?: number;
     parsedTest?: ParsedVitestResult;
     nonBlocking?: boolean;
+    timedOut?: boolean;
   }
 ): string;
 export function renderTable(rows: VerifyRow[]): string;
@@ -65,6 +66,7 @@ export function executeCommand(
   stdout: string;
   stderr: string;
   durationMs: number;
+  timedOut: boolean;
 };
 export function runVerifyAll(options?: VerifyOptions): Promise<VerifyAllResult>;
 export function main(): Promise<void>;

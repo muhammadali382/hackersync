@@ -25,9 +25,9 @@
  * Built with Node.js standard libraries only (no external dependencies).
  */
 
-import { execSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import console from 'node:console';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -122,9 +122,26 @@ export function formatDuration(ms) {
   return `${(ms / 1000).toFixed(1)}s`;
 }
 
+function parseAuditReport(output) {
+  try {
+    return JSON.parse(output);
+  } catch {
+    return null;
+  }
+}
+
 export function formatDetail(checkName, result) {
-  const { exitCode, stdout = '', durationMs = 0, parsedTest, nonBlocking = false } = result;
+  const {
+    exitCode,
+    stdout = '',
+    stderr = '',
+    durationMs = 0,
+    parsedTest,
+    nonBlocking = false,
+    timedOut = false,
+  } = result;
   const dur = formatDuration(durationMs);
+  if (timedOut) return 'timed out (' + dur + ')';
 
   if (checkName === 'test') {
     if (parsedTest) {
@@ -179,9 +196,9 @@ export function formatDetail(checkName, result) {
   }
 
   if (checkName === 'check-lockfile-age') {
-    return exitCode === 0
-      ? `all dependencies verified <= cutoff (${dur})`
-      : `age check failed (${dur})`;
+    if (exitCode === 0) return 'all dependencies verified <= cutoff (' + dur + ')';
+    const reason = stderr.split('\n').find((line) => line.trimStart().startsWith('- '));
+    return (reason?.trim().slice(2) ?? 'age check failed') + ' (' + dur + ')';
   }
 
   if (checkName === 'test-fixture-structure') {
@@ -218,18 +235,28 @@ export function formatDetail(checkName, result) {
       : `unmet dependencies (${dur})`;
   }
 
-  if (checkName === 'npm audit (prod)') {
-    return exitCode === 0
-      ? `found 0 vulnerabilities (${dur})`
-      : `audit vulnerabilities found (${dur})`;
-  }
-
-  if (checkName === 'npm audit (full)') {
+  if (checkName === 'npm audit (prod)' || checkName === 'npm audit (full)') {
     const note = nonBlocking ? ' (non-blocking)' : '';
-    if (exitCode === 0) {
-      return `found 0 vulnerabilities${note} (${dur})`;
+    const report = parseAuditReport(stdout);
+    if (!report) return 'audit report unavailable' + note + ' (' + dur + ')';
+    const counts = report.metadata?.vulnerabilities;
+    if (!Number.isInteger(counts?.total) || report.error) {
+      const code = report?.error?.code;
+      return 'audit could not complete' + (code ? ' [' + code + ']' : '') + note + ' (' + dur + ')';
     }
-    return `9 moderate dev dependencies from minimatch (Risk R5)${note} (${dur})`;
+    const breakdown = ['critical', 'high', 'moderate', 'low', 'info']
+      .filter((level) => counts[level] > 0)
+      .map((level) => counts[level] + ' ' + level);
+    return (
+      'found ' +
+      counts.total +
+      ' vulnerabilities' +
+      (breakdown.length ? ' (' + breakdown.join(', ') + ')' : '') +
+      note +
+      ' (' +
+      dur +
+      ')'
+    );
   }
 
   return exitCode === 0 ? `passed (${dur})` : `failed (${dur})`;
@@ -243,7 +270,9 @@ export function renderTable(rows) {
 
   for (const row of rows) {
     const exitDisplay = row.exitCode === 0 ? '0' : String(row.exitCode);
-    lines.push(`| ${row.name} | \`${row.command}\` | ${exitDisplay} | ${row.detail} |`);
+    lines.push(
+      `| ${row.name} | \`${row.command}\` | ${exitDisplay} | ${row.detail.replaceAll('|', '\\|')} |`
+    );
   }
 
   return lines.join('\n');
@@ -256,40 +285,32 @@ export function renderTable(rows) {
 export function executeCommand(command, options = {}) {
   const { cwd = process.cwd(), env = process.env, timeout = 120000 } = options;
   const start = Date.now();
+  const reportDir = mkdtempSync(path.join(os.tmpdir(), 'hackersync-command-'));
+  const stdoutPath = path.join(reportDir, 'stdout');
+  const stderrPath = path.join(reportDir, 'stderr');
+  const stdoutFd = openSync(stdoutPath, 'w');
+  const stderrFd = openSync(stderrPath, 'w');
 
   try {
     const result = spawnSync('/bin/bash', ['-c', command], {
       cwd,
-      env: {
-        ...env,
-        NODE_OPTIONS: env.NODE_OPTIONS || '--dns-result-order=ipv4first',
-      },
+      env: { ...env, NODE_OPTIONS: env.NODE_OPTIONS || '--dns-result-order=ipv4first' },
       timeout,
-      encoding: 'utf-8',
-      maxBuffer: 20 * 1024 * 1024,
+      stdio: ['ignore', stdoutFd, stderrFd],
     });
-
-    const durationMs = Date.now() - start;
-    const stdout = result.stdout || '';
-    const stderr = result.stderr || '';
-    const exitCode = result.status !== null ? result.status : result.error ? 1 : 0;
-
+    const stderr = readFileSync(stderrPath, 'utf8');
     return {
       command,
-      exitCode,
-      stdout,
-      stderr,
-      durationMs,
+      exitCode: result.status ?? 1,
+      stdout: readFileSync(stdoutPath, 'utf8'),
+      stderr: stderr || result.error?.message || '',
+      durationMs: Date.now() - start,
+      timedOut: result.error?.code === 'ETIMEDOUT',
     };
-  } catch (err) {
-    const durationMs = Date.now() - start;
-    return {
-      command,
-      exitCode: 1,
-      stdout: '',
-      stderr: err instanceof Error ? err.message : String(err),
-      durationMs,
-    };
+  } finally {
+    closeSync(stdoutFd);
+    closeSync(stderrFd);
+    rmSync(reportDir, { recursive: true, force: true });
   }
 }
 
@@ -311,12 +332,24 @@ export async function runVerifyAll(options = {}) {
 
   try {
     logFn(`[verify-all] Archiving HEAD into fresh temporary directory: ${tempDir}`);
-    execSync(`(cd "${repoDir}" && git archive HEAD) | tar -x -C "${tempDir}"`, {
-      encoding: 'utf-8',
-    });
+    const archiveDir = mkdtempSync(path.join(os.tmpdir(), 'hackersync-archive-'));
+    try {
+      const archive = path.join(archiveDir, 'head.tar');
+      const packed = spawnSync('git', ['archive', '--output', archive, 'HEAD'], {
+        cwd: repoDir,
+        stdio: 'inherit',
+      });
+      if (packed.error) throw packed.error;
+      if (packed.status !== 0) throw new Error('Could not archive Git HEAD.');
+      const unpacked = spawnSync('tar', ['-xf', archive, '-C', tempDir], { stdio: 'inherit' });
+      if (unpacked.error) throw unpacked.error;
+      if (unpacked.status !== 0) throw new Error('Could not extract the Git archive.');
+    } finally {
+      rmSync(archiveDir, { recursive: true, force: true });
+    }
 
     logFn(`[verify-all] Running npm ci --ignore-scripts in clean checkout...`);
-    const ciResult = executeCommand('npm ci --ignore-scripts', { cwd: tempDir, timeout: 120000 });
+    const ciResult = executeCommand('npm ci --ignore-scripts', { cwd: tempDir, timeout: 600_000 });
     if (ciResult.exitCode !== 0) {
       throw new Error(
         `npm ci failed in fresh archive checkout:\n${ciResult.stderr || ciResult.stdout}`
@@ -338,6 +371,7 @@ export async function runVerifyAll(options = {}) {
       {
         name: 'check-lockfile-age',
         command: `node scripts/check-lockfile-age.mjs --before=${cutoffDate}`,
+        timeout: 255_000,
         blocking: true,
       },
       {
@@ -361,13 +395,13 @@ export async function runVerifyAll(options = {}) {
         blocking: true,
       },
       { name: 'npm ls', command: 'npm ls', blocking: true },
-      { name: 'npm audit (prod)', command: 'npm audit --omit=dev', blocking: true },
+      { name: 'npm audit (prod)', command: 'npm audit --omit=dev --json', blocking: true },
     ];
 
     if (withAudit) {
       checkDefinitions.push({
         name: 'npm audit (full)',
-        command: 'npm audit',
+        command: 'npm audit --json',
         blocking: false,
       });
     }
@@ -377,7 +411,12 @@ export async function runVerifyAll(options = {}) {
 
     for (const check of checkDefinitions) {
       logFn(`[verify-all] Running ${check.name}...`);
-      const execResult = executeCommand(check.command, { cwd: tempDir });
+      const execResult = executeCommand(check.command, { cwd: tempDir, timeout: check.timeout });
+
+      if (check.name === 'npm audit (prod)' && execResult.exitCode === 0) {
+        const audit = parseAuditReport(execResult.stdout);
+        if (audit?.error || audit?.metadata?.vulnerabilities?.total !== 0) execResult.exitCode = 1;
+      }
 
       let parsedTest;
       if (check.name === 'test') {
