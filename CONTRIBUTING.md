@@ -25,6 +25,8 @@ node --experimental-strip-types tests/e2e/firefox.mjs
 
 Use synthetic fixtures and mocks. Never use a real account in automation. Do not commit HAR files, credentials, personal data, private solutions, build products or logs. For UI changes include sanitized screenshots and keyboard test results. Report checks that failed or could not run. After committing, `npm run verify` tests an isolated archive of HEAD.
 
+The [Firefox scenario](tests/e2e/firefox.mjs) uses a disposable profile and local mock services to test sign-in, setup, imports, duplicate prevention and scheduled work. It seeds jobs after detection, so live submission capture still needs separate verification. The [Firefox workflow](.github/workflows/firefox.yml) runs this scenario in CI.
+
 Stage explicit paths, review the staged diff, use Conventional Commits and link a related issue when available. Update relevant docs and evidence in the same change. Keep unrelated edits separate.
 
 ## Dependencies

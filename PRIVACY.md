@@ -12,6 +12,13 @@ HackerSync runs inside Firefox. It has no application server, advertising, analy
 
 Firefox's installation disclosure covers authentication information and website content. The extension does not ask for your GitHub or HackerRank password. [HackerRank](https://www.hackerrank.com/privacy) and [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) operate their own services. Opening external links or viewing linked images can contact their respective hosts.
 
+## Firefox permissions
+
+- HackerRank access, `webRequest` and `webRequestBlocking` let HackerSync observe submission responses and pass them through unchanged.
+- GitHub website and API access let you authorize HackerSync, choose a repository and save solutions.
+- `storage` keeps your settings, GitHub token and pending work in Firefox.
+- `alarms` and `notifications` let HackerSync retry pending work and report sync results.
+
 ## What stays in the Firefox profile
 
 Extension local storage holds GitHub authorization and account details, settings, repository selection, pending jobs, import progress, hashes and folder mappings, recent history (up to 200 events) and redacted diagnostics. The queue tracks submission identifiers. HackerSync fetches code for processing and does not maintain a local archive of solutions. Firefox profile users with sufficient access may be able to inspect local storage. The extension does not use Firefox Sync for these records.

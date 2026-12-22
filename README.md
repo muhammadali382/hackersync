@@ -1,33 +1,23 @@
 # ![HackerSync](docs/hackersync.svg)
 
-**Sync accepted HackerRank practice solutions to GitHub from Firefox.** HackerSync organizes code by problem, generates a README for each problem, and lets you import earlier submissions. It runs in your browser without a HackerSync server.
+**Save accepted HackerRank practice solutions to GitHub automatically.** HackerSync is a Firefox extension that keeps your solutions organized by problem and lets you import past work.
 
-[Quick start](#quick-start) · [Import history](#import-earlier-solutions) · [Privacy](PRIVACY.md) · [Troubleshooting](#troubleshooting) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+[Quick start](#quick-start) · [Example](#what-gets-saved) · [Import history](#import-earlier-solutions) · [Privacy](#privacy-and-permissions) · [FAQ](#faq)
 
-**Development preview.** You can build and load the extension locally. Live account testing, signed-build checks, and release review are still pending. Start with a private test repository.
+**Development preview** — There’s no published Firefox add-on yet. You can try HackerSync locally with a private test repository.
 
-HackerSync is an independent, unofficial project. It is not affiliated with or endorsed by HackerRank or GitHub. It uses non-public HackerRank endpoints that may change without notice.
+## Features
 
-## What lands in your repository
-
-Suppose you solve **Simple Array Sum** in Python, then solve it again in C++. With README generation enabled, the problem folder can look like this.
-
-```text
-simple-array-sum/
-├── README.md
-├── Solution.cpp
-└── Solution.py
-```
-
-The README links to the problem and lists the solutions. A new accepted solution using the same file extension updates that file. Git history keeps the previous version. For example, Python and PyPy both use `Solution.py`. See the [language mapping](src/core/languages.ts) for other extensions.
-
-New automatic syncs use the problem title to create a folder at the repository root. HackerSync remembers the folder for later submissions, even if the problem title changes. It skips identical content and checks for folder conflicts before writing.
+- Sync accepted solutions and skip identical submissions.
+- Generate a README for each problem with a link to the challenge.
+- Preview earlier solutions before importing them.
+- Pause automatic sync, filter languages and customize commit messages in Settings.
 
 ## Quick start
 
-### 1. Build and load the extension
+### Install the preview
 
-Use Git, Node.js 22 with npm, and desktop Firefox 140 or later. Run these commands in a terminal.
+You’ll need desktop Firefox 140 or later, Git, Node.js 22 and npm. Run these commands in a terminal.
 
 ```sh
 git clone https://github.com/muhammadali382/hackersync.git
@@ -37,120 +27,58 @@ npm run build
 npm run ext:run
 ```
 
-The last command opens Firefox with the extension temporarily installed. Keep the terminal running. Sign in to HackerRank **in that Firefox profile** so the extension can read your practice submissions.
+Keep the terminal open. A new Firefox window will open with HackerSync temporarily installed. **Sign in to HackerRank in that window.** The temporary installation ends when Firefox restarts. You can also [use an existing Firefox profile](BUILD.md#load-the-build-in-an-existing-firefox-profile).
 
-To use an existing Firefox profile instead, stop after the build. Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `dist/manifest.json`. Temporary installations last until Firefox restarts.
-
-### 2. Choose a destination
+### Connect GitHub and sync your first solution
 
 1. Open HackerSync from the Firefox extensions menu and select **Authenticate with GitHub**.
-2. Select **Copy code**, then **Continue on GitHub**. Enter the code and review the access request. After verification, Firefox returns to setup if the approval tab is still active. If you switched tabs, reopen the HackerSync tab to continue.
-3. Create a private repository or choose an existing repository you can push to. Check the owner, name, and visibility before confirming. A public repository exposes your solutions to anyone.
-4. Check the repository and auto-sync status on the confirmation screen. Open HackerRank, import previous solutions, or go to the dashboard.
+2. Select **Copy code**, then **Continue on GitHub**. Enter the code on GitHub and review the request. **GitHub’s `repo` permission grants broader access than the repository you choose.**
+3. After approval, return to HackerSync if setup hasn’t reopened. Create a private repository or choose one you can write to. Confirm the repository name, visibility and auto-sync status.
+4. Select **Open HackerRank** and submit a practice solution. Once it’s **Accepted**, check the HackerSync popup for sync status and open your repository to see the files.
 
-The GitHub device flow requests the `repo` OAuth scope. **That permission is broader than the repository you select in HackerSync.** Review the grant before authorizing it. The selected repository is the extension's sync destination.
+## What gets saved
 
-### 3. Verify your first sync
+With README generation enabled, a Python solution for **Simple Array Sum** creates one folder.
 
-Submit your own solution to a practice problem and wait for an **Accepted** verdict. Check the popup for sync status, then open the destination branch on GitHub and inspect the problem folder. A wrong answer should produce no commit. Submitting identical accepted code again should produce no duplicate commit.
+```text
+simple-array-sum/
+├── README.md
+└── Solution.py
+```
+
+A new Python solution updates `Solution.py`. You can still find previous versions in Git history. Solving the same problem in C++ adds `Solution.cpp` to the same folder. Both solutions share one README.
 
 ## Import earlier solutions
 
-Open the dashboard by clicking the HackerSync name or logo in the popup. Go to **Import history** and choose **Scan history**. Review the destination, eligible solutions, and skipped items before choosing **Start import**.
-
-- Imports group up to 25 planned solutions per commit. You can pause, resume, or retry individual failures.
-- To group imported problems under a directory such as `practice/arrays`, set **Import folder prefix** under **Output & templates** before scanning.
-- Changing the prefix preserves sync history. It does not move existing GitHub files or change the root location for new automatic syncs.
-- Cancelling stops further work. Commits already pushed remain in the repository.
-
-## Customize sync
-
-Open the gear in the popup to access Settings.
-
-| Setting              | What you can change                                                                                |
-| -------------------- | -------------------------------------------------------------------------------------------------- |
-| Account & repository | Switch the destination or unlink the repository locally.                                           |
-| Output & templates   | Preview commit messages, configure the import prefix, and control README and statement generation. |
-| Sync behavior        | Pause automatic sync and filter languages. Keep the assessment guard enabled.                      |
-| Theme                | Choose one of four light palettes.                                                                 |
-
-The default commit template is `{action}: {title} [{language}]`. For example, a new Python 3 solution can produce `Add: Simple Array Sum [Python 3]`. Use `{slug}` to include the HackerRank problem identifier.
+Select **Import previous solutions** after setup, or open **Settings → Import history**. Choose **Scan history**, review the destination and eligible solutions, then select **Start import**. You can pause and resume an import. Cancelling leaves existing GitHub commits in place.
 
 ## Privacy and permissions
 
-Firefox asks for consent to transmit authentication information and website content during installation. HackerSync uses GitHub device authorization and your existing HackerRank session. It sends credentials only to the service they belong to.
+HackerSync runs in Firefox without a HackerSync server or analytics. It uses your signed-in HackerRank session to read submissions and sends your solutions and generated documentation to GitHub.
 
-HackerSync reads submission details, source code, and problem information using your signed-in HackerRank session. It sends solution files, generated documentation, and commit metadata to GitHub. There is no analytics or telemetry service.
+- **Keep the assessment guard enabled.** By default, HackerSync skips submissions it can’t verify as practice.
+- **Start with a private repository.** Anyone can read a public repository’s files and commit history. Only share code and problem statements you have permission to publish.
 
-| Firefox access                                      | Purpose                                                                                |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| HackerRank host, `webRequest`, `webRequestBlocking` | Observe submission responses and pass the response through to the page.                |
-| GitHub and GitHub API hosts                         | Authorize your account, check repository access, and create commits.                   |
-| `storage`                                           | Keep the GitHub token, settings, queue, and sync records in the local Firefox profile. |
-| `alarms`, `notifications`                           | Schedule background work and report sync outcomes.                                     |
+See the [privacy notice](PRIVACY.md) for Firefox permissions, local storage and account controls.
 
-The assessment guard is enabled by default and skips submissions it cannot verify as practice. Keep it enabled. Only publish code and problem material you have permission to share.
+## FAQ
 
-By default, generated READMEs include problem statements only for destinations recorded as private. Before making a repository public, review its files **and commit history**. Changing the statement setting does not remove material already committed. If you change visibility on GitHub, reselect the repository to refresh its saved visibility.
+**Can I change what goes into the README?**
 
-Unlinking a repository leaves its files on GitHub. To withdraw the OAuth grant, revoke HackerSync under **GitHub Settings → Applications → Authorized OAuth Apps**.
+Yes. Open **Settings → Output & templates** to control README generation and whether problem statements are included.
 
-## Troubleshooting
+**Will unlinking a repository delete my solutions?**
 
-| Symptom                                | What to check                                                                                                                                                                     |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No commit after an accepted submission | Check the Firefox profile, HackerRank sign-in, selected repository, auto-sync switch, and language filters. Identical code and excluded submissions are skipped.                  |
-| GitHub asks you to reconnect           | Authenticate again and verify that the account has push access to the destination.                                                                                                |
-| A folder conflict blocks sync          | Inspect the folder and its README. HackerSync checks recorded solution paths and generated README markers. Choose a separate repository if the folder belongs to another project. |
-| A job is waiting to retry              | Restore connectivity or wait for the service rate limit to reset. Check the dashboard before resubmitting.                                                                        |
-| HackerRank data cannot be read         | Sign in again. If the issue persists, report the error code and Firefox version. Never attach raw traffic recordings, tokens, cookies, or private solution code.                  |
+No. Files and commits already on GitHub stay there.
 
-## Contributing
+### Troubleshooting
 
-HackerSync is a Firefox Manifest V2 extension built with TypeScript, Vite, and Zod. The UI uses DOM APIs and CSS. The background page coordinates the work and can resume it from local storage.
+**Why didn’t my solution sync?**
 
-| Code                                                          | Responsibility                                                                   |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| [Background](src/background/)                                 | Submission jobs, authorization, scheduling, import progress, and message routing |
-| [Adapters](src/adapters/)                                     | HackerRank response validation and GitHub repository operations                  |
-| [Core](src/core/)                                             | Path safety, language mapping, README generation, deduplication, and retry rules |
-| [Platform](src/platform/) and [shared contracts](src/shared/) | Firefox API wrappers, validated messages, domain types, and errors               |
-| [UI](src/ui/) and [content](src/content/)                     | Setup, popup, settings, import views, and in-page notifications                  |
+Check that you’re signed in to HackerRank in the same Firefox profile, auto-sync is on and the language isn’t excluded. HackerSync skips identical code. For other issues, see the [support guide](SUPPORT.md).
 
-### Check a working copy
+## Project links
 
-```sh
-npm run typecheck
-npm run lint
-npm run format
-npm test
-npm run build
-npm run ext:lint
-```
+[Contribute](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Report a security issue](SECURITY.md) · [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-Tests use fixtures and mocks. The private-recording test skips when local recordings are absent. Never commit raw HAR files or real credentials.
-
-### Run the Firefox scenario
-
-With Firefox installed, build the extension and run the scenario from the repository root.
-
-```sh
-npm run build
-node --experimental-strip-types tests/e2e/firefox.mjs
-```
-
-The [Firefox workflow](.github/workflows/firefox.yml) runs this scenario nightly and when the scenario or workflow changes on main. It opens a disposable headless profile and uses local mock services. No account or OAuth secrets are needed. It checks the signed-out popup, device login, private repository setup, import, duplicate prevention, and alarm-driven processing of saved jobs. It starts those jobs after detection, so the live submission listener still needs a separate check.
-
-### Package and verify
-
-Use `npm run build:dev` for the development harness and `npm run ext:build` for a production ZIP in `web-ext-artifacts/`. The ZIP is unsigned. Run `npm run verify` to check a clean archive of **committed HEAD**. It needs registry access and excludes uncommitted edits. Dependency changes must satisfy the project's 14-day publication cutoff.
-
-See the [architecture guide](docs/architecture.md) for the data flow, security boundaries and design decisions.
-
-## Project resources
-
-[Support](SUPPORT.md) · [Security policy](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Build instructions](BUILD.md)
-
-## License
-
-HackerSync is available under the [MIT License](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for dependency licenses.
+HackerSync is an independent project, unaffiliated with HackerRank or GitHub. Changes to HackerRank’s website can affect syncing.

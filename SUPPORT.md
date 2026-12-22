@@ -1,8 +1,10 @@
 # HackerSync support
 
-Start with [installation](README.md#quick-start) and [troubleshooting](README.md#troubleshooting). A temporary installation ends when Firefox restarts. Check that you signed in to HackerRank in the same Firefox profile as the extension.
+Start with [installation](README.md#quick-start) and [common questions](README.md#faq). A temporary installation ends when Firefox restarts. Check that you signed in to HackerRank in the same Firefox profile as the extension.
 
 - **No commit** — Check auto-sync, repository selection, push access and the submission verdict. Identical solutions and filtered submissions may be skipped.
+- **Folder conflict** — Inspect the existing folder and README before trying again. If another project owns the folder, choose a separate repository.
+- **Waiting to retry** — Check your connection. If GitHub has limited requests, allow time for the limit to reset before retrying.
 - **Import stopped** — Check the destination and failed items before retrying. Cancelling an import leaves earlier commits in place.
 - **Authentication expired** — Reconnect through the extension. Enter the device code only on GitHub.
 
