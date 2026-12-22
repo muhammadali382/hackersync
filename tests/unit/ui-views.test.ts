@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TOAST_HOST_ID, dismissInPageToast, showInPageToast } from '../../src/content/toast.js';
 import { defaultSettings, type Theme } from '../../src/shared/domain.js';
 import type { MessagingPort } from '../../src/shared/ports.js';
+import { openGitHubDeviceTab } from '../../src/platform/github-tab.js';
 import { initOnboarding } from '../../src/ui/onboarding/index.js';
 import { initOptions } from '../../src/ui/options/index.js';
 import { initPopup } from '../../src/ui/popup/index.js';
@@ -236,59 +237,77 @@ describe('UI Views & Shadow DOM Toast', () => {
     }
   );
 
-  it('advances automatically only after the GitHub identity is verified', async () => {
-    vi.useFakeTimers();
-    try {
-      const storage = new FakeStorage();
-      let status = 'idle';
-      let verified = false;
-      const messaging = createMockMessaging((type) => {
-        switch (type) {
-          case 'GET_AUTH_STATUS':
-            return {
-              ok: true,
-              data: {
-                authenticated: status === 'success',
-                verified,
-                username: verified ? 'octocat' : null,
-              },
-            };
-          case 'GET_SETTINGS':
-            return { ok: true, data: defaultSettings() };
-          case 'GITHUB_LOGIN_START':
-            status = 'pending';
-            return { ok: true, data: { status, displayCode: 'ABCD-1234' } };
-          case 'GITHUB_LOGIN_STATUS':
-            return {
-              ok: true,
-              data: { status, displayCode: status === 'pending' ? 'ABCD-1234' : undefined },
-            };
-          case 'LIST_REPOS':
-            return { ok: true, data: { repos: [] } };
-        }
-        throw new Error(type);
-      });
-      const root = new FakeDomElement('div');
-      await initOnboarding(root as unknown as HTMLElement, messaging, storage, {
-        authenticate: true,
-      });
-      expect(root.findById('onboarding-user-code')?.textContent).toBe('ABCD-1234');
+  it.each([13, 14])(
+    'advances only after verification and respects active tab %i',
+    async (activeTab) => {
+      vi.useFakeTimers();
+      try {
+        const storage = new FakeStorage();
+        let status = 'idle';
+        let verified = false;
+        const messaging = createMockMessaging((type) => {
+          switch (type) {
+            case 'GET_AUTH_STATUS':
+              return {
+                ok: true,
+                data: {
+                  authenticated: status === 'success',
+                  verified,
+                  username: verified ? 'octocat' : null,
+                },
+              };
+            case 'GET_SETTINGS':
+              return { ok: true, data: defaultSettings() };
+            case 'GITHUB_LOGIN_START':
+              status = 'pending';
+              return { ok: true, data: { status, displayCode: 'ABCD-1234' } };
+            case 'GITHUB_LOGIN_STATUS':
+              return {
+                ok: true,
+                data: { status, displayCode: status === 'pending' ? 'ABCD-1234' : undefined },
+              };
+            case 'LIST_REPOS':
+              return { ok: true, data: { repos: [] } };
+          }
+          throw new Error(type);
+        });
+        const root = new FakeDomElement('div');
+        await initOnboarding(root as unknown as HTMLElement, messaging, storage, {
+          openDeviceTab: openGitHubDeviceTab,
+          authenticate: true,
+        });
+        expect(root.findById('onboarding-user-code')?.textContent).toBe('ABCD-1234');
 
-      status = 'success';
-      await vi.advanceTimersByTimeAsync(1500);
-      expect(root.findById('onboarding-repo-mode')).toBeNull();
+        const update = vi.fn();
+        vi.stubGlobal('browser', {
+          tabs: {
+            getCurrent: async () => ({ id: 12, windowId: 1 }),
+            create: async () => ({ id: 13 }),
+            query: async () => [{ id: activeTab }],
+            update,
+          },
+        });
+        root.findById('onboarding-continue')?.dispatchEvent('click', { preventDefault: vi.fn() });
+        status = 'success';
+        await vi.advanceTimersByTimeAsync(1500);
+        expect(root.findById('onboarding-repo-mode')).toBeNull();
 
-      verified = true;
-      await vi.advanceTimersByTimeAsync(1500);
-      expect(root.findById('onboarding-repo-mode')?.value).toBe('');
-      expect(root.findById('onboarding-user-code')).toBeNull();
-      expect(messaging.send).not.toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'LIST_REPOS' })
-      );
-    } finally {
-      vi.useRealTimers();
+        expect(update).not.toHaveBeenCalled();
+        verified = true;
+        await vi.advanceTimersByTimeAsync(1500);
+        expect(root.findById('onboarding-repo-mode')?.value).toBe('');
+        if (activeTab === 13) expect(update).toHaveBeenCalledWith(12, { active: true });
+        else expect(update).not.toHaveBeenCalled();
+        expect(root.findById('onboarding-user-code')).toBeNull();
+        expect(messaging.send).not.toHaveBeenCalledWith(
+          expect.objectContaining({ type: 'LIST_REPOS' })
+        );
+      } finally {
+        vi.unstubAllGlobals();
+        vi.useRealTimers();
+      }
     }
-  });
+  );
 
   it.each([true, false])(
     'keeps visibility private=%s and retries only selection after a create',
@@ -367,7 +386,10 @@ describe('UI Views & Shadow DOM Toast', () => {
       expect(root.findById('onboarding-sync-count')).toBeNull();
       submit();
       await flushAsync();
-      expect(root.findById('onboarding-sync-count')?.textContent).toBe('0');
+      expect(root.findById('onboarding-complete')?.textContent).toBe("You're all set!");
+      expect(root.findById('onboarding-visibility-summary')?.textContent).toBe(
+        isPrivate ? 'Private' : 'Public'
+      );
       expect(messaging.send).toHaveBeenCalledWith(
         expect.objectContaining({
           type: 'CREATE_REPO',
@@ -415,7 +437,8 @@ describe('UI Views & Shadow DOM Toast', () => {
     const messaging = createMockMessaging((type) => {
       if (type === 'GET_AUTH_STATUS')
         return { ok: true, data: { authenticated: true, verified: true, username: 'octocat' } };
-      if (type === 'GET_SETTINGS') return { ok: true, data: defaultSettings() };
+      if (type === 'GET_SETTINGS')
+        return { ok: true, data: { ...defaultSettings(), paused: true } };
       if (type === 'LIST_REPOS')
         return {
           ok: true,
@@ -452,8 +475,9 @@ describe('UI Views & Shadow DOM Toast', () => {
       })
     );
     expect(root.findById('onboarding-sync-count')).toBeNull();
-    expect(root.findAll((element) => element.textContent === 'Repository linked')).toHaveLength(1);
-    expect(root.findAll((element) => element.href === 'onboarding.html')).toHaveLength(1);
+    expect(root.findById('onboarding-sync-state')?.textContent).toBe('Paused');
+    expect(root.findById('onboarding-import')?.href).toBe('options.html#import');
+    expect(root.findById('onboarding-dashboard')?.href).toBe('onboarding.html');
   });
 
   it('opens the GitHub connection page directly from the signed-out popup', async () => {

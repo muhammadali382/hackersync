@@ -44,8 +44,9 @@ To use an existing Firefox profile instead, stop after the build. Open `about:de
 ### 2. Choose a destination
 
 1. Open HackerSync from the Firefox extensions menu and select **Authenticate with GitHub**.
-2. Select **Copy code**, then **Continue on GitHub**. Enter the code and review the access request. Setup continues when HackerSync verifies your account.
+2. Select **Copy code**, then **Continue on GitHub**. Enter the code and review the access request. After verification, Firefox returns to setup if the approval tab is still active. If you switched tabs, reopen the HackerSync tab to continue.
 3. Create a private repository or choose an existing repository you can push to. Check the owner, name, and visibility before confirming. A public repository exposes your solutions to anyone.
+4. Check the repository and auto-sync status on the confirmation screen. Open HackerRank, import previous solutions, or go to the dashboard.
 
 The GitHub device flow requests the `repo` OAuth scope. **That permission is broader than the repository you select in HackerSync.** Review the grant before authorizing it. The selected repository is the extension's sync destination.
 

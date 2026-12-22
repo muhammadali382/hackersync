@@ -9,7 +9,7 @@ import { URL } from 'node:url';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -59,7 +59,18 @@ async function scenario(endpoint) {
     frame.src = 'onboarding.html';
     (await wait('onboarding-start-login')).click();
     await wait('onboarding-user-code');
+    const setup = await browser.tabs.getCurrent();
+    const active = async () =>
+      (await browser.tabs.query({ active: true, currentWindow: true }))[0]?.id;
+    (await wait('onboarding-continue')).click();
+    for (let i = 0; i < 40 && (await active()) === setup.id; i++)
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    if ((await active()) === setup.id) throw new Error('Device tab never opened');
     const mode = await wait('onboarding-repo-mode');
+    for (let i = 0; i < 40 && (await active()) !== setup.id; i++)
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    if ((await active()) !== setup.id) throw new Error('Setup tab did not regain focus');
+    await report('verified-return');
     mode.value = 'create';
     mode.dispatchEvent(new Event('change'));
     const name = await wait('onboarding-new-repo-name');
@@ -73,7 +84,9 @@ async function scenario(endpoint) {
     }
     if ((await browser.storage.local.get('settings')).settings?.repo?.name !== 'practice')
       throw new Error('repository');
-    frame.src = 'options.html#import';
+    await wait('onboarding-complete', "You're all set!");
+    await wait('onboarding-sync-state', 'Enabled');
+    (await wait('onboarding-import')).click();
     (await wait('import-scan-btn')).click();
     (await wait('import-start-btn')).click();
     (await wait('import-confirm-dialog-confirm')).click();
@@ -124,7 +137,9 @@ hr.inject.seedBulkSubmissions(1);
 const key = '/' + randomUUID();
 const { promise, resolve, reject } = Promise.withResolvers();
 let head;
+let visitedDevicePage = false;
 const server = createServer(async (req, res) => {
+  if (req.method === 'GET' && req.url === key + '/device') visitedDevicePage = true;
   if (req.method !== 'POST' || req.url !== key) {
     res.writeHead(404).end();
     return;
@@ -136,6 +151,8 @@ const server = createServer(async (req, res) => {
     const { step, url, ...init } = JSON.parse(raw);
     if (step) {
       console.log('Firefox:', step);
+      if (step === 'verified-return')
+        assert.ok(visitedDevicePage, 'Expected the mock 404 device page');
       if (step === 'failed') throw new Error('Firefox scenario failed at the last reported step');
       if (step === 'committed' || step === 'deduplicated' || step === 'done') {
         const repo = gh.state.repos.get('octocat/practice');
@@ -194,6 +211,22 @@ try {
   await once(server, 'listening');
   const endpoint = JSON.stringify('http://127.0.0.1:' + server.address().port + key);
   await cp('dist', dir, { recursive: true });
+  // Replace only the standalone approval page in the disposable bundle.
+  let replaced = false;
+  for (const asset of await readdir(join(dir, 'assets'))) {
+    if (!asset.endsWith('.js')) continue;
+    const path = join(dir, 'assets', asset);
+    const code = await readFile(path, 'utf8');
+    const local = code.replaceAll(
+      'https://github.com/login/device',
+      JSON.parse(endpoint) + '/device'
+    );
+    if (local !== code) {
+      await writeFile(path, local);
+      replaced = true;
+    }
+  }
+  assert.ok(replaced, 'Device login must stay on loopback in browser tests');
   const background = join(dir, 'background.js');
   const original = await readFile(background, 'utf8');
   await writeFile(join(dir, 'DEV_BUILD'), 'Firefox test only');

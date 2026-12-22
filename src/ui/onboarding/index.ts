@@ -26,6 +26,7 @@ import { watchTheme } from '../hooks/theme.ts';
 
 type Repo = NonNullable<SettingsResponseData['repo']>;
 type ListedRepo = ListReposResponseData['repos'][number];
+type ReturnToSetup = () => Promise<void>;
 type SetupMode = '' | 'existing' | 'create';
 
 function repoKey(repo: Pick<Repo, 'owner' | 'name'>): string {
@@ -37,16 +38,24 @@ export async function initOnboarding(
   messaging: MessagingPort = messagingPort,
   storage: StoragePort = storagePort,
   {
+    openDeviceTab,
     authenticate = false,
     repository = false,
-  }: { authenticate?: boolean; repository?: boolean } = {}
+  }: {
+    openDeviceTab?: () => Promise<ReturnToSetup>;
+    authenticate?: boolean;
+    repository?: boolean;
+  } = {}
 ): Promise<void> {
   let account: AuthStatusResponseData | undefined;
   let currentRepo: Repo | undefined;
   let summary = await readSyncSummary(storage);
   let verified = false;
   let choosing = repository;
-  const setupOnly = authenticate || repository;
+  let completed = false;
+  let paused: boolean | undefined;
+  let returnToSetup: Promise<ReturnToSetup | undefined> | undefined;
+
   let device: GitHubLoginStatusResponseData | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let generation = 0;
@@ -62,6 +71,19 @@ export async function initOnboarding(
   let visibility = 'private';
   let publicAcknowledged = false;
   let created: ListedRepo | undefined;
+
+  function continueOnGitHub(): void {
+    if (!openDeviceTab) return;
+    const attempt = openDeviceTab().catch(() => {
+      if (returnToSetup === attempt && !verified) {
+        error =
+          'Open github.com/login/device in another tab and enter your code. Then return here.';
+        render();
+      }
+      return undefined;
+    });
+    returnToSetup = attempt;
+  }
 
   function setAccount(data: AuthStatusResponseData): void {
     account = data;
@@ -88,6 +110,10 @@ export async function initOnboarding(
     if (identity.ok) setAccount(identity.data);
 
     if (verified) {
+      const restore = returnToSetup;
+      returnToSetup = undefined;
+      // Closed or replaced tabs must never interrupt setup.
+      void restore?.then((activate) => activate?.()).catch(() => undefined);
       generation += 1;
       clearTimeout(timer);
       device = undefined;
@@ -119,6 +145,7 @@ export async function initOnboarding(
 
   async function authenticateWithGitHub(): Promise<void> {
     if (busy) return;
+    returnToSetup = undefined;
     busy = true;
     error = '';
     copied = false;
@@ -139,6 +166,7 @@ export async function initOnboarding(
   }
 
   async function stopLogin(logout: boolean): Promise<void> {
+    returnToSetup = undefined;
     generation += 1;
     clearTimeout(timer);
     busy = true;
@@ -218,6 +246,7 @@ export async function initOnboarding(
     currentRepo = { ...repo, branch: result.data.repo.defaultBranch };
     summary = await readSyncSummary(storage);
     choosing = false;
+    completed = true;
     resetRepositoryForm();
     render(true);
   }
@@ -296,12 +325,11 @@ export async function initOnboarding(
         'div',
         { className: 'hs-row' },
         pending
-          ? el('a', {
-              className: 'hs-btn hs-btn--primary',
-              href: 'https://github.com/login/device',
-              target: '_blank',
-              rel: 'noopener noreferrer',
-              text: 'Continue on GitHub',
+          ? createButton({
+              id: 'onboarding-continue',
+              label: 'Continue on GitHub',
+              variant: 'primary',
+              onClick: continueOnGitHub,
             })
           : account?.authenticated
             ? createButton({
@@ -339,7 +367,7 @@ export async function initOnboarding(
         ? el('p', {
             className: 'hs-muted',
             role: 'status',
-            text: 'Waiting for GitHub authorization',
+            text: 'Waiting for GitHub. If this tab does not reopen automatically, return here after approving access.',
           })
         : null
     );
@@ -416,7 +444,10 @@ export async function initOnboarding(
       el(
         'div',
         { className: 'hs-row-between hs-flow-account' },
-        el('span', { className: 'hs-state-pill', text: `GitHub · @${account?.username ?? ''}` }),
+        el('span', {
+          className: 'hs-state-pill',
+          text: `GitHub connected · @${account?.username ?? ''}`,
+        }),
         createButton({
           label: 'Switch account',
           variant: 'ghost',
@@ -570,19 +601,60 @@ export async function initOnboarding(
     return el(
       'section',
       { className: 'hs-flow-card hs-stack' },
-      el('h2', { text: 'Repository linked' }),
-      el('a', {
-        className: 'hs-destination__name',
-        href: repositoryUrl(repo.owner, repo.name),
-        target: '_blank',
-        rel: 'noopener noreferrer',
-        text: repoKey(repo),
-      }),
+      el('h2', { id: 'onboarding-complete', role: 'status', text: "You're all set!" }),
       el('p', {
         className: 'hs-muted',
-        text: 'Accepted practice submissions can now sync to this repository.',
+        text:
+          paused === false
+            ? 'Your next accepted practice solution will sync to this repository.'
+            : 'Repository linked. Review your sync preferences in Settings.',
       }),
-      el('a', { className: 'hs-btn', href: 'options.html#account', text: 'Back to settings' })
+      el(
+        'dl',
+        { className: 'hs-setup-summary' },
+        el('dt', { text: 'GitHub' }),
+        el('dd', { text: '@' + account?.username }),
+        el('dt', { text: 'Repository' }),
+        el(
+          'dd',
+          {},
+          el('a', {
+            href: repositoryUrl(repo.owner, repo.name),
+            target: '_blank',
+            rel: 'noopener noreferrer',
+            text: repoKey(repo),
+          })
+        ),
+        el('dt', { text: 'Visibility' }),
+        el('dd', {
+          id: 'onboarding-visibility-summary',
+          text: repo.private ? 'Private' : 'Public',
+        }),
+        el('dt', { text: 'Auto-sync' }),
+        el('dd', {
+          id: 'onboarding-sync-state',
+          text: paused === undefined ? 'Unknown' : paused ? 'Paused' : 'Enabled',
+        })
+      ),
+      el('a', {
+        className: 'hs-btn hs-btn--primary',
+        href: HACKERRANK_PRACTICE,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        text: 'Open HackerRank',
+      }),
+      el('a', {
+        id: 'onboarding-import',
+        className: 'hs-btn',
+        href: 'options.html#import',
+        text: 'Import previous solutions',
+      }),
+      el(
+        'div',
+        { className: 'hs-row-between' },
+        el('a', { id: 'onboarding-dashboard', href: 'onboarding.html', text: 'Go to dashboard' }),
+        el('a', { href: 'options.html#account', text: 'Settings' })
+      )
     );
   }
 
@@ -590,14 +662,14 @@ export async function initOnboarding(
     const oldFocus = document.activeElement?.id;
     clearChildren(root);
     const linked = verified && !choosing ? currentRepo : undefined;
-    const showDashboard = Boolean(linked && !setupOnly);
+    const showDashboard = Boolean(linked && !completed);
     const heading = el('h1', {
       id: 'onboarding-heading',
       tabIndex: -1,
       text: showDashboard ? 'Sync dashboard' : 'HackerRank to GitHub',
     });
     const content = linked
-      ? setupOnly
+      ? completed
         ? repositoryLinked(linked)
         : dashboard(linked, heading)
       : verified
@@ -624,6 +696,20 @@ export async function initOnboarding(
         el(
           'div',
           { className: 'hs-stack' },
+          !showDashboard
+            ? el(
+                'ol',
+                { className: 'hs-setup-progress', attrs: { 'aria-label': 'Setup progress' } },
+                ...['GitHub', 'Repository', 'Done'].map((label, index) => {
+                  const step = linked ? 2 : verified ? 1 : 0;
+                  return el('li', {
+                    text: label,
+                    className: index <= step ? 'is-active' : '',
+                    attrs: index === step ? { 'aria-current': 'step' } : {},
+                  });
+                })
+              )
+            : null,
           error
             ? el('p', {
                 id: 'onboarding-error',
@@ -646,14 +732,17 @@ export async function initOnboarding(
   ]);
   if (identity.ok) setAccount(identity.data);
   else error = identity.message;
-  if (settings.ok) currentRepo = settings.data.repo;
+  if (settings.ok) {
+    currentRepo = settings.data.repo;
+    paused = settings.data.paused;
+  }
   watchTheme(storage, settings.ok ? settings.data.theme : undefined);
   const unsubscribe = subscribeStorageKeys(
     ['synced'],
     () => {
       void readSyncSummary(storage).then((counts) => {
         summary = counts;
-        if (verified && currentRepo && !choosing && !setupOnly) render();
+        if (verified && currentRepo && !choosing && !completed) render();
       });
     },
     storage
@@ -676,21 +765,4 @@ export async function initOnboarding(
       await authenticateWithGitHub();
     }
   }
-}
-
-if (typeof document !== 'undefined') {
-  const start = (): void => {
-    const query = new URLSearchParams(window.location.search);
-    void initOnboarding(
-      document.getElementById('app') ?? document.body,
-      messagingPort,
-      storagePort,
-      {
-        authenticate: query.get('authenticate') === '1',
-        repository: query.get('repository') === '1',
-      }
-    );
-  };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
-  else start();
 }
