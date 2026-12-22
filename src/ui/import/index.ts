@@ -1,3 +1,6 @@
+import '../../shared/zod-config.ts';
+import { Selection, type Candidate } from './selection.ts';
+import { z } from 'zod';
 import { messagingPort } from '../../platform/messaging.ts';
 import { storagePort } from '../../platform/storage.ts';
 import type { RepoSettings } from '../../shared/domain.ts';
@@ -8,6 +11,29 @@ import { repositoryUrl } from '../components/identity.ts';
 import { createButton, createDialog } from '../components/primitives.ts';
 import { sendBgRequest, subscribeStorageKeys } from '../hooks/client.ts';
 
+const historySchema = z.array(
+  z.object({
+    at: z.number(),
+    mode: z.string(),
+    status: z.string(),
+    done: z.number(),
+    failed: z.number(),
+    repo: z.object({ owner: z.string(), name: z.string(), branch: z.string() }),
+    items: z.array(
+      z.object({
+        title: z.string(),
+        language: z.string(),
+        submitted: z.number(),
+        difficulty: z.string().optional(),
+        at: z.number().optional(),
+        sha: z.string().optional(),
+        message: z.string().optional(),
+        error: z.string().optional(),
+      })
+    ),
+  })
+);
+
 interface ImportFailure {
   readonly submissionId: number;
   readonly title: string;
@@ -17,6 +43,15 @@ interface ImportFailure {
 
 interface ImportState {
   readonly state: keyof typeof statusLabels;
+  items: Candidate[];
+  syncedItems?: Candidate[];
+  checking?: number;
+  scanned?: number;
+  scanTotal?: number;
+  scanId?: number;
+  solved?: number;
+  retryAt?: number;
+  started?: number;
   readonly cursor: number;
   readonly total: number;
   readonly done: number;
@@ -43,6 +78,30 @@ export function mountBulkImportPanel(
   repo?: RepoSettings
 ): () => void {
   let state: ImportState | undefined;
+  let selection = new Selection();
+  let history: z.infer<typeof historySchema> = [];
+  function update() {
+    const active = document.activeElement as HTMLInputElement | null;
+    const id = active?.id;
+    const caret = active?.selectionStart;
+    const scroller = container.querySelector?.('.hs-import-scroll');
+    const top = scroller?.scrollTop ?? 0;
+    const left = scroller?.scrollLeft ?? 0;
+    void storage.set({
+      importSelection: { scanId: state?.scanId, ids: [...selection.ids], method: selection.method },
+    });
+    render();
+    const list = container.querySelector?.('.hs-import-scroll');
+    if (list && id !== 'import-search') {
+      list.scrollTop = top;
+      list.scrollLeft = left;
+    }
+    if (id) {
+      const input = document.getElementById?.(id) as HTMLInputElement | null;
+      input?.focus?.({ preventScroll: true });
+      if (caret != null) input?.setSelectionRange?.(caret, caret);
+    }
+  }
   let error = '';
   let confirm = false;
   let disposed = false;
@@ -52,7 +111,23 @@ export function mountBulkImportPanel(
   async function refresh(): Promise<void> {
     const version = ++requestVersion;
     const response = await sendBgRequest<ImportState>('GET_IMPORT_STATUS', {}, messaging);
+    const saved = await storage.get(['importSelection', 'importHistory']);
     if (disposed || version !== requestVersion) return;
+    history = historySchema.safeParse(saved.importHistory).data ?? [];
+    if (response.ok && response.data.scanId !== state?.scanId) {
+      selection = new Selection();
+      const draft = z
+        .object({
+          scanId: z.number(),
+          ids: z.array(z.number()),
+          method: z.enum(['single', 'bulk', 'sequential']),
+        })
+        .safeParse(saved.importSelection);
+      if (draft.success && draft.data.scanId === response.data.scanId) {
+        selection.ids = new Set(draft.data.ids);
+        selection.method = draft.data.method;
+      }
+    }
     if (response.ok) state = response.data;
     else error = response.message;
     render();
@@ -100,7 +175,17 @@ export function mountBulkImportPanel(
       status === 'ready' ||
       status === 'paused' ||
       (status === 'error' && Boolean(state && state.cursor < state.total));
-    const message = error || state?.lastError;
+    const ready = status === 'ready';
+    const scanning = status === 'scanning';
+    const picked = ready
+      ? (state?.items?.filter((i) => selection.ids.has(i.submissionId)) ?? [])
+      : [];
+    const problems = new Set(picked.map((i) => i.rawSlug)).size;
+    const message =
+      error ||
+      (state?.retryAt && (running || scanning)
+        ? 'Waiting to retry automatically after ' + new Date(state.retryAt).toLocaleTimeString()
+        : state?.lastError);
     const target = el(
       'p',
       { className: 'hs-muted' },
@@ -131,7 +216,56 @@ export function mountBulkImportPanel(
             ? 'Import status unavailable'
             : 'Loading import…',
       }),
-      state?.total
+      scanning
+        ? el('progress', {
+            className: 'hs-import-progress',
+            attrs: {
+              'aria-label': 'Scanning history',
+              ...(state?.scanTotal
+                ? { max: String(state.scanTotal), value: String(state.scanned ?? 0) }
+                : {}),
+            },
+          })
+        : null,
+      state?.scanned !== undefined
+        ? el('p', {
+            role: 'status',
+            text:
+              state.scanned +
+              (scanning && state.scanTotal ? ' of ' + state.scanTotal : '') +
+              ' submissions scanned' +
+              (state.solved !== undefined ? ' · ' + state.solved + ' solved problems' : ''),
+          })
+        : null,
+      scanning && state?.checking !== undefined
+        ? el('p', { text: 'Checking problem difficulty · ' + state.checking + ' checked' })
+        : null,
+      (ready || (status === 'completed' && !state?.started)) && state
+        ? el('p', {
+            text:
+              new Set(state.items.map((i) => i.rawSlug)).size +
+              ' problems ready to import · ' +
+              (state.syncedItems?.length ?? 0) +
+              ' solutions already synced on this device',
+          })
+        : null,
+      (ready || (status === 'completed' && state?.syncedItems?.length)) && state
+        ? selection.render(state.items, state.syncedItems ?? [], update)
+        : null,
+      state?.started !== undefined
+        ? el('p', {
+            role: 'status',
+            text:
+              state.cursor +
+              ' of ' +
+              state.total +
+              ' solutions processed' +
+              (running && state.items[state.cursor]
+                ? ' · ' + state.items[state.cursor]?.title
+                : ''),
+          })
+        : null,
+      state?.total && !ready
         ? el('progress', {
             className: 'hs-import-progress',
             attrs: {
@@ -141,27 +275,29 @@ export function mountBulkImportPanel(
             },
           })
         : null,
-      state && status !== 'idle'
-        ? el(
-            'dl',
-            { className: 'hs-import-stats' },
-            ...[
-              ['Imported', state.done],
-              ['Skipped', state.skipped],
-              ['Failed', state.failed.length],
-            ].map(([label, count]) =>
-              el('div', {}, el('dt', { text: String(label) }), el('dd', { text: String(count) }))
+      scanning || ready
+        ? null
+        : state && status !== 'idle'
+          ? el(
+              'dl',
+              { className: 'hs-import-stats' },
+              ...[
+                ['Imported', state.done],
+                ['Skipped', state.skipped],
+                ['Failed', state.failed.length],
+              ].map(([label, count]) =>
+                el('div', {}, el('dt', { text: String(label) }), el('dd', { text: String(count) }))
+              )
             )
-          )
-        : el('p', {
-            className: 'hs-muted',
-            text: 'Scan your accepted HackerRank practice submissions to see what can be imported.',
-          }),
+          : el('p', {
+              className: 'hs-muted',
+              text: 'Scan your accepted HackerRank practice submissions to see what can be imported.',
+            }),
       message ? el('p', { className: 'hs-flow-error', role: 'alert', text: message }) : null,
       el(
         'div',
         { className: 'hs-row' },
-        !running && status !== 'scanning'
+        !running && status !== 'scanning' && status !== 'paused'
           ? createButton({
               id: 'import-scan-btn',
               label: status === 'idle' ? 'Scan history' : 'Scan again',
@@ -174,11 +310,11 @@ export function mountBulkImportPanel(
         canStart && !running
           ? createButton({
               id: 'import-start-btn',
-              label: status === 'paused' ? 'Resume import' : 'Start import',
+              label: ready ? 'Import selected (' + problems + ')' : 'Resume import',
               variant: 'primary',
-              disabled: busy,
+              disabled: busy || (ready && !problems),
               onClick: () => {
-                if (status === 'paused') void act('IMPORT_START');
+                if (!ready) void act('IMPORT_START');
                 else {
                   confirm = true;
                   render();
@@ -194,12 +330,12 @@ export function mountBulkImportPanel(
               onClick: () => void act('IMPORT_PAUSE'),
             })
           : null,
-        status === 'running' || status === 'paused' || status === 'ready'
+        scanning || status === 'running' || status === 'paused' || status === 'ready'
           ? createButton({
               id: 'import-cancel-btn',
-              label: 'Cancel import',
+              label: scanning ? 'Cancel scan' : 'Cancel import',
               variant: 'ghost',
-              disabled: busy,
+              disabled: scanning ? false : busy,
               onClick: () => void act('IMPORT_CANCEL'),
             })
           : null,
@@ -233,7 +369,10 @@ export function mountBulkImportPanel(
               createButton({
                 id: `import-retry-${item.submissionId}`,
                 label: 'Retry',
-                disabled: busy || running || status === 'scanning',
+                disabled:
+                  busy ||
+                  status !== 'completed' ||
+                  !state?.items.some((i) => i.submissionId === item.submissionId),
                 onClick: () => void act('IMPORT_RETRY_FAILED', { submissionId: item.submissionId }),
               })
             )
@@ -242,17 +381,97 @@ export function mountBulkImportPanel(
       );
     }
     container.appendChild(panel);
+    if (history.length && !scanning && !running) {
+      container.appendChild(
+        el(
+          'section',
+          { className: 'hs-settings-block hs-stack' },
+          el(
+            'div',
+            { className: 'hs-row-between' },
+            el('h2', { text: 'Recent imports' }),
+            createButton({
+              label: 'Clear history',
+              onClick: () => {
+                if (
+                  window.confirm(
+                    'Clear local import history? GitHub files and duplicate protection will stay intact.'
+                  )
+                )
+                  void storage.remove(['importHistory']).then(refresh);
+              },
+            })
+          ),
+          ...history.map((entry) =>
+            el(
+              'details',
+              {},
+              el('summary', {
+                text:
+                  new Date(entry.at).toLocaleString() +
+                  ' · ' +
+                  entry.mode +
+                  ' · ' +
+                  entry.done +
+                  ' imported · ' +
+                  entry.failed +
+                  ' failed · ' +
+                  entry.status,
+              }),
+              el('p', {
+                text: entry.repo.owner + '/' + entry.repo.name + ' · ' + entry.repo.branch,
+              }),
+              ...entry.items.map((item) =>
+                el(
+                  'p',
+                  {},
+                  item.title +
+                    ' · ' +
+                    item.language +
+                    ' · ' +
+                    (item.difficulty ?? 'Unrated') +
+                    ' · Solved ' +
+                    new Date(item.submitted).toLocaleDateString() +
+                    ' · ',
+                  item.sha
+                    ? el('a', {
+                        text:
+                          (item.message ?? 'View commit') +
+                          ' · ' +
+                          new Date(item.at ?? entry.at).toLocaleString(),
+                        href:
+                          repositoryUrl(entry.repo.owner, entry.repo.name) +
+                          '/commit/' +
+                          encodeURIComponent(item.sha),
+                        target: '_blank',
+                        rel: 'noopener noreferrer',
+                      })
+                    : (item.error ?? (item.at ? 'Unchanged' : 'Not imported'))
+                )
+              )
+            )
+          )
+        )
+      );
+    }
 
-    if (confirm) {
+    if (confirm && ready && problems) {
       container.appendChild(
         createDialog({
           id: 'import-confirm-dialog',
           title: 'Import accepted solutions?',
-          message: `HackerSync will add up to ${state?.total ?? 0} solutions to ${repo.owner}/${repo.name} in batches.`,
+          message: `${problems} problems · ${picked.length} solutions · ${selection.mode} → ${repo.owner}/${repo.name} (${repo.branch}). ${repo.private ? 'Private repository.' : 'Public repository. Anyone can see these solutions.'} ${selection.mode !== 'sequential' ? selection.custom : ''}`,
           confirmLabel: 'Start import',
           onConfirm: () => {
             confirm = false;
-            void act('IMPORT_START');
+            void act('IMPORT_START', {
+              ids: picked.map((i) => i.submissionId),
+              mode: selection.mode,
+              scanId: state?.scanId,
+              ...(selection.mode !== 'sequential' && selection.custom.trim()
+                ? { message: selection.custom.trim() }
+                : {}),
+            });
           },
           onCancel: () => {
             confirm = false;

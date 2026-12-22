@@ -12,6 +12,8 @@ import { classifyListItemContext } from './guard.js';
 import { normalizeSubmissionSummary } from './normalize.js';
 
 export interface ListAcceptedHistoryOptions {
+  readonly onRateLimit?: (ms: number) => void;
+  readonly progress?: (scanned: number, total: number) => Promise<boolean>;
   readonly pageSize?: number | undefined;
   readonly maxPages?: number | undefined;
   readonly assessmentGuardEnabled?: boolean | undefined;
@@ -33,7 +35,7 @@ export async function listAcceptedHistory(
   options: ListAcceptedHistoryOptions = {}
 ): Promise<Result<ListAcceptedHistoryResult, ErrorCode>> {
   const pageSize = Math.min(100, Math.max(1, options.pageSize ?? 50));
-  const maxPages = Math.max(1, options.maxPages ?? 100);
+  const maxPages = Math.max(1, options.maxPages ?? Number.POSITIVE_INFINITY);
   const guardEnabled = options.assessmentGuardEnabled ?? true;
 
   let offset = 0;
@@ -41,11 +43,14 @@ export async function listAcceptedHistory(
   let scannedCount = 0;
   let skippedAssessmentCount = 0;
 
+  const seen = new Set<number>();
   const latestByKey = new Map<string, NormalizedSubmissionSummary>();
 
   for (let page = 0; page < maxPages; page += 1) {
     const res = await client.listGlobalSubmissions({ offset, limit: pageSize });
     if (!res.ok) {
+      if (res.error.code === ErrorCode.RATE_LIMITED)
+        options.onRateLimit?.(res.error.retryAfterMs ?? 60000);
       return err(res.error.code);
     }
 
@@ -55,7 +60,11 @@ export async function listAcceptedHistory(
       break;
     }
 
-    scannedCount += models.length;
+    if (models.every((m) => seen.has(m.id))) return err(ErrorCode.ADAPTER_SCHEMA_MISMATCH);
+    for (const m of models) seen.add(m.id);
+    scannedCount = seen.size;
+    if (options.progress && !(await options.progress(scannedCount, res.value.total)))
+      return err(ErrorCode.VALIDATION_FAILED);
 
     for (const item of models) {
       if (item.status !== 'Accepted') {
@@ -75,16 +84,13 @@ export async function listAcceptedHistory(
         continue;
       }
 
-      const key = `${norm.value.slug}::${norm.value.languageId}`;
+      const key = `${norm.value.slug}::${norm.value.languageExt}`;
       const prev = latestByKey.get(key);
       if (!prev || norm.value.submittedAtMs > prev.submittedAtMs) {
         latestByKey.set(key, norm.value);
       }
     }
 
-    if (models.length < pageSize) {
-      break;
-    }
     offset += models.length;
     if (res.value.total !== undefined && offset >= res.value.total) {
       break;

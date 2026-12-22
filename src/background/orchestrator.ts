@@ -614,6 +614,7 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
           languageId: normalized.languageId,
           solve: {
             hash: solutionHash,
+            submittedAtMs: normalized.submittedAtMs,
             commitSha: 'remote-reconciled',
             commitUrl: `https://github.com/${settings.repo.owner}/${settings.repo.name}`,
             path: solutionPath,
@@ -695,6 +696,7 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
         languageId: normalized.languageId,
         solve: {
           hash: solutionHash,
+          submittedAtMs: normalized.submittedAtMs,
           commitSha,
           commitUrl,
           path: solutionPath,

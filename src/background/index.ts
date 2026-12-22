@@ -41,8 +41,9 @@ void runStorageMigrations(storagePort, logger);
 
 let detectorHandle: ReturnType<typeof attachSubmissionDetector> | null = null;
 
-function buildHackerRankClient() {
+function buildHackerRankClient(minIntervalMs = 0) {
   return createHackerRankClient({
+    minIntervalMs,
     clock: clockPort,
     csrfTokenProvider: () => detectorHandle?.getEphemeralCsrfToken() ?? null,
   });
@@ -135,13 +136,14 @@ const bulkImport = createBulkImportExecutor({
   badge: badgePort,
   clock: clockPort,
   logger,
-  createHackerRankClient: buildHackerRankClient,
-  createGitHubClients: async () => {
+  createHackerRankClient: () => buildHackerRankClient(400),
+  createGitHubClients: async (onRateLimit) => {
     const auth = await getAuthState(storagePort);
     if (!auth || !auth.token) {
       return null;
     }
     const client = createGitHubClient({
+      onRateLimit,
       clock: clockPort,
       tokenProvider: () => {
         if (auth.expiresAt !== undefined && clockPort.now() >= auth.expiresAt) {

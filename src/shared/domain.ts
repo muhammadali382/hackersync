@@ -85,6 +85,8 @@ export function normalizeDifficulty(value: string | null | undefined): Difficult
 
 export const SolveRecordSchema = z
   .object({
+    imported: z.boolean().optional(),
+    submittedAtMs: z.number().nonnegative().optional(),
     hash: z.string().min(1).max(128),
     commitSha: z.string().min(1).max(128),
     commitUrl: z.string().url().max(500),

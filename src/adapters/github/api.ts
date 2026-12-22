@@ -28,6 +28,7 @@ export interface GitHubError {
 export type TokenProvider = () => Promise<string | null> | string | null;
 
 export interface GitHubClientOptions {
+  onRateLimit?: (delay: number) => void;
   fetch?: typeof globalThis.fetch | undefined;
   clock: ClockPort;
   tokenProvider: TokenProvider;
@@ -265,6 +266,7 @@ export function createGitHubClient(options: GitHubClientOptions): GitHubClient {
     }
 
     if (rateLimit.isRateLimited) {
+      options.onRateLimit?.(rateLimit.retryAfterMs ?? 60000);
       return err({
         code: ErrorCode.RATE_LIMITED,
         status,

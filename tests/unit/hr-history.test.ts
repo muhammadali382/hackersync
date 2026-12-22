@@ -6,6 +6,25 @@ import { FakeClock } from '../fakes/index.js';
 import { createMockHackerRank } from '../mocks/hackerrank/index.js';
 
 describe('HackerRank accepted history pagination', () => {
+  it('scans past page 100 and reports cumulative submission counts', async () => {
+    const mock = createMockHackerRank();
+    mock.inject.seedBulkSubmissions(103);
+    const counts: number[] = [];
+    const result = await listAcceptedHistory(
+      createHackerRankClient({ fetch: mock.fetch, clock: new FakeClock(1700000000000) }),
+      {
+        pageSize: 1,
+        progress: async (count) => {
+          counts.push(count);
+          return true;
+        },
+      }
+    );
+    expect(result.ok && result.value.scannedCount).toBe(103);
+    expect(counts).toHaveLength(103);
+    expect(counts.at(-1)).toBe(103);
+  });
+
   it('paginates through all pages, skips non-Accepted & assessments, and dedupes by slug+language keeping latest', async () => {
     const mockHr = createMockHackerRank();
     const clock = new FakeClock(1_700_000_000_000);

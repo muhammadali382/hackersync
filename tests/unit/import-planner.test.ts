@@ -28,7 +28,7 @@ function makeCandidate(i: number, slug = `prob-${i}`): NormalizedSubmissionSumma
 }
 
 describe('bulk import planner', () => {
-  it('plans 250 solutions into batches of <= 25 problems/commit', () => {
+  it('plans 250 solutions into batches of <= 10 problems/commit', () => {
     const candidates = Array.from({ length: 250 }, (_, i) => makeCandidate(i));
     const synced: SyncRecord = { solves: {}, slugFolders: {} };
 
@@ -36,7 +36,7 @@ describe('bulk import planner', () => {
     expect(plan.toImport).toHaveLength(250);
     expect(plan.alreadySyncedCount).toBe(0);
     expect(plan.rejected).toHaveLength(0);
-    expect(plan.batches).toHaveLength(10);
+    expect(plan.batches).toHaveLength(25);
     expect(plan.batches.every((b) => b.length <= MAX_IMPORT_BATCH_SIZE)).toBe(true);
   });
 

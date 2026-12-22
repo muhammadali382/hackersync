@@ -1,13 +1,7 @@
 import { messagingPort } from '../../platform/messaging.ts';
 import { storagePort } from '../../platform/storage.ts';
 import { effectiveCommitTemplate, formatCommitMessage } from '../../shared/commit-message.ts';
-import {
-  defaultSettings,
-  isValidNameDir,
-  parseSettings,
-  type Settings,
-  type Theme,
-} from '../../shared/domain.ts';
+import { defaultSettings, parseSettings, type Settings, type Theme } from '../../shared/domain.ts';
 import type {
   AuthStatusResponseData,
   DiagnosticsResponseData,
@@ -35,10 +29,7 @@ const sections = [
 
 type Section = (typeof sections)[number]['id'];
 type Notice = { error: boolean; text: string };
-type OutputDraft = Pick<
-  Settings,
-  'nameDir' | 'commitTemplate' | 'includeReadme' | 'includeStatement'
->;
+type OutputDraft = Pick<Settings, 'commitTemplate' | 'includeReadme' | 'includeStatement'>;
 type BehaviorDraft = Pick<Settings, 'assessmentGuard' | 'paused'> & { languages: string };
 type PreferenceSection = 'output' | 'behavior' | 'theme';
 
@@ -223,7 +214,6 @@ export async function initOptions(
     const preferences = outputDraft ?? settings;
     function readFields(): OutputDraft {
       return {
-        nameDir: folder.value,
         commitTemplate: template.value,
         includeReadme: readme.checked,
         includeStatement: statement.value as Settings['includeStatement'],
@@ -233,14 +223,6 @@ export async function initOptions(
     const remember = () => {
       outputDraft = readFields();
     };
-    const folder = el('input', {
-      id: 'options-namedir',
-      className: 'hs-input',
-      type: 'text',
-      value: preferences.nameDir,
-      placeholder: 'Repository root',
-      onInput: remember,
-    });
     const example = (isUpdate: boolean, value = preferences.commitTemplate): string =>
       formatCommitMessage({
         isUpdate,
@@ -293,18 +275,8 @@ export async function initOptions(
         onSubmit: (event) => {
           event.preventDefault();
           outputDraft = readFields();
-          const nameDir = outputDraft.nameDir.trim();
-          if (!isValidNameDir(nameDir)) {
-            notice = {
-              error: true,
-              text: 'Use up to two lowercase folder segments, such as practice/arrays.',
-            };
-            render('options-namedir');
-            return;
-          }
           void savePreferences('output', {
             ...outputDraft,
-            nameDir,
             commitTemplate: effectiveCommitTemplate(outputDraft.commitTemplate),
           });
         },
@@ -328,13 +300,7 @@ export async function initOptions(
         ),
         el('label', { className: 'hs-setting-toggle' }, 'Generate a README', readme),
         el('label', { htmlFor: 'options-include-statement' }, 'Include the problem statement'),
-        statement,
-        el('label', { htmlFor: 'options-namedir' }, 'Import folder prefix'),
-        folder,
-        el('p', {
-          className: 'hs-muted',
-          text: 'Applies to bulk import. New automatic syncs start at the repository root.',
-        })
+        statement
       ),
       createButton({
         id: 'options-save-output',

@@ -120,6 +120,7 @@ async function scenario(endpoint) {
     await wait('onboarding-sync-state', 'Enabled');
     (await wait('onboarding-import')).click();
     (await wait('import-scan-btn')).click();
+    (await wait('import-page-check')).click();
     (await wait('import-start-btn')).click();
     (await wait('import-confirm-dialog-confirm')).click();
     await wait('import-summary', 'Import complete');

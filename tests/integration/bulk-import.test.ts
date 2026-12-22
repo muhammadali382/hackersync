@@ -1,3 +1,7 @@
+import { createRouter } from '../../src/background/router.ts';
+import { FakeAlarms } from '../fakes/FakeAlarms.ts';
+import { Selection } from '../../src/ui/import/selection.ts';
+import { readSyncSummary } from '../../src/ui/hooks/sync-summary.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createGitHubClient } from '../../src/adapters/github/api.js';
@@ -134,6 +138,8 @@ function createBulkHarness() {
   }
 
   return {
+    logger,
+    diagnostics,
     storage,
     notifications,
     badge,
@@ -157,7 +163,132 @@ describe('bulk import integration', () => {
     }
   });
 
-  it('1. 250 mock solutions -> 10 batched commits (<=25/commit), throttled, accurate progress, single notification', async () => {
+  it('groups extensions into a shared README and keeps only the latest accepted version', async () => {
+    const h = createBulkHarness();
+    await h.initStorage();
+    h.seedDistinctAccepted(1);
+    const original = h.mockHr.state.submissions.get(5000)!;
+    for (const [id, language, code] of [
+      [5100, 'python3', 'print(1)'],
+      [5200, 'cpp20', 'int main() {}'],
+    ] as const) {
+      const timestamp = original.createdAtEpochSeconds + id;
+      h.mockHr.state.submissions.set(id, {
+        ...original,
+        createdAtEpochSeconds: timestamp,
+        model: {
+          ...original.model,
+          id,
+          language,
+          code,
+          created_at: new Date(timestamp * 1000).toISOString(),
+          created_at_epoch: timestamp,
+        },
+      });
+    }
+    const exec = h.buildExecutor();
+    const plan = await exec.scan();
+    expect(plan).toMatchObject({ scanned: 3, solved: 1, total: 2 });
+    const result = await exec.run({ mode: 'sequential', ids: [5100, 5200] });
+    expect(result.done).toBe(2);
+    expect(h.repo.commits.size).toBe(2);
+    expect(h.repo.files.get('problem-0/Solution.py')).toBe('print(1)');
+    const readme = h.repo.files.get('problem-0/README.md');
+    expect(readme).toContain('Solution.py');
+    expect(readme).toContain('Solution.cpp');
+    expect((await exec.scan()).total).toBe(0);
+  });
+
+  it('selects every matching page and continues after an alarm and a background restart', async () => {
+    cleanupDoc = installFakeDocument().cleanup;
+    const h = createBulkHarness();
+    await h.initStorage();
+    h.seedDistinctAccepted(28);
+    const exec = h.buildExecutor();
+    const plan = await exec.scan();
+    const selection = new Selection();
+    const view = () => selection.render(plan.items, [], () => {}) as unknown as FakeDomElement;
+    const checkbox = view().findById('import-page-check')!;
+    checkbox.checked = true;
+    checkbox.dispatchEvent('change');
+    expect(selection.ids.size).toBe(25);
+    view().findById('import-select-all')!.click();
+    expect(selection.ids.size).toBe(28);
+    const alarms = new FakeAlarms();
+    const router = createRouter({ ...h, alarms, bulkImport: exec, version: 'test' });
+    await router({
+      v: 1,
+      id: 'import',
+      type: 'IMPORT_START',
+      payload: {
+        ids: [...selection.ids],
+        mode: 'bulk',
+        scanId: plan.scanId,
+        message: 'Import practice solutions',
+      },
+    });
+    expect((await exec.getState()).cursor).toBe(10);
+    alarms.fire('hackersync:import-next');
+    await vi.waitFor(async () => expect((await exec.getState()).cursor).toBe(20));
+    const restarted = new FakeAlarms();
+    createRouter({ ...h, alarms: restarted, bulkImport: h.buildExecutor(), version: 'test' });
+    await vi.waitFor(async () =>
+      expect(await restarted.get('hackersync:import-next')).toBeDefined()
+    );
+    restarted.fire('hackersync:import-next');
+    await vi.waitFor(async () => expect((await exec.getState()).done).toBe(28));
+    expect([...h.repo.commits.values()].slice(1).map((c) => c.message)).toEqual(
+      Array(3).fill('Import practice solutions')
+    );
+  });
+
+  it('respects Retry-After and retains the selected queue without duplicating commits', async () => {
+    const h = createBulkHarness();
+    await h.initStorage();
+    h.seedDistinctAccepted(3);
+    const orig = h.mockHr.fetch;
+    let limited = true;
+    h.mockHr.fetch = async (url, init) => {
+      if (limited && String(url).endsWith('/submissions/5001')) {
+        limited = false;
+        return new Response('{}', { status: 429, headers: { 'retry-after': '120' } });
+      }
+      return orig(url, init);
+    };
+    const exec = h.buildExecutor();
+    await exec.scan();
+    const state = await exec.run({ mode: 'sequential', ids: [5001, 5002], automatic: true });
+    expect(state.retryAt).toBe(h.clock.now() + 120000);
+    expect((await exec.run()).done).toBe(0);
+    h.clock.advance(120000);
+    expect((await exec.run()).done).toBe(2);
+    expect(h.repo.commits.size).toBe(3);
+  });
+
+  it.each(['single', 'bulk', 'sequential'] as const)(
+    'imports every selected problem in %s mode across batches',
+    async (mode) => {
+      const h = createBulkHarness();
+      await h.initStorage();
+      h.seedDistinctAccepted(32);
+      const executor = h.buildExecutor();
+      const plan = await executor.scan();
+      expect(plan.scanned).toBe(32);
+      const result = await executor.run({
+        mode,
+        ids: plan.items.slice(1).map((i) => i.submissionId),
+      });
+      expect(result.done).toBe(31);
+      expect(h.repo.files.has('problem-0/Solution.py')).toBe(false);
+      expect(h.repo.commits.size).toBe(mode === 'bulk' ? 5 : 32);
+      const first = [...h.repo.commits.values()][1]!;
+      expect(first.message).toContain(mode === 'bulk' ? 'Import: 10' : 'Add: Problem 1');
+      expect((await readSyncSummary(h.storage)).total).toBe(0);
+      expect((await h.storage.get('importHistory')).importHistory).toHaveLength(1);
+    }
+  );
+
+  it('1. 250 mock solutions -> 25 batched commits (<=10/commit), throttled, accurate progress, single notification', async () => {
     const h = createBulkHarness();
     await h.initStorage();
     h.seedDistinctAccepted(250);
@@ -181,9 +312,9 @@ describe('bulk import integration', () => {
     expect(result.cursor).toBe(250);
     expect(result.failed).toHaveLength(0);
 
-    // 1 initial commit + 10 bulk commits
-    expect(h.repo.commits.size).toBe(11);
-    expect(waitCalls).toHaveLength(9);
+    // 1 initial commit + 25 bulk commits
+    expect(h.repo.commits.size).toBe(26);
+    expect(waitCalls).toHaveLength(24);
     expect(h.repo.files.get('problem-0/Solution.py')).toBe('print(0)\n');
     expect(h.repo.files.get('problem-249/Solution.py')).toBe('print(249)\n');
     expect(h.notifications.getShown().map((n) => n.id)).toEqual([BULK_IMPORT_NOTIFICATION_ID]);
@@ -199,8 +330,8 @@ describe('bulk import integration', () => {
     const partial = await exec1.run({ batchSize: 25, maxBatches: 2 });
 
     expect(partial.state).toBe('running');
-    expect(partial.cursor).toBe(50);
-    expect(partial.done).toBe(50);
+    expect(partial.cursor).toBe(20);
+    expect(partial.done).toBe(20);
     expect(h.repo.commits.size).toBe(3); // 1 init + 2 batches
 
     // Fresh executor simulating background restart
@@ -210,7 +341,7 @@ describe('bulk import integration', () => {
     expect(resumed.state).toBe('completed');
     expect(resumed.cursor).toBe(100);
     expect(resumed.done).toBe(100);
-    expect(h.repo.commits.size).toBe(5); // 1 init + 4 total batches (zero duplicates)
+    expect(h.repo.commits.size).toBe(11); // 1 init + 10 total batches (zero duplicates)
   });
 
   it('keeps the saved cursor when the user pauses between batches and resumes the remaining work', async () => {
@@ -319,6 +450,9 @@ describe('bulk import integration', () => {
     );
 
     // Start opens confirmation dialog
+    const check = root.findById('import-page-check')!;
+    check.checked = true;
+    check.dispatchEvent('change');
     root.findById('import-start-btn')?.click();
     expect(root.findById('import-confirm-dialog')).not.toBeNull();
     root.findById('import-confirm-dialog-confirm')?.click();

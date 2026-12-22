@@ -149,6 +149,9 @@ export function recordSyncedSolve(
       ...record.solves,
       [solveKey]: {
         ...input.solve,
+        imported:
+          record.solves[solveKey]?.imported ??
+          (record.solves[solveKey] ? false : input.solve.imported),
         difficulty: input.solve.difficulty ?? record.solves[solveKey]?.difficulty,
       },
     },

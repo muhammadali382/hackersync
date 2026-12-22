@@ -205,7 +205,9 @@ export function createHackerRankClient(options: HackerRankClientOptions): Hacker
   const baseUrl = options.baseUrl ?? DEFAULT_BASE_URL;
   const csrfTokenProvider = options.csrfTokenProvider;
   const minIntervalMs = options.minIntervalMs ?? 0;
-  const waitFn = options.wait ?? (async (_ms: number) => Promise.resolve());
+  // Only spaces requests in the current HTTP operation. Queue retries use Firefox alarms.
+  const waitFn =
+    options.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 
   let tailChain: Promise<unknown> = Promise.resolve();
   let lastRequestAtMs = -Infinity;

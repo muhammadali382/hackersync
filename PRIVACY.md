@@ -21,7 +21,7 @@ Firefox's installation disclosure covers authentication information and website 
 
 ## What stays in the Firefox profile
 
-Extension local storage holds GitHub authorization and account details, settings, repository selection, pending jobs, import progress, hashes and folder mappings, recent history (up to 200 events) and redacted diagnostics. The queue tracks submission identifiers. HackerSync fetches code for processing and does not maintain a local archive of solutions. Firefox profile users with sufficient access may be able to inspect local storage. The extension does not use Firefox Sync for these records.
+Extension local storage holds GitHub authorization and account details, settings, repository selection, pending jobs, scan results, selected submission IDs, import progress, up to 200 recent import records (problem titles, languages, timestamps, repository and commit details), hashes and folder mappings, recent history (up to 200 events) and redacted diagnostics. The queue tracks submission identifiers. HackerSync fetches code for processing and does not maintain a local archive of solutions. Firefox profile users with sufficient access may be able to inspect local storage. The extension does not use Firefox Sync for these records.
 
 Badges, notifications and page feedback can reveal activity on a shared screen. Diagnostics can contain operational details. Review anything you copy before sharing it with support.
 
@@ -29,7 +29,7 @@ Badges, notifications and page feedback can reveal activity on a shared screen. 
 
 - Keep the assessment guard enabled. Its default behavior skips submissions it cannot verify as practice. Check that you have permission to share both code and statements.
 - New repositories default to private. A public destination exposes commits to anyone. The automatic statement setting uses the saved repository visibility. Reselect the destination after changing visibility on GitHub. Select **Never** to exclude statements from future generated READMEs.
-- Pause automatic sync or cancel an import to stop future work. A batch already in progress can finish. Unlinking a repository leaves the GitHub account connected. Signing out removes local authorization but can leave preferences and history.
+- Clear recent imports independently of duplicate protection. Pause automatic sync or cancel an import to stop future work. A batch already in progress can finish. Unlinking a repository leaves the GitHub account connected. Signing out removes local authorization but can leave preferences and history.
 - Use **Settings → Diagnostics & data → Reset local data** to clear extension storage. Revoke the OAuth grant separately on GitHub. Local resets, uninstalling and changes to settings do not delete GitHub commits or HackerRank submissions.
 
 Use [private reporting](SECURITY.md) for a suspected disclosure or **Settings → About → Project & contact → Email** for privacy questions. Please omit personal data and credentials.

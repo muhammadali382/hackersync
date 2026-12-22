@@ -98,6 +98,43 @@ export function createRouter(
   }
 
   let importInFlight = false;
+  const wake = 'hackersync:import-next';
+  async function resumeImport() {
+    if (!deps.bulkImport || importInFlight) return;
+    const state = await deps.bulkImport.getState();
+    if (importInFlight) return;
+    if (state.state === 'scanning' && state.retryAt) {
+      if (state.retryAt > clock.now()) await alarms.create(wake, { when: state.retryAt });
+      else await runImport((e) => e.scan());
+      return;
+    }
+    if (state.state !== 'running' || state.started === undefined) return;
+    if (state.retryAt && state.retryAt > clock.now()) {
+      await alarms.create(wake, { when: state.retryAt });
+      return;
+    }
+    await runImport(async (executor) => {
+      const latest = await executor.getState();
+      return latest.state === 'running' && latest.started === state.started
+        ? executor.run({ automatic: true, maxBatches: 1 })
+        : latest;
+    });
+  }
+  if (deps.bulkImport) {
+    alarms.onAlarm((a) => {
+      if (a.name === wake) void resumeImport();
+    });
+    void deps.bulkImport.getState().then(async (state) => {
+      if (
+        ((state.state === 'running' && state.started !== undefined) ||
+          (state.state === 'scanning' && state.retryAt)) &&
+        !(await alarms.get(wake))
+      )
+        await alarms.create(wake, { when: Math.max(clock.now() + 1500, state.retryAt ?? 0) });
+      if (state.state === 'scanning' && !state.retryAt && !importInFlight)
+        await runImport((e) => e.scan());
+    });
+  }
 
   async function runImport(
     action: (executor: BulkImportExecutor) => Promise<BulkImportState>
@@ -110,7 +147,11 @@ export function createRouter(
       );
     importInFlight = true;
     try {
-      return responseOk(await action(deps.bulkImport));
+      const state = await action(deps.bulkImport);
+      if (state.state === 'running' || (state.state === 'scanning' && state.retryAt)) {
+        await alarms.create(wake, { when: Math.max(clock.now() + 1800, state.retryAt ?? 0) });
+      }
+      return responseOk(state);
     } finally {
       importInFlight = false;
     }
@@ -345,7 +386,7 @@ export function createRouter(
             ErrorCode.VALIDATION_FAILED,
             'Wait for the current import operation to finish before disconnecting.'
           );
-        await storage.remove([IMPORT_STORAGE_KEY]);
+        await storage.remove([IMPORT_STORAGE_KEY, 'importHistory', 'importSelection']);
         await logout({ storage, alarms, clock, fetch: deps.fetch });
         const data: SimpleOkResponseData = { ok: true };
         return responseOk(data);
@@ -515,7 +556,13 @@ export function createRouter(
         return runImport((executor) => executor.scan());
 
       case 'IMPORT_START':
-        return runImport((executor) => executor.run());
+        return runImport(async (executor) => {
+          const state = await executor.getState();
+          if (state.state === 'ready' && (!req.payload.ids || req.payload.scanId !== state.scanId))
+            return state;
+          if (!['ready', 'paused', 'error'].includes(state.state)) return state;
+          return executor.run({ ...req.payload, automatic: true, maxBatches: 1 });
+        });
 
       case 'IMPORT_PAUSE': {
         if (!deps.bulkImport) {

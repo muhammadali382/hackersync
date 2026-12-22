@@ -343,3 +343,74 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.hs-import-panel {
+  min-width: 0;
+}
+.hs-import-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  gap: 8px;
+}
+.hs-import-filters > * {
+  min-width: 0;
+  width: 100%;
+}
+.hs-import-toolbar {
+  flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  background: var(--hs-surface);
+  padding: 6px 0;
+  z-index: 2;
+}
+.hs-import-toolbar span {
+  margin-left: auto;
+}
+.hs-import-scroll {
+  overflow: auto;
+  max-height: 390px;
+  border: 1px solid var(--hs-border);
+  border-radius: 10px;
+}
+.hs-import-table {
+  border-spacing: 0;
+  width: 100%;
+  font-size: 13px;
+  text-align: left;
+}
+.hs-import-table th {
+  position: sticky;
+  top: 0;
+  background: var(--hs-bg);
+}
+.hs-import-table td,
+.hs-import-table th {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--hs-border);
+}
+.hs-import-table tr:has(input:checked) {
+  background: var(--hs-bg);
+}
+.hs-import-table input {
+  accent-color: var(--hs-primary);
+  width: 16px;
+  height: 16px;
+}
+.hs-import-table small,
+.hs-import-table label {
+  display: block;
+  color: var(--hs-text-muted);
+}
+.hs-level-easy {
+  color: #087454;
+}
+.hs-level-medium {
+  color: #924900;
+}
+.hs-level-hard {
+  color: #ad2538;
+}
+.hs-import-table td[class^='hs-level'] {
+  text-transform: capitalize;
+}

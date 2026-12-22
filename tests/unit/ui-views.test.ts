@@ -602,17 +602,9 @@ describe('UI Views & Shadow DOM Toast', () => {
     expect(root.findById('options-template-preview')?.textContent).toBe('Add two-sum');
     expect(root.findById('options-template-update-preview')?.textContent).toBe('Update two-sum');
 
-    const nameDirInput = root.findById('options-namedir')!;
-    nameDirInput.value = '../bad';
+    expect(root.findById('options-namedir')).toBeNull();
     submitCurrent();
     await flushAsync();
-    expect(root.findById('options-notice')?.textContent).toContain('two lowercase folder segments');
-
-    const validFolderInput = root.findById('options-namedir')!;
-    validFolderInput.value = 'practice/arrays';
-    submitCurrent();
-    await flushAsync();
-    expect(settings.nameDir).toBe('practice/arrays');
     expect(settings.commitTemplate).toBe('{action} {slug}');
 
     root.findById('options-nav-behavior')?.click();

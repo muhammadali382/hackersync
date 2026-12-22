@@ -191,7 +191,20 @@ export const ImportScanRequestSchema = BaseEnvelopeSchema.extend({
 
 export const ImportStartRequestSchema = BaseEnvelopeSchema.extend({
   type: z.literal('IMPORT_START'),
-  payload: z.object({}).strict(),
+  payload: z
+    .object({
+      ids: z.array(z.number().int().positive()).min(1).optional(),
+      mode: z.enum(['single', 'bulk', 'sequential']).optional(),
+      message: z
+        .string()
+        .trim()
+        .min(1)
+        .max(72)
+        .regex(/^[^\r\n]+$/)
+        .optional(),
+      scanId: z.number().optional(),
+    })
+    .strict(),
 }).strict();
 
 export const ImportPauseRequestSchema = BaseEnvelopeSchema.extend({

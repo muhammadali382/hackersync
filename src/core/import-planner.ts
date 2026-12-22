@@ -2,18 +2,19 @@
  * src/core/import-planner.ts
  *
  * Pure Bulk Import planner.
- * Deduplicates against SyncRecord, validates paths & slug collisions, and chunks into <= 25 problem batches.
+ * Deduplicates against SyncRecord, validates paths & slug collisions, and chunks into <= 10 problem batches.
  */
 
 import type { NormalizedSubmissionSummary, SyncRecord } from '../shared/domain.js';
 import { ErrorCode } from '../shared/errors.js';
 import { buildPaths, detectSlugCollision } from './pathing.js';
 
-export const MAX_IMPORT_BATCH_SIZE = 25;
+export const MAX_IMPORT_BATCH_SIZE = 10;
 
 export interface PlannedImportItem {
   readonly submissionId: number;
   readonly contestSlug: string;
+  readonly difficulty?: import('../shared/domain.js').Difficulty | undefined;
   readonly rawSlug: string;
   readonly folder: string;
   readonly solutionPath: string;
@@ -35,6 +36,7 @@ export interface RejectedImportItem {
 }
 
 export interface BulkImportPlan {
+  readonly syncedItems: PlannedImportItem[];
   readonly toImport: PlannedImportItem[];
   readonly batches: PlannedImportItem[][];
   readonly alreadySyncedCount: number;
@@ -61,6 +63,14 @@ export function planBulkImport(input: {
   const slugFoldersCopy: Record<string, string> = { ...input.synced.slugFolders };
 
   const toImport: PlannedImportItem[] = [];
+  const syncedItems: PlannedImportItem[] = [];
+  const paths = new Map(Object.values(input.synced.solves).map((s) => [s.path, s]));
+  const dirs = new Map(
+    Object.values(input.synced.solves).map((s) => [
+      s.path.split('/').at(-2),
+      s.path.split('/').slice(0, -2).join('/'),
+    ])
+  );
   const rejected: RejectedImportItem[] = [];
   let alreadySyncedCount = 0;
 
@@ -76,7 +86,7 @@ export function planBulkImport(input: {
         ? slugFoldersCopy[cand.slug]
         : undefined,
       langId: cand.languageId,
-      nameDir: input.nameDir ?? '',
+      nameDir: dirs.get(slugFoldersCopy[cand.slug]) ?? input.nameDir ?? '',
     });
     if (!pathsRes.ok) {
       rejected.push({
@@ -103,14 +113,14 @@ export function planBulkImport(input: {
       continue;
     }
 
-    const solveKey = `${pathsRes.value.folder}::${cand.languageId}`;
-    if (input.synced.solves[solveKey] !== undefined) {
-      alreadySyncedCount += 1;
-      continue;
-    }
+    const previous = paths.get(pathsRes.value.solutionPath);
+    const synced =
+      previous &&
+      (previous.submittedAtMs === undefined || previous.submittedAtMs >= cand.submittedAtMs);
+    if (synced) alreadySyncedCount++;
 
     slugFoldersCopy[cand.slug] = pathsRes.value.folder;
-    toImport.push({
+    (synced ? syncedItems : toImport).push({
       submissionId: cand.submissionId,
       contestSlug: cand.contestSlug ?? 'master',
       rawSlug: cand.slug,
@@ -128,6 +138,7 @@ export function planBulkImport(input: {
   const batches = chunkImportItems(toImport, input.batchSize ?? MAX_IMPORT_BATCH_SIZE);
   return {
     toImport,
+    syncedItems,
     batches,
     alreadySyncedCount,
     rejected,
