@@ -31,7 +31,7 @@ New automatic syncs use the problem title to create a folder at the repository r
 
 ### 1. Build and load the extension
 
-Use Git, Node.js 22 with npm, and desktop Firefox. Run these commands in a terminal.
+Use Git, Node.js 22 with npm, and desktop Firefox 140 or later. Run these commands in a terminal.
 
 ```sh
 git clone https://github.com/muhammadali382/hackersync.git
@@ -80,6 +80,8 @@ Open the gear in the popup to access Settings.
 The default commit template is `{action}: {title} [{language}]`. For example, a new Python 3 solution can produce `Add: Simple Array Sum [Python 3]`. Use `{slug}` to include the HackerRank problem identifier.
 
 ## Privacy and permissions
+
+Firefox asks for consent to transmit authentication information and website content during installation. HackerSync uses GitHub device authorization and your existing HackerRank session. It sends credentials only to the service they belong to.
 
 HackerSync reads submission details, source code, and problem information using your signed-in HackerRank session. It sends solution files, generated documentation, and commit metadata to GitHub. There is no analytics or telemetry service.
 

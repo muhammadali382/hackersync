@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 
-export const ALLOWED_WARNING_CODES = new Set(['MISSING_DATA_COLLECTION_PERMISSIONS']);
+export const ALLOWED_WARNING_CODES = new Set();
 
 export function verifyExtWarnings(distDir = resolve(process.cwd(), 'dist')) {
   const webExtBin = resolve(process.cwd(), 'node_modules', '.bin', 'web-ext');

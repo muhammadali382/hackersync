@@ -22,6 +22,15 @@ describe('Manifest Invariants (MV2)', () => {
     expect(manifest.icons[96]).toBe('brand/hackersync-96.png');
   });
 
+  it('declares the data sent to GitHub and requires desktop Firefox with built-in consent', () => {
+    const gecko = manifest.browser_specific_settings.gecko;
+    expect(manifest.browser_specific_settings.gecko_android.strict_min_version).toBe('142.0');
+    expect(gecko.strict_min_version).toBe('140.0');
+    expect(gecko.data_collection_permissions).toEqual({
+      required: ['authenticationInfo', 'websiteContent'],
+    });
+  });
+
   it('matches the exact allowed permissions list', () => {
     const expectedPermissions = [
       'storage',

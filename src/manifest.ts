@@ -4,9 +4,11 @@ export interface WebExtensionManifestV2 {
   version: string;
   description: string;
   browser_specific_settings: {
+    gecko_android: { strict_min_version: string };
     gecko: {
       id: string;
-      strict_min_version?: string;
+      strict_min_version: string;
+      data_collection_permissions: { required: string[] };
     };
   };
   permissions: string[];
@@ -40,15 +42,19 @@ export interface ManifestOptions {
  * Pure generator returning the MV2 manifest configuration for HackerSync per PLAN §9.
  */
 export function generateManifest(options: ManifestOptions = {}): WebExtensionManifestV2 {
-  // TODO: data_collection_permissions: do NOT guess; verify against current AMO / MDN documentation before release (P8-T1).
   return {
     manifest_version: 2,
     name: options.isDev ? 'HackerSync (DEV)' : 'HackerSync',
     version: '0.1.0',
     description: 'Sync accepted HackerRank solutions directly to your GitHub repository.',
     browser_specific_settings: {
+      gecko_android: { strict_min_version: '142.0' },
       gecko: {
         id: 'hackersync@muhammadali.dev',
+        strict_min_version: '140.0',
+        data_collection_permissions: {
+          required: ['authenticationInfo', 'websiteContent'],
+        },
       },
     },
     permissions: [

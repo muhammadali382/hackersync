@@ -21,7 +21,7 @@ describe('scripts/check-ext-warnings.mjs', () => {
   });
 
   it('defines the allowed web-ext warning codes', () => {
-    expect(ALLOWED_WARNING_CODES).toEqual(new Set(['MISSING_DATA_COLLECTION_PERMISSIONS']));
+    expect(ALLOWED_WARNING_CODES).toEqual(new Set());
   });
 
   it('verifies that current dist/ contains only allowed warning codes and 0 errors', () => {
