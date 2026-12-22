@@ -9,6 +9,7 @@ import '../shared/zod-config.ts';
 import { z } from 'zod';
 import type { GitHubClient } from '../adapters/github/api.js';
 import {
+  ownedFoldersInDirectory,
   readSyncRecord,
   recordSyncedSolve,
   writeSyncRecord,
@@ -411,7 +412,7 @@ export function createBulkImportExecutor(deps: BulkImportDeps): BulkImportExecut
 
         if (preparedFiles.length > 0) {
           const currentSynced = await readSyncRecord(deps.storage);
-          const ownedFolders = new Set(Object.values(currentSynced.slugFolders));
+          const ownedFolders = ownedFoldersInDirectory(currentSynced, settings.nameDir);
           const commitRes = await ghClients.committer.commit({
             owner: settings.repo.owner,
             repo: settings.repo.name,
@@ -563,7 +564,7 @@ export function createBulkImportExecutor(deps: BulkImportDeps): BulkImportExecut
         files: prep.files,
         message: `Add: ${item.title} [${item.languageLabel}]`,
         nameDir: settings.nameDir,
-        ownedFolders: new Set(Object.values(currentSynced.slugFolders)),
+        ownedFolders: ownedFoldersInDirectory(currentSynced, settings.nameDir),
       });
 
       if (!commitRes.ok) {

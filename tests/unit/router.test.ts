@@ -183,6 +183,17 @@ describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
       expect(stored.settings?.paused).toBe(true);
     });
 
+    it('preserves automatic sync mappings when the import prefix changes', async () => {
+      const synced = { solves: {}, slugFolders: { problem: 'old-title' } };
+      await storage.set({ synced });
+      const update = (nameDir: string) =>
+        router({ v: 1, id: 'move', type: 'UPDATE_SETTINGS', payload: { nameDir } });
+      expect((await update('')).ok).toBe(true);
+      expect((await storage.get(['synced'])).synced).toEqual(synced);
+      expect((await update('practice')).ok).toBe(true);
+      expect((await storage.get(['synced'])).synced).toEqual(synced);
+    });
+
     it('rejects invalid settings and returns INVALID_PAYLOAD without changing storage', async () => {
       const response = await router({
         v: 1,
@@ -480,6 +491,19 @@ describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
         });
         expect(mismatch.ok).toBe(false);
         expect(mismatch.error.code).toBe(ErrorCode.VALIDATION_FAILED);
+
+        const before = await storage.get(['settings', 'synced']);
+        const implicit = await router({
+          v: 1,
+          id: 'select-without-visibility',
+          type: 'SELECT_REPO',
+          payload: { owner: 'octocat', name: 'hackersync-solutions' },
+        });
+        expect(implicit.ok).toBe(isPrivate);
+        if (!isPrivate) {
+          expect(implicit.error.code).toBe(ErrorCode.VALIDATION_FAILED);
+          expect(await storage.get(['settings', 'synced'])).toEqual(before);
+        }
 
         // 3. Select repo
         const selectRes = await router({

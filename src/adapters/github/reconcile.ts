@@ -8,7 +8,7 @@
  */
 
 import '../../shared/zod-config.ts';
-import { OWNERSHIP_MARKER } from '../../core/pathing.js';
+import { assertAllowedPath, OWNERSHIP_MARKER } from '../../core/pathing.js';
 import { readProblemLink, type ReadmeSolutionEntry } from '../../core/readme.js';
 import { SyncRecordSchema, type SolveRecord, type SyncRecord } from '../../shared/domain.js';
 import { ErrorCode } from '../../shared/errors.js';
@@ -77,6 +77,27 @@ function decodeBase64(base64: string): string {
  */
 export function buildSolveKey(folder: string, languageId: string): string {
   return `${folder}::${languageId}`;
+}
+
+// Slug mappings survive import prefix changes. Only a recorded solution in the
+// exact destination directory can establish ownership without a remote marker.
+export function ownedFoldersInDirectory(record: SyncRecord, nameDir: string): Set<string> {
+  const mapped = new Set(Object.values(record.slugFolders));
+  const owned = new Set<string>();
+  for (const [key, solve] of Object.entries(record.solves)) {
+    const parts = solve.path.split('/');
+    const folder = parts.at(-2);
+    if (
+      folder &&
+      mapped.has(folder) &&
+      key.startsWith(`${folder}::`) &&
+      parts.at(-1)?.startsWith('Solution.') &&
+      assertAllowedPath(solve.path, nameDir).ok
+    ) {
+      owned.add(folder);
+    }
+  }
+  return owned;
 }
 
 /**

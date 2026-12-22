@@ -14,6 +14,7 @@ import {
   computeGitBlobShaHex,
   hasMatchingLocalSolve,
   inspectRemoteProblemFolder,
+  ownedFoldersInDirectory,
   readSyncRecord,
   recordSyncedSolve,
   writeSyncRecord,
@@ -447,7 +448,7 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
       ctx.readmePath = pathsRes.value.readmePath;
       ctx.nameDir = pathOptions.nameDir;
 
-      ctx.ownedFolders = new Set(Object.values(syncRecord.slugFolders));
+      ctx.ownedFolders = ownedFoldersInDirectory(syncRecord, pathOptions.nameDir);
 
       const collision = detectSlugCollision(
         normalized.slug,

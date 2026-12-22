@@ -435,10 +435,10 @@ export function createRouter(
         if (!verifyRes.value.canPush) {
           return responseErr(ErrorCode.REPO_MISSING, 'User lacks push access to repository');
         }
-        if (expectedPrivate !== undefined && expectedPrivate !== verifyRes.value.private) {
+        if ((expectedPrivate ?? true) !== verifyRes.value.private) {
           return responseErr(
             ErrorCode.VALIDATION_FAILED,
-            'Repository visibility changed. Refresh the list and confirm the repository again.'
+            'Refresh the list and confirm the repository visibility before selecting it.'
           );
         }
         const repoSetting = {

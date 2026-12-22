@@ -7,6 +7,7 @@ import {
   computeGitBlobShaHex,
   hasMatchingLocalSolve,
   inspectRemoteProblemFolder,
+  ownedFoldersInDirectory,
   readSyncRecord,
   recordSyncedSolve,
   writeSyncRecord,
@@ -41,6 +42,20 @@ describe('dedupe index and remote blob-SHA reconciliation', () => {
     const reloaded = await readSyncRecord(storage);
     expect(hasMatchingLocalSolve(reloaded, key, 'hash-1')).toBe(true);
     expect(hasMatchingLocalSolve(reloaded, key, 'hash-2')).toBe(false);
+    expect(ownedFoldersInDirectory(reloaded, '')).toEqual(new Set(['two-sum']));
+    expect(ownedFoldersInDirectory(reloaded, 'practice')).toEqual(new Set());
+    const nested = {
+      ...reloaded,
+      solves: { [key]: { ...reloaded.solves[key]!, path: 'practice/easy/two-sum/Solution.py' } },
+    };
+    expect(ownedFoldersInDirectory(nested, 'practice/easy')).toEqual(new Set(['two-sum']));
+    expect(ownedFoldersInDirectory(nested, 'practice')).toEqual(new Set());
+    expect(ownedFoldersInDirectory(nested, '')).toEqual(new Set());
+    const invalid = {
+      ...reloaded,
+      solves: { [key]: { ...reloaded.solves[key]!, path: 'two-sum/README.md' } },
+    };
+    expect(ownedFoldersInDirectory(invalid, '')).toEqual(new Set());
     expect(reloaded.slugFolders['two-sum']).toBe('two-sum');
   });
 
