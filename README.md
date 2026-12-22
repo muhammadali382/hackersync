@@ -1,58 +1,140 @@
+<p align="center">
+  <img src="public/brand/hackersync-96.png" width="80" height="80" alt="">
+</p>
+
 # HackerSync
 
-**HackerSync** is a Firefox WebExtension (Manifest V2) that automatically syncs your accepted HackerRank practice solutions (`Solution.<ext>` + deterministic `README.md`) to a GitHub repository.
+Save accepted HackerRank practice solutions to GitHub from Firefox. HackerSync organizes code by problem, generates a README for each problem, and lets you import earlier submissions. It runs in your browser without a HackerSync server.
 
-> **Disclaimer:** HackerSync is an **unofficial** extension and is not affiliated with, endorsed by, or sponsored by HackerRank or GitHub. It reads your active HackerRank session strictly read-only using non-public endpoints and pushes code only to the GitHub repository you explicitly choose.
+**Development preview.** You can build and load the extension locally. Live account testing, signed-build checks, and release review are still pending. Start with a private test repository.
 
-## Current Status
+HackerSync is an independent, unofficial project. It is not affiliated with or endorsed by HackerRank or GitHub. It uses non-public HackerRank endpoints that may change without notice.
 
-- **Phase 0 (Discovery & Spikes):** Done (`docs/hackerrank-api-notes.md`, `docs/adr/0001`–`0004`)
-- **Phase 1 (Scaffold & Tooling):** Implementation done (manual Firefox smoke pending)
-- **Phase 2 (GitHub Integration):** Implementation done (manual Firefox smoke pending)
-- **Phase 3 (HackerRank Adapter):** Implementation done (manual Firefox smoke pending)
-- **Phase 4 (Sync Pipeline):** Implementation done (manual Firefox smoke pending)
-- **Phase 5 (UI — Zero-dep TS + CSS per D33):** Implementation done (manual Firefox visual QA pending)
-- **Phase 6 (Bulk Import):** Implementation done (manual Firefox smoke pending)
-- **Phase 7 (Hardening):** Automated hardening (`P7-T1`–`T3`, `T5`–`T7`, `T9`) done; e2e & manual Firefox pass pending
-- **Phase 8 (Release):** Upcoming
+[Quick start](#quick-start) · [History import](#import-earlier-solutions) · [Privacy](#privacy-and-permissions) · [Troubleshooting](#troubleshooting) · [Contributing](#contributing)
 
-See [docs/TRACKER.md](docs/TRACKER.md) for detailed task status, decisions, and gate checklists.
+## What lands in your repository
 
-## Architecture
+Suppose you solve **Simple Array Sum** in Python, then solve it again in C++. With README generation enabled, the problem folder can look like this.
 
-Strict layer isolation enforced by ESLint (`eslint.config.js`) and tested in `tests/unit/import-boundaries.test.ts`:
-
-- `src/shared/` — Leaf layer: Zod message contracts, error taxonomy (`ErrorCode`), domain schemas (`Job`, `Settings`, `SyncRecord`), port interfaces, redacting logger.
-- `src/core/` — Pure TypeScript (zero browser/network imports): slug normalization & path allowlist (`pathing.ts`), language mapping (`languages.ts`), code normalizer & SHA-256 (`hash.ts`), pure HTML allowlist sanitizer & README renderer (`readme.ts`), job state machine (`jobs.ts`), retry backoff (`retry.ts`).
-- `src/adapters/` — HackerRank read-only cookie client, Zod schemas, `webRequest`/`StreamFilter` detector, assessment guard; GitHub Device Flow OAuth, rate-limit-aware REST client, atomic Git Data committer, and remote folder/blob-SHA reconciliation.
-- `src/platform/` — Thin `browser.*` WebExtension wrappers (`storage.local` only, `alarms`, `notifications`, `messaging`, `badge`, `webRequest`).
-- `src/background/` — Resumable persist-before-side-effect orchestrator, alarm scheduler, auth flow, IPC router, history log, feedback.
-- `src/ui/` & `src/content/` — Accessible zero-dependency TypeScript + CSS UI (`popup`, `onboarding`, `options`) and passive Shadow DOM in-page toast.
-
-## Extension settings
-
-Click the HackerSync logo or name in the popup to open the dashboard. The gear opens Settings.
-
-Use **Account & repository** to change the sync destination. **Output & templates** previews the commit message for a new or updated solution. The template supports `{action}`, `{title}`, `{language}`, and `{slug}`. **Sync behavior** controls auto-sync and filtering.
-
-New automatic syncs use a folder based on the problem title at the repository root. Existing challenges keep their saved folder when a title changes. The **Import folder prefix** applies to bulk imports. Changing it preserves the sync history and does not move files on GitHub.
-
-**Import history** scans accepted practice submissions and shows the destination before you start. **Theme** previews the four light palettes and saves your selection across the extension. Lilac Link is the default.
-
-## Privacy & Data Safety
-
-- **Private by default:** New repositories default to private; selecting or creating a public repo requires explicit confirmation.
-- **Assessment guard (fail closed):** Syncs only verified practice submissions (`contest_slug === 'master'`, non-company, non-custom).
-- **Statement gating:** Problem statements are included in `README.md` only on private repos by default (`includeStatement`: `'auto' | 'always' | 'never'`).
-- **Path allowlist & ownership:** Only writes `<folder>/Solution.<ext>` and `<folder>/README.md` (with optional `nameDir` prefix) and requires a recorded solution in that exact folder or a remote README beginning with `<!-- generated by HackerSync -->`.
-- **Zero telemetry:** No analytics or third-party servers.
-
-## Development & Verification
-
-```bash
-npm ci --ignore-scripts
-npm run verify      # Checks committed HEAD only via git archive + typecheck, lint, format, test, build, ext:lint, lockfile age, security & audit
-npm run build       # Builds production dist/
-npm run build:dev   # Builds dev dist/ with Options smoke harness
-npm run ext:run     # Launches Firefox with dist/ via web-ext
+```text
+simple-array-sum/
+├── README.md
+├── Solution.cpp
+└── Solution.py
 ```
+
+The README links to the problem and lists the solutions. A new accepted solution using the same file extension updates that file. Git history keeps the previous version. For example, Python and PyPy both use `Solution.py`. See the [language mapping](src/core/languages.ts) for other extensions.
+
+New automatic syncs use the problem title to create a folder at the repository root. HackerSync remembers the folder for later submissions, even if the problem title changes. It skips identical content and checks for folder conflicts before writing.
+
+## Quick start
+
+### 1. Build and load the extension
+
+Use Git, Node.js 22 with npm, and desktop Firefox. Run these commands in a terminal.
+
+```sh
+git clone https://github.com/muhammadali382/hackersync.git
+cd hackersync
+npm ci --ignore-scripts
+npm run build
+npm run ext:run
+```
+
+The last command opens Firefox with the extension temporarily installed. Keep the terminal running. Sign in to HackerRank **in that Firefox profile** so the extension can read your practice submissions.
+
+To use an existing Firefox profile instead, stop after the build. Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `dist/manifest.json`. Temporary installations last until Firefox restarts.
+
+### 2. Choose a destination
+
+1. Open HackerSync from the Firefox extensions menu and select **Authenticate with GitHub**.
+2. Select **Copy code**, then **Continue on GitHub**. Enter the code and review the access request. Setup continues when HackerSync verifies your account.
+3. Create a private repository or choose an existing repository you can push to. Check the owner, name, and visibility before confirming. A public repository exposes your solutions to anyone.
+
+The GitHub device flow requests the `repo` OAuth scope. **That permission is broader than the repository you select in HackerSync.** Review the grant before authorizing it. The selected repository is the extension's sync destination.
+
+### 3. Verify your first sync
+
+Submit your own solution to a practice problem and wait for an **Accepted** verdict. Check the popup for sync status, then open the destination branch on GitHub and inspect the problem folder. A wrong answer should produce no commit. Submitting identical accepted code again should produce no duplicate commit.
+
+## Import earlier solutions
+
+Open the dashboard by clicking the HackerSync name or logo in the popup. Go to **Import history** and choose **Scan history**. Review the destination, eligible solutions, and skipped items before choosing **Start import**.
+
+- Imports group up to 25 planned solutions per commit. You can pause, resume, or retry individual failures.
+- To group imported problems under a directory such as `practice/arrays`, set **Import folder prefix** under **Output & templates** before scanning.
+- Changing the prefix preserves sync history. It does not move existing GitHub files or change the root location for new automatic syncs.
+- Cancelling stops further work. Commits already pushed remain in the repository.
+
+## Customize sync
+
+Open the gear in the popup to access Settings.
+
+| Setting              | What you can change                                                                                |
+| -------------------- | -------------------------------------------------------------------------------------------------- |
+| Account & repository | Switch the destination or unlink the repository locally.                                           |
+| Output & templates   | Preview commit messages, configure the import prefix, and control README and statement generation. |
+| Sync behavior        | Pause automatic sync and filter languages. Keep the assessment guard enabled.                      |
+| Theme                | Choose one of four light palettes.                                                                 |
+
+The default commit template is `{action}: {title} [{language}]`. For example, a new Python 3 solution can produce `Add: Simple Array Sum [Python 3]`. Use `{slug}` to include the HackerRank problem identifier.
+
+## Privacy and permissions
+
+HackerSync reads submission details, source code, and problem information using your signed-in HackerRank session. It sends solution files, generated documentation, and commit metadata to GitHub. There is no analytics or telemetry service.
+
+| Firefox access                                      | Purpose                                                                                |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| HackerRank host, `webRequest`, `webRequestBlocking` | Observe submission responses and pass the response through to the page.                |
+| GitHub and GitHub API hosts                         | Authorize your account, check repository access, and create commits.                   |
+| `storage`                                           | Keep the GitHub token, settings, queue, and sync records in the local Firefox profile. |
+| `alarms`, `notifications`                           | Schedule background work and report sync outcomes.                                     |
+
+The assessment guard is enabled by default and skips submissions it cannot verify as practice. Keep it enabled. Only publish code and problem material you have permission to share.
+
+By default, generated READMEs include problem statements only for destinations recorded as private. Before making a repository public, review its files **and commit history**. Changing the statement setting does not remove material already committed. If you change visibility on GitHub, reselect the repository to refresh its saved visibility.
+
+Unlinking a repository leaves its files on GitHub. To withdraw the OAuth grant, revoke HackerSync under **GitHub Settings → Applications → Authorized OAuth Apps**.
+
+## Troubleshooting
+
+| Symptom                                | What to check                                                                                                                                                                     |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No commit after an accepted submission | Check the Firefox profile, HackerRank sign-in, selected repository, auto-sync switch, and language filters. Identical code and excluded submissions are skipped.                  |
+| GitHub asks you to reconnect           | Authenticate again and verify that the account has push access to the destination.                                                                                                |
+| A folder conflict blocks sync          | Inspect the folder and its README. HackerSync checks recorded solution paths and generated README markers. Choose a separate repository if the folder belongs to another project. |
+| A job is waiting to retry              | Restore connectivity or wait for the service rate limit to reset. Check the dashboard before resubmitting.                                                                        |
+| HackerRank data cannot be read         | Sign in again. If the issue persists, report the error code and Firefox version. Never attach raw traffic recordings, tokens, cookies, or private solution code.                  |
+
+## Contributing
+
+HackerSync is a Firefox Manifest V2 extension built with TypeScript, Vite, and Zod. The UI uses DOM APIs and CSS. The background page coordinates the work and can resume it from local storage.
+
+| Code                                                          | Responsibility                                                                   |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| [Background](src/background/)                                 | Submission jobs, authorization, scheduling, import progress, and message routing |
+| [Adapters](src/adapters/)                                     | HackerRank response validation and GitHub repository operations                  |
+| [Core](src/core/)                                             | Path safety, language mapping, README generation, deduplication, and retry rules |
+| [Platform](src/platform/) and [shared contracts](src/shared/) | Firefox API wrappers, validated messages, domain types, and errors               |
+| [UI](src/ui/) and [content](src/content/)                     | Setup, popup, settings, import views, and in-page notifications                  |
+
+### Check a working copy
+
+```sh
+npm run typecheck
+npm run lint
+npm run format
+npm test
+npm run build
+npm run ext:lint
+```
+
+Tests use fixtures and mocks. The private-recording test skips when local recordings are absent. Never commit raw HAR files or real credentials.
+
+Use `npm run build:dev` for the development harness and `npm run ext:build` for a production ZIP in `web-ext-artifacts/`. The ZIP is unsigned. Run `npm run verify` to check a clean archive of **committed HEAD**. It needs registry access and excludes uncommitted edits. Dependency changes must satisfy the project's 14-day publication cutoff.
+
+Read the [architecture plan](docs/PLAN.md), [quality and manual test checklist](docs/QUALITY.md), [HackerRank API notes](docs/hackerrank-api-notes.md), and [implementation tracker](docs/TRACKER.md) before changing behavior. The [Phase 7 checklist](docs/P7-GATE-CHECKLIST.md) lists the remaining hardening work.
+
+## License
+
+HackerSync is available under the [MIT License](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for dependency licenses.
