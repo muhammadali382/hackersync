@@ -14,7 +14,14 @@ export function hackerSyncWordmark(dashboard = false, newTab = false): HTMLEleme
       attrs: dashboard ? { 'aria-label': 'Open HackerSync dashboard' } : undefined,
     },
     el('span', { className: 'hs-wordmark__icon', attrs: { 'aria-hidden': 'true' } }),
-    el('span', {}, 'Hacker', el('span', { className: 'hs-wordmark__accent', text: 'Sync' }))
+    el(
+      'span',
+      {},
+      el('span', { className: 'hs-wordmark__purple', text: 'Hac' }),
+      el('span', { className: 'hs-wordmark__green', text: 'ker' }),
+      el('span', { className: 'hs-wordmark__orange', text: 'Sy' }),
+      el('span', { className: 'hs-wordmark__accent', text: 'nc' })
+    )
   );
 }
 

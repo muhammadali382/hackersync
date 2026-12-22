@@ -40,3 +40,24 @@ npm audit
 ```
 
 Review development advisories separately and update [third-party notices](THIRD_PARTY_NOTICES.md) when needed. Dependabot proposes updates. Its cooldown applies to version updates. Security PRs and transitive packages must still clear the lockfile check. Never merge a failing dependency change automatically.
+
+## Update the extension artwork
+
+Edit `public/brand/hackersync-icon.svg` to change the shared icon shape. The white tile keeps the Firefox toolbar icon visible on dark browser themes. The in-app mark uses the same shape with a transparent background. With ImageMagick installed, run from the repository root:
+
+```sh
+for size in 16 32 48 96; do
+  magick -background none public/brand/hackersync-icon.svg \
+    -resize "${size}x${size}" -strip "public/brand/hackersync-$size.png"
+done
+
+sed '/  <rect /d' public/brand/hackersync-icon.svg |
+  magick -background none svg:- -resize 128x128 -strip public/brand/hackersync-mark.png
+
+npm run build
+npm run ext:lint
+```
+
+Keep the background tile as a single `<rect>` line so the transparent export can remove it. Update the artwork in `docs/hackersync.svg` if the README should match. The in-app lettering lives in `src/ui/components/identity.ts` and its colors live in `src/ui/styles/brand.css`.
+
+In Firefox, open `about:debugging#/runtime/this-firefox` and click **Reload** beside HackerSync. If it is absent, click **Load Temporary Add-on** and select `dist/manifest.json`. Check the toolbar and reopen the popup and dashboard to see the updated artwork.

@@ -31,12 +31,23 @@ a.hs-wordmark:hover .hs-wordmark__accent {
   width: 42px;
   height: 42px;
   flex: 0 0 auto;
-  background: var(--hs-primary);
-  mask: center / contain no-repeat url('/brand/hackersync-mark.png');
+  background: center / contain no-repeat url('/brand/hackersync-mark.png');
+}
+
+.hs-wordmark__purple {
+  color: #6040d8;
+}
+
+.hs-wordmark__green {
+  color: #08756b;
+}
+
+.hs-wordmark__orange {
+  color: #a84028;
 }
 
 .hs-wordmark__accent {
-  color: var(--hs-primary);
+  color: #254cc8;
 }
 
 .hs-flow {
@@ -275,8 +286,7 @@ a.hs-wordmark:hover .hs-wordmark__accent {
 
 @media (forced-colors: active) {
   .hs-settings-icon,
-  .hs-wordmark__icon,
-  .hs-project-icon {
+  .hs-wordmark__icon {
     forced-color-adjust: none;
     background: LinkText;
   }
@@ -348,19 +358,30 @@ a.hs-wordmark:hover .hs-wordmark__accent {
 }
 
 .hs-project-icon--github {
+  color: #1f2328;
   --hs-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.86c-2.78.6-3.37-1.18-3.37-1.18-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.64-1.34-2.22-.25-4.56-1.11-4.56-4.95 0-1.09.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.03a9.6 9.6 0 0 1 5 0c1.91-1.3 2.75-1.03 2.75-1.03.55 1.37.2 2.39.1 2.64.64.7 1.03 1.6 1.03 2.69 0 3.85-2.34 4.7-4.57 4.95.36.31.68.92.68 1.85v2.75c0 .26.18.57.69.48A10 10 0 0 0 12 2z'/%3E%3C/svg%3E");
 }
 
 .hs-project-icon--linkedin {
+  color: #0a66c2;
   --hs-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20.45 2H3.55A1.55 1.55 0 0 0 2 3.56v16.88A1.55 1.55 0 0 0 3.55 22h16.9A1.55 1.55 0 0 0 22 20.44V3.56A1.55 1.55 0 0 0 20.45 2zM8 19H5V9.4h3zM6.5 8.1a1.73 1.73 0 1 1 0-3.46 1.73 1.73 0 0 1 0 3.46zM19 19h-3v-4.7c0-1.12-.02-2.56-1.56-2.56-1.56 0-1.8 1.22-1.8 2.48V19h-3V9.4h2.88v1.31h.04a3.15 3.15 0 0 1 2.84-1.56c3.04 0 3.6 2 3.6 4.6z'/%3E%3C/svg%3E");
 }
 
 .hs-project-icon--email {
+  color: #c43a2f;
   --hs-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Cpath d='m4 7 8 6 8-6'/%3E%3C/svg%3E");
 }
 
 .hs-project-icon--issue {
-  --hs-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5m0 4h.01'/%3E%3C/svg%3E");
+  color: #1a7f37;
+  --hs-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Ccircle cx='12' cy='12' r='3' fill='black' stroke='none'/%3E%3C/svg%3E");
+}
+
+@media (forced-colors: active) {
+  .hs-project-icon {
+    forced-color-adjust: none;
+    color: LinkText;
+  }
 }
 
 .hs-setup-progress {

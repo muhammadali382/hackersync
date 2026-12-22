@@ -54,6 +54,38 @@ async function scenario(endpoint) {
     throw new Error(id);
   }
   try {
+    frame.width = '1100';
+    frame.src = 'options.html#about';
+    await wait('options-nav-about');
+    const about = frame.contentDocument;
+    const colors = {
+      github: 'rgb(31, 35, 40)',
+      linkedin: 'rgb(10, 102, 194)',
+      email: 'rgb(196, 58, 47)',
+      issue: 'rgb(26, 127, 55)',
+    };
+    for (const theme of ['lilac', 'mint', 'apricot', 'cobalt']) {
+      about.documentElement.setAttribute('data-theme', theme);
+      for (const [icon, expected] of Object.entries(colors)) {
+        const mark = about.querySelector('.hs-project-icon--' + icon);
+        if (!mark || frame.contentWindow.getComputedStyle(mark).backgroundColor !== expected)
+          throw new Error(theme + ' ' + icon + ' icon');
+      }
+    }
+    await report('contact-colors');
+    const grid = about.querySelector('.hs-project-links--detailed');
+    for (const [width, columns] of [
+      [1100, 2],
+      [380, 1],
+    ]) {
+      frame.width = String(width);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const tracks = frame.contentWindow.getComputedStyle(grid).gridTemplateColumns;
+      if (tracks.split(' ').length !== columns || grid.scrollWidth > grid.clientWidth)
+        throw new Error('Contact layout ' + width);
+    }
+    await report('contact-layout');
+    frame.removeAttribute('width');
     frame.src = 'popup.html';
     await wait('popup-authenticate');
     frame.src = 'onboarding.html';
