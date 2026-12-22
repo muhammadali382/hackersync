@@ -131,6 +131,19 @@ npm run ext:lint
 
 Tests use fixtures and mocks. The private-recording test skips when local recordings are absent. Never commit raw HAR files or real credentials.
 
+### Run the Firefox scenario
+
+With Firefox installed, build the extension and run the scenario from the repository root.
+
+```sh
+npm run build
+node --experimental-strip-types tests/e2e/firefox.mjs
+```
+
+The [Firefox workflow](.github/workflows/firefox.yml) runs this scenario nightly and when the scenario or workflow changes on main. It opens a disposable headless profile and uses local mock services. No account or OAuth secrets are needed. It checks the signed-out popup, device login, private repository setup, import, duplicate prevention, and alarm-driven processing of saved jobs. It starts those jobs after detection, so the live submission listener still needs a separate check.
+
+### Package and verify
+
 Use `npm run build:dev` for the development harness and `npm run ext:build` for a production ZIP in `web-ext-artifacts/`. The ZIP is unsigned. Run `npm run verify` to check a clean archive of **committed HEAD**. It needs registry access and excludes uncommitted edits. Dependency changes must satisfy the project's 14-day publication cutoff.
 
 Read the [architecture plan](docs/PLAN.md), [quality and manual test checklist](docs/QUALITY.md), [HackerRank API notes](docs/hackerrank-api-notes.md), and [implementation tracker](docs/TRACKER.md) before changing behavior. The [Phase 7 checklist](docs/P7-GATE-CHECKLIST.md) lists the remaining hardening work.
