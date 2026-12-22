@@ -1,7 +1,6 @@
 node_modules/
 dist/
 web-ext-artifacts/
-spikes/
 private/
 *.har
 package-lock.json

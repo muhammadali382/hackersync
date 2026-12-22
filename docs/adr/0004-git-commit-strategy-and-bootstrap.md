@@ -58,7 +58,7 @@ We also investigated how each approach handles an empty repository (a freshly cr
 ## Verification & Empirical Evidence (Spike 4)
 
 - **Environment:** Firefox 158.0.1 (spike-test profile, single private sandbox repository, fine-grained PAT).
-- **Spike Implementation:** [`spikes/s4-git-commit-and-bootstrap/`](../../spikes/s4-git-commit-and-bootstrap)
+- **Archived prototype:** [`spikes/s4-git-commit-and-bootstrap/`](https://github.com/muhammadali382/hackersync/tree/f940a4ac43aea41d25e2b07697eb74910a4b2d37/spikes/s4-git-commit-and-bootstrap)
 - **Empirical Rerun Results (2026-11-04):**
   1. **Step 1 (Bootstrap Empty Repo):** Succeeded on initial test (`PUT /repos/{owner}/{repo}/contents/README.md`).
   2. **Step 2 Repeated (REST Git Data Two-File Commit):** Repeated OK. Produced an identical `treeSha`, revealing that repeated pushes without content changes create an empty commit unless guarded. Led to the tree-level idempotency rule (Decision #6).

@@ -33,7 +33,7 @@ We evaluated two interception methods:
 ## Verification & Empirical Evidence (Spike 1)
 
 - **Environment:** Firefox 158.0.1 (spike-test profile).
-- **Spike Implementation:** [`spikes/s1-filter-response-data/`](../../spikes/s1-filter-response-data)
+- **Archived prototype:** [`spikes/s1-filter-response-data/`](https://github.com/muhammadali382/hackersync/tree/f940a4ac43aea41d25e2b07697eb74910a4b2d37/spikes/s1-filter-response-data)
 - **Observed Results:**
   1. **Submit Stream Captured:** `filterResponseData` successfully captured the submit stream payload (submission `id`, slug `"py-hello-world"`, contest `"master"`, status `"Processing"`).
   2. **Single-Submission GET:** Cookie-only `fetch` (`GET /rest/contests/master/challenges/py-hello-world/submissions/{id}`) returned HTTP 200 with a verdict; no `x-csrf-token` header was sent.

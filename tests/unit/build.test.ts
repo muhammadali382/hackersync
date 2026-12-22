@@ -29,10 +29,7 @@ describe('Vite Multi-Entry Build Output Invariants', () => {
       const fullPath = path.join(distDir, file);
       expect(fs.existsSync(fullPath), `Missing ${file} in dist/`).toBe(true);
       const stat = fs.statSync(fullPath);
-      // content.js is a comment-only stub in P1-T2, other files must have size > 0
-      if (file !== 'content.js') {
-        expect(stat.size).toBeGreaterThan(0);
-      }
+      expect(stat.size, file).toBeGreaterThan(0);
     }
   });
 
@@ -68,7 +65,7 @@ describe('Vite Multi-Entry Build Output Invariants', () => {
           expect(content).not.toContain('new Function');
 
           // Detect Function constructor identifier usage (e.g. `=Function`, `Function("")`),
-          // not only literal 'new Function'. Currently present in dist/background.js via Zod (Risk R8).
+          // including regressions in the Zod build patch (Risk R8).
           const hasFunctionConstructor = /(?:=|\bnew\s+)\s*Function\b|\bFunction\s*\(/.test(
             content
           );

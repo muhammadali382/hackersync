@@ -15,14 +15,7 @@ const forbiddenTestsAndScripts = [
 
 export default tseslint.config(
   {
-    ignores: [
-      'node_modules/**',
-      'dist/**',
-      'web-ext-artifacts/**',
-      'spikes/**',
-      'private/**',
-      '**/*.har',
-    ],
+    ignores: ['node_modules/**', 'dist/**', 'web-ext-artifacts/**', 'private/**', '**/*.har'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

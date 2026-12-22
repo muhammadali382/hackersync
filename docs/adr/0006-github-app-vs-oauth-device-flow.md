@@ -1,4 +1,4 @@
-# ADR-0005: GitHub App vs OAuth App Device Flow (P7-T9)
+# ADR-0006: GitHub App vs OAuth App Device Flow (P7-T9)
 
 - **Status:** Accepted for v1 (keep OAuth App Device Flow; revisit GitHub App in P9)
 - **Date:** 2026-12-05

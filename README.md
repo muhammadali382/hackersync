@@ -1,18 +1,12 @@
-<p align="center">
-  <img src="public/brand/hackersync-96.png" width="80" height="80" alt="">
-</p>
+# ![HackerSync](docs/hackersync.svg)
 
-# HackerSync
+**Sync accepted HackerRank practice solutions to GitHub from Firefox.** HackerSync organizes code by problem, generates a README for each problem, and lets you import earlier submissions. It runs in your browser without a HackerSync server.
 
-Save accepted HackerRank practice solutions to GitHub from Firefox. HackerSync organizes code by problem, generates a README for each problem, and lets you import earlier submissions. It runs in your browser without a HackerSync server.
+[Quick start](#quick-start) · [Import history](#import-earlier-solutions) · [Privacy](PRIVACY.md) · [Troubleshooting](#troubleshooting) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 **Development preview.** You can build and load the extension locally. Live account testing, signed-build checks, and release review are still pending. Start with a private test repository.
 
 HackerSync is an independent, unofficial project. It is not affiliated with or endorsed by HackerRank or GitHub. It uses non-public HackerRank endpoints that may change without notice.
-
-[Quick start](#quick-start) · [History import](#import-earlier-solutions) · [Privacy](#privacy-and-permissions) · [Troubleshooting](#troubleshooting) · [Contributing](#contributing)
-
-[Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Support](SUPPORT.md) · [Contributing guide](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)
 
 ## What lands in your repository
 
@@ -151,6 +145,10 @@ The [Firefox workflow](.github/workflows/firefox.yml) runs this scenario nightly
 Use `npm run build:dev` for the development harness and `npm run ext:build` for a production ZIP in `web-ext-artifacts/`. The ZIP is unsigned. Run `npm run verify` to check a clean archive of **committed HEAD**. It needs registry access and excludes uncommitted edits. Dependency changes must satisfy the project's 14-day publication cutoff.
 
 Read the [architecture plan](docs/PLAN.md), [quality and manual test checklist](docs/QUALITY.md), [HackerRank API notes](docs/hackerrank-api-notes.md), and [implementation tracker](docs/TRACKER.md) before changing behavior. The [Phase 7 checklist](docs/P7-GATE-CHECKLIST.md) records the completed automated checks and the two Firefox checks carried into release preparation.
+
+## Project resources
+
+[Support](SUPPORT.md) · [Security policy](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Release procedure](docs/RELEASE.md)
 
 ## License
 

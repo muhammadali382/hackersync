@@ -3,16 +3,12 @@ import * as path from 'node:path';
 
 /**
  * CI-safe security and secret audit: verifies that committed code, tests, scripts,
- * fixtures, documentation, and spikes conform to strict privacy and secret-prevention
+ * fixtures, documentation, workflows and skills conform to strict privacy and secret-prevention
  * patterns without requiring raw private HAR files.
  */
 
 const GLOBAL_ALLOWED_EMAILS = new Set([
   'hackersync@muhammadali.dev',
-  'hs-spike-s1@muhammadali.dev',
-  'hs-spike-s2@muhammadali.dev',
-  'hs-spike-s3@muhammadali.dev',
-  'hs-spike-s4@muhammadali.dev',
   '204184612+muhammadali382@users.noreply.github.com',
 ]);
 
@@ -190,7 +186,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     path.join(process.cwd(), 'tests'),
     path.join(process.cwd(), 'scripts'),
     path.join(process.cwd(), 'docs'),
-    path.join(process.cwd(), 'spikes'),
   ];
 
   const result = runCiSecurityAudit(targetDirs);

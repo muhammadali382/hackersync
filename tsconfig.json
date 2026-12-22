@@ -15,5 +15,5 @@
     "types": ["node", "firefox-webext-browser"]
   },
   "include": ["src/**/*", "tests/**/*", "scripts/**/*", "build/**/*", "vite.config.ts"],
-  "exclude": ["node_modules", "dist", "spikes", "web-ext-artifacts"]
+  "exclude": ["node_modules", "dist", "web-ext-artifacts"]
 }

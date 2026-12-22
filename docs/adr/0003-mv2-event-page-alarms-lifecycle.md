@@ -34,7 +34,7 @@ If standard JavaScript timers (`setTimeout`, `setInterval`) are used, the backgr
 ## Verification & Empirical Evidence (Spike 3)
 
 - **Environment:** Firefox 158.0.1 (spike-test profile, Linux).
-- **Spike Implementation:** [`spikes/s3-mv2-event-page-alarms/`](../../spikes/s3-mv2-event-page-alarms)
+- **Archived prototype:** [`spikes/s3-mv2-event-page-alarms/`](https://github.com/muhammadali382/hackersync/tree/f940a4ac43aea41d25e2b07697eb74910a4b2d37/spikes/s3-mv2-event-page-alarms)
 - **Observed Results:**
   1. Boot count increased by 1 between before and after the test; final value was 12 after repeated testing.
   2. Scheduled alarm (`s3_job_alarm`) fired and revived the background script via the top-level synchronous `browser.alarms.onAlarm` listener.
