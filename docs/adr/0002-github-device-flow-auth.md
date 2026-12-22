@@ -1,12 +1,11 @@
 # ADR-002: GitHub Device Flow Authentication & Scope Strategy
 
-- **Status:** accepted (repo scope deferred to P2-T9; GitHub App comparison deferred to P7)
+- **Status:** accepted
 - **Date:** 2026-10-31
 - **Verified Date:** 2026-11-03 (Firefox 158.0.1, spike-test profile)
-- **Task:** P0-S2
 
 ## Context
-HackerSync needs to authenticate the user to GitHub and obtain an access token to commit files directly from the browser extension without relying on any hosted backend server (PLAN §1 Goal G3).
+HackerSync needs to authenticate the user to GitHub and obtain an access token to commit files directly from the browser extension without relying on any hosted backend server.
 
 We evaluated two authentication mechanisms:
 1. **GitHub OAuth App with Device Authorization Grant (RFC 8628)**
@@ -25,7 +24,7 @@ We also evaluated scope breadth (`repo` vs `public_repo` vs fine-grained permiss
    - No client secret is required or embedded in the extension.
 
 2. **Scope Strategy:**
-   - Default to `repo` scope to enable creating and pushing to private repositories (matching the private-by-default guardrail in QUALITY §4.2).
+   - Default to `repo` scope to enable creating and pushing to private repositories (matching the private-by-default guardrail).
    - If the user explicitly selects or creates a public repository during onboarding, the extension can request `public_repo` scope instead, minimizing granted privileges.
    - The onboarding UI must explicitly inform the user that `repo` access is used solely to commit solutions to the single configured HackerSync repository.
 
@@ -40,12 +39,11 @@ We also evaluated scope breadth (`repo` vs `public_repo` vs fine-grained permiss
    - The temporary `device_code` must be permanently deleted from `browser.storage.local` when the flow reaches any terminal state (`authorized`, `expired`, `denied`, or `error`). It must never linger in storage once authorization resolves or terminates.
 
 6. **GitHub App Comparison Deferred:**
-   - GitHub App (fine-grained Contents read/write) comparison deferred to P7.
+   - GitHub App (fine-grained Contents read/write) comparison is documented in [ADR 0006](0006-github-app-vs-oauth-device-flow.md).
 
 ## Verification & Empirical Evidence (Spike 2)
 
 - **Environment:** Firefox 158.0.1 (spike-test profile).
-- **Archived prototype:** [`spikes/s2-github-device-flow/`](https://github.com/muhammadali382/hackersync/tree/f940a4ac43aea41d25e2b07697eb74910a4b2d37/spikes/s2-github-device-flow)
 - **Observed Results:**
   1. **Device Flow Execution:** Successfully initiated from background event page and approved by owner on `github.com`.
   2. **Scope Tested:** `read:user`.
@@ -53,16 +51,15 @@ We also evaluated scope breadth (`repo` vs `public_repo` vs fine-grained permiss
   4. **Token Expiry Attributes:** No `expires_in` and no `refresh_token` returned by GitHub (confirming "Expire user access tokens" is OFF).
   5. **API Verification:** `GET https://api.github.com/user` returned HTTP 200 with user profile and rate-limit headers.
   6. **Alarm Polling:** Polling via `browser.alarms` worked reliably after switching from in-memory timers, surviving popup closure.
-  7. **Repo Scope:** S4 tested committing using a fine-grained PAT; verification that an OAuth Device Flow token with the narrowest scope can commit to a private repo is deferred to P2-T9 (repo scope: verify in P2-T9).
-  8. **GitHub App Comparison:** GitHub App (fine-grained Contents read/write) comparison deferred to P7.
+  7. **Repo Scope:** S4 tested committing using a fine-grained PAT; verification that an OAuth Device Flow token with the narrowest scope can commit to a private repo requires a live account check.
+  8. **GitHub App Comparison:** GitHub App (fine-grained Contents read/write) comparison is documented in [ADR 0006](0006-github-app-vs-oauth-device-flow.md).
 
-## Phase 2 Implementation Details
+## Implementation details
 
 - **Device Flow Client:** Implemented in `src/adapters/github/auth.ts` (`GitHubAuthClient`) covering RFC 8628 `/login/device/code` and `/login/oauth/access_token` with typed parsing and error mapping (`authorization_pending`, `slow_down`, `expired_token`, `access_denied`).
 - **Alarm-Driven Coordinator:** Implemented in `src/background/auth-flow.ts` (`GitHubAuthFlowCoordinator`) using `alarmsPort` (`github_auth_poll`) at GitHub's required polling interval, respecting the +5-second slowdown interval extension when `slow_down` is returned.
 - **Ephemeral Storage Hygiene:** The temporary `deviceCode` is permanently removed from `storagePort` immediately when the flow reaches any terminal state (`success`, `expired`, `denied`, `error`, `cancelled`).
-- **Token Expiry Policy:** Tracked under Risk R9. GitHub OAuth tokens created with token expiration disabled remain valid indefinitely unless revoked. If a token is revoked or expires, `api.ts` maps HTTP 401 to `ErrorCode.GITHUB_UNAUTHORIZED`, prompting re-authentication.
-- **Manual Smoke Verification:** Runbook documented in `docs/P2-GATE-CHECKLIST.md` and deferred to owner smoke testing (P2-T9).
+- **Token Expiry Policy:** GitHub OAuth tokens created with token expiration disabled remain valid indefinitely unless revoked. If a token is revoked or expires, `api.ts` maps HTTP 401 to `ErrorCode.GITHUB_UNAUTHORIZED`, prompting re-authentication.
 
 ## Consequences
 
@@ -71,4 +68,4 @@ We also evaluated scope breadth (`repo` vs `public_repo` vs fine-grained permiss
   - Smooth user experience: no copy-pasting tokens or redirect callback servers.
   - Respects GitHub's rate limits and slow-down signals.
 - **Cons:**
-  - Standard OAuth `repo` scope is account-wide. We mitigate this with strong path-safety assertions (`committer.ts` only writes to D15-allowlisted problem paths: `<slug>/Solution.<ext>` and `<slug>/README.md`, or under `<name_dir>/` if configured; never touches dot-directories or root `README.md`), private default, and clear user documentation.
+  - Standard OAuth `repo` scope is account-wide. We mitigate this with strong path-safety assertions (`committer.ts` only writes to allowlisted problem paths: `<slug>/Solution.<ext>` and `<slug>/README.md`, or under `<name_dir>/` if configured; never touches dot-directories or root `README.md`), private default, and clear user documentation.

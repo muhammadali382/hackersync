@@ -1,7 +1,7 @@
 /**
  * src/shared/domain.ts
  *
- * Core domain schemas, validators, and types per PLAN §4.2, §5 and Decision D15.
+ * Core domain schemas, validators, and types
  * Strictly typed with Zod; zero dependency on browser/platform APIs.
  */
 
@@ -12,7 +12,7 @@ import { ErrorCode } from './errors.ts';
 import { err, ok, type Result } from './result.ts';
 
 // ============================================================================
-// Job State Machine (PLAN §4.2)
+// Job State Machine
 // ============================================================================
 
 export const JobState = {
@@ -42,7 +42,7 @@ export const JobStateSchema = z.enum([
 ]);
 
 // ============================================================================
-// Job Schema (PLAN §4.2)
+// Job Schema
 // ============================================================================
 
 export const JobErrorSchema = z
@@ -72,7 +72,7 @@ export const JobSchema = z
 export type Job = z.infer<typeof JobSchema>;
 
 // ============================================================================
-// Sync Record & Dedupe Schema (PLAN §5)
+// Sync Record & Dedupe Schema
 // ============================================================================
 
 const DifficultySchema = z.enum(['easy', 'medium', 'hard']);
@@ -106,7 +106,7 @@ export const SyncRecordSchema = z
 export type SyncRecord = z.infer<typeof SyncRecordSchema>;
 
 // ============================================================================
-// Slug Normalization & Safety (PLAN §7, §8, D15)
+// Slug Normalization & Safety
 // ============================================================================
 
 export const RESERVED_SLUGS = new Set<string>([
@@ -171,7 +171,7 @@ export function normalizeSlug(rawSlug: string): Result<string, ErrorCode> {
 }
 
 // ============================================================================
-// Settings Schema & NameDir Validation (PLAN §5, D15)
+// Settings Schema & NameDir Validation
 // ============================================================================
 
 const SEGMENT_REGEX = /^[a-z0-9][a-z0-9-]*$/;
@@ -264,7 +264,7 @@ export function parseSettings(input: unknown): Result<Settings, Error> {
 }
 
 // ============================================================================
-// Normalized HackerRank Domain Types (PLAN §6, P3-T6, Decision D19)
+// Normalized HackerRank Domain Types
 // ============================================================================
 
 export interface NormalizedSubmission {

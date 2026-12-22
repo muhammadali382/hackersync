@@ -19,7 +19,7 @@ function collectSourceFiles(dir: string): string[] {
   return results;
 }
 
-describe('P7-T1 security review against QUALITY §4.1', () => {
+describe('credential and message security', () => {
   it('src/ contains zero eval, new Function, innerHTML, outerHTML, document.write, or storage.sync', () => {
     const srcDir = path.resolve(process.cwd(), 'src');
     const files = collectSourceFiles(srcDir);

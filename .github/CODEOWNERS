@@ -1,7 +1,5 @@
 # Request a maintainer review for changes to release, security and automation boundaries.
 /.github/ @muhammadali382
-/.agents/ @muhammadali382
-/AGENTS.md @muhammadali382
 /src/manifest.ts @muhammadali382
 /src/adapters/ @muhammadali382
 /src/background/ @muhammadali382

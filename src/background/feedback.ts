@@ -1,7 +1,7 @@
 /**
  * src/background/feedback.ts
  *
- * Single coalesced notification + badge state updates per sync outcome (P4-T7, PLAN §4.3).
+ * Single coalesced notification + badge state updates per sync outcome.
  */
 
 import type { BadgePort, NotificationsPort } from '../shared/ports.js';

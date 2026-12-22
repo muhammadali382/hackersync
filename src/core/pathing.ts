@@ -1,7 +1,7 @@
 /**
  * src/core/pathing.ts
  *
- * Pure, Result-based path safety, slug normalization, and collision detection (PLAN §7, §8, D15).
+ * Pure, Result-based path safety, slug normalization, and collision detection.
  * Dual-enforced in core and in adapters/github/committer.ts.
  * Zero browser/network imports, zero non-deterministic globals.
  */
@@ -17,7 +17,7 @@ import { RESERVED_SLUGS, SLUG_STRICT_REGEX, normalizeSlug } from '../shared/doma
 export { RESERVED_SLUGS, SLUG_STRICT_REGEX, normalizeSlug };
 
 /**
- * Validates the optional nameDir setting per Decision D15:
+ * Validates the optional nameDir setting:
  * Empty string (root layout) or 1-2 segments matching ^[a-z0-9][a-z0-9-]*$, max 64 chars per segment.
  * No edge slashes, no dots, no empty segments.
  */
@@ -75,7 +75,7 @@ export function detectSlugCollision(
 }
 
 /**
- * Asserts that a file path strictly conforms to the D15 allowlist:
+ * Asserts that a file path strictly conforms to the path allowlist:
  * Exactly <nameDir/><folder>/Solution.<ext> or <nameDir/><folder>/README.md
  * Where folder matches ^[a-z0-9][a-z0-9-]*$, ext is a valid language extension.
  * Rejects:

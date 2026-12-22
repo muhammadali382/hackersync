@@ -1,7 +1,7 @@
 /**
  * src/adapters/hackerrank/history.ts
  *
- * Paginated Accepted submission history listing for Bulk Import (P6-T1, PLAN §6).
+ * Paginated Accepted submission history listing for Bulk Import.
  */
 
 import type { NormalizedSubmissionSummary } from '../../shared/domain.js';

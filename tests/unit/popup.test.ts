@@ -24,7 +24,7 @@ function createMockElement(tagName: string): MockElement {
   return el;
 }
 
-describe('Popup UI placeholder (P1-T7)', () => {
+describe('Popup UI', () => {
   let originalDocument: unknown;
 
   beforeEach(() => {

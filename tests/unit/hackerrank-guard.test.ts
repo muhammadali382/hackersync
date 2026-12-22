@@ -22,7 +22,7 @@ function loadBody<T>(filename: string): T {
   return raw.response.body;
 }
 
-describe('HackerRank Assessment Guard Classification & Fail-Closed Suite (P3-T7)', () => {
+describe('HackerRank Assessment Guard Classification & Fail-Closed Suite', () => {
   describe('classifyHackerRankUrl', () => {
     it.each([
       'https://www.hackerrank.com/challenges/py-hello-world/problem',

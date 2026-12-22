@@ -14,7 +14,7 @@ import {
 } from '../../src/ui/components/primitives.js';
 import { FakeDomElement, installFakeDocument } from './dom-shim.js';
 
-describe('UI primitives and error taxonomy banners (P5-T1, P5-T7, P5-T8)', () => {
+describe('UI primitives and error taxonomy banners', () => {
   let env: ReturnType<typeof installFakeDocument>;
 
   beforeEach(() => {
@@ -110,7 +110,7 @@ describe('UI primitives and error taxonomy banners (P5-T1, P5-T7, P5-T8)', () =>
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
-  it('maps every ErrorCode in QUALITY §5 to user-friendly banner & action', () => {
+  it('maps every ErrorCode to user-friendly banner & action', () => {
     const codes: ErrorCode[] = [
       ErrorCode.NEEDS_HR_LOGIN,
       ErrorCode.NEEDS_AUTH,

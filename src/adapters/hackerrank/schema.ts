@@ -1,7 +1,7 @@
 /**
  * src/adapters/hackerrank/schema.ts
  *
- * Strict Zod schemas for HackerRank REST endpoints and embedded HTML initial state (D8, P3-T1).
+ * Strict Zod schemas for HackerRank REST endpoints and embedded HTML initial state.
  * Uses default Zod stripping (no .passthrough(), no any) so unvalidated fields never escape the adapter.
  * Schema drift produces ADAPTER_SCHEMA_MISMATCH with endpoint name and field paths only (zero raw values).
  */
@@ -63,7 +63,7 @@ export const HackerRankSubmissionModelSchema = z.object({
   slug: z.string().min(1),
   challenge_slug: z.string().min(1).optional(),
   contest_slug: z.string(),
-  // Per hackerrank-api-notes.md §8.1: company shape in assessments is UNKNOWN;
+  // company shape in assessments is UNKNOWN;
   // allow unknown non-null values so assessment guard can fail closed with SKIPPED_ASSESSMENT.
   company: z.unknown().nullable().optional(),
   custom: z.boolean().optional(),
@@ -132,7 +132,7 @@ export const SubmissionsListResponseSchema = z.object({
 export type SubmissionsListResponse = z.infer<typeof SubmissionsListResponseSchema>;
 
 // ----------------------------------------------------------------------------
-// 3. Challenge Details (REST Primary & Embedded HTML Fallback, Decision D29)
+// 3. Challenge Details (REST Primary & Embedded HTML Fallback)
 // GET /rest/contests/master/challenges/{slug}/
 // HTML initial state: community.challenges.challenge['{contest}/{slug}'].detail
 // ----------------------------------------------------------------------------

@@ -9,7 +9,7 @@ import { initPopup } from '../../src/ui/popup/index.js';
 import { FakeStorage } from '../fakes/index.js';
 import { FakeDomElement, installFakeDocument } from './dom-shim.js';
 
-describe('P7-T3 performance budgets (QUALITY §7)', () => {
+describe('performance budgets', () => {
   let cleanupDoc: (() => void) | null = null;
 
   afterEach(() => {

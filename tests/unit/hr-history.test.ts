@@ -5,7 +5,7 @@ import { listAcceptedHistory } from '../../src/adapters/hackerrank/history.js';
 import { FakeClock } from '../fakes/index.js';
 import { createMockHackerRank } from '../mocks/hackerrank/index.js';
 
-describe('HackerRank accepted history pagination (P6-T1)', () => {
+describe('HackerRank accepted history pagination', () => {
   it('paginates through all pages, skips non-Accepted & assessments, and dedupes by slug+language keeping latest', async () => {
     const mockHr = createMockHackerRank();
     const clock = new FakeClock(1_700_000_000_000);

@@ -179,7 +179,7 @@ function createTestHarness(initialSettings?: Partial<Settings>) {
   };
 }
 
-describe('sync pipeline integration (QUALITY §2)', () => {
+describe('sync pipeline integration', () => {
   it('1. Accepted submission -> files in repo, 1 commit, history entry, single notification', async () => {
     const h = createTestHarness();
     await h.initStorage();

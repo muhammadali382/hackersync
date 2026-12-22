@@ -5,7 +5,7 @@ import { DiagnosticsRingBuffer } from '../../src/shared/diagnostics.js';
 import { createLogger } from '../../src/shared/logger.js';
 import { FakeClock, FakeStorage } from '../fakes/index.js';
 
-describe('P7-T2 secret & PII leakage audit', () => {
+describe('secret & PII leakage audit', () => {
   it('redacts GitHub tokens, Bearer headers, cookies, CSRF tokens, and query secrets in logs & diagnostics', async () => {
     const clock = new FakeClock(1_700_000_000_000);
     const storage = new FakeStorage();

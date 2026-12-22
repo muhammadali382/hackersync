@@ -3,7 +3,7 @@
  *
  * GitHub OAuth Device Flow (RFC 8628) client implementation.
  * Grounded in empirical Spike 2 evidence (ADR-0002).
- * Validates responses using strict Zod schemas (D8).
+ * Validates responses using strict Zod schemas.
  */
 
 import '../../shared/zod-config.ts';

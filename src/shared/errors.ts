@@ -1,7 +1,7 @@
 /**
  * src/shared/errors.ts
  *
- * Error taxonomy per QUALITY.md §5 and Decision D16.
+ * Error taxonomy
  * Machine-readable error codes mapped to user-facing remedies.
  */
 

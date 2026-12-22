@@ -47,7 +47,7 @@ describe('src/adapters/github/repos.ts (GitHub Repo Operations)', () => {
     expect(r2?.private).toBe(false);
   });
 
-  it('creates private repository by default with auto_init: false (QUALITY §4.2)', async () => {
+  it('creates private repository by default with auto_init: false', async () => {
     const mock = createMockGitHub({ clock });
     const client = createGitHubClient({
       fetch: mock.fetch,

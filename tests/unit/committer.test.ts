@@ -374,7 +374,7 @@ describe('src/adapters/github/committer.ts (Git Data Committer)', () => {
       message: 'Sync: error',
     });
 
-    // 5xx status from GitHub REST API maps to ErrorCode.NETWORK per QUALITY.md §5 error taxonomy
+    // 5xx status from GitHub REST API maps to ErrorCode.NETWORK
     // (5xx/network/timeouts all map to NETWORK with retry). Committer fails closed and rejects commit.
     expect(res.ok).toBe(false);
     if (!res.ok) {

@@ -1,7 +1,7 @@
 /**
  * src/ui/components/error-banner.ts
  *
- * Maps ErrorCode taxonomy (QUALITY §5) to user-friendly banners and actions.
+ * Maps ErrorCode taxonomy to user-friendly banners and actions.
  */
 
 import { ErrorCode } from '../../shared/errors.ts';

@@ -17,7 +17,7 @@ import {
 import { evaluateAssessmentGuard } from '../../src/adapters/hackerrank/guard.ts';
 import { createMockHackerRank } from '../mocks/hackerrank/index.ts';
 
-describe('Mock HackerRank Server & Full Phase 3 Adapter Flow (P3-T8)', () => {
+describe('Mock HackerRank Server & Adapter Flow', () => {
   it('orchestrates full detect (gzipped stream) -> poll verdict -> REST challenge -> guard -> normalize end-to-end', async () => {
     let nowMs = 1_793_502_000_000;
     const clock = { now: () => nowMs };

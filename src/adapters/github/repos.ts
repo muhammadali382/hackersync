@@ -2,7 +2,7 @@
  * src/adapters/github/repos.ts
  *
  * GitHub Repository operations: listRepos, createRepo, verifyRepo.
- * Validates payloads with Zod schemas from schemas.ts (D8).
+ * Validates payloads with Zod schemas from schemas.ts.
  */
 
 import { type Result, ok, err } from '../../shared/result.ts';
@@ -86,7 +86,7 @@ export async function listRepos(
 
 /**
  * Creates a repository for the authenticated user.
- * Quality guardrail QUALITY.md §4.2: private by default.
+ * private by default.
  * auto_init is false to allow bootstrap or empty detection.
  */
 export async function createRepo(

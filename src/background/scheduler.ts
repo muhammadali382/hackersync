@@ -1,7 +1,7 @@
 /**
  * src/background/scheduler.ts
  *
- * Alarm-driven polling/retry scheduler and submission trigger wiring (P4-T5, PLAN §4.3).
+ * Alarm-driven polling/retry scheduler and submission trigger wiring.
  */
 
 import type { Logger } from '../shared/logger.js';

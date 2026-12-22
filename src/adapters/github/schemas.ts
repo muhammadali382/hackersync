@@ -1,7 +1,7 @@
 /**
  * src/adapters/github/schemas.ts
  *
- * Strict Zod validation schemas for GitHub API response payloads (D8).
+ * Strict Zod validation schemas for GitHub API response payloads.
  * Only schemas for fields read by the extension; extra fields allowed (.passthrough()).
  * Schema mismatches extract field paths only (zero values, zero bodies).
  */

@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-HackerSync bundles minimal third-party software. Runtime extension code has **one** production dependency (`zod`), and zero UI framework dependencies (per Decision D33).
+HackerSync bundles minimal third-party software. Runtime extension code has **one** production dependency (`zod`), and zero UI framework dependencies.
 
 ## Production Dependencies (Bundled in Extension)
 

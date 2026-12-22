@@ -1,8 +1,8 @@
 /**
  * src/ui/hooks/client.ts
  *
- * Typed messaging & storage client helpers for UI surfaces (P5-T2).
- * Imports strictly from shared/ and platform/messaging|storage per D19.
+ * Typed messaging & storage client helpers for UI surfaces.
+ * Imports strictly from shared/ and platform/messaging|storage.
  */
 
 import { messagingPort } from '../../platform/messaging.ts';

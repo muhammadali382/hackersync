@@ -18,4 +18,4 @@ The current development manifest is version 0.1.0. A signed release has not been
 
 ### Compatibility
 
-Desktop Firefox 140 or later is required for built-in data consent. Live-account and signed-build checks remain open in the [release tracker](docs/TRACKER.md#p8--release).
+Desktop Firefox 140 or later is required for built-in data consent. Live-account and signed-build checks remain pending.

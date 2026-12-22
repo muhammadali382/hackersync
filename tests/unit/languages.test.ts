@@ -16,7 +16,7 @@ describe('src/core/languages.ts', () => {
     expect(cpp20).toEqual({ ext: 'cpp', label: 'C++20', known: true });
   });
 
-  it('resolves other standard programming languages including IDs observed in challenge templates (P3-T6)', () => {
+  it('resolves other standard programming languages including IDs observed in challenge templates', () => {
     expect(resolveLanguage('python')).toEqual({ ext: 'py', label: 'Python', known: true });
     expect(resolveLanguage('python3')).toEqual({ ext: 'py', label: 'Python 3', known: true });
     expect(resolveLanguage('pypy')).toEqual({ ext: 'py', label: 'PyPy', known: true });

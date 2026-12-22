@@ -20,7 +20,7 @@ function loadJsonBody<T>(filename: string): T {
   return raw.response.body;
 }
 
-describe('HackerRank Normalization to Core Domain Types (P3-T6)', () => {
+describe('HackerRank Normalization to Core Domain Types', () => {
   it('normalizes accepted submission fixture with real language mapping and track domain', () => {
     const body = loadJsonBody<{ model: HackerRankSubmissionModel }>('submission-accepted.json');
     const res = normalizeSubmission(body.model);

@@ -1,8 +1,7 @@
 /**
  * src/adapters/hackerrank/client.ts
  *
- * Cookie-authenticated HackerRank REST & HTML-fallback client (P3-T2, Decision D29).
- * Follows QUALITY.md §2, §4.1, §4.5 and hackerrank-api-notes.md:
+ * Cookie-authenticated HackerRank REST & HTML-fallback client.
  * - Cookie credentials ('include'), cache: 'no-store', origin-locked to baseUrl.origin.
  * - Optional ephemeral x-csrf-token fallback header (never persisted, never logged).
  * - Concurrency 1 serialization with optional minIntervalMs rate spacing.
@@ -128,7 +127,7 @@ function safeEndpointLabel(urlStr: string): string {
 /**
  * Extracts and validates the ChallengeDetail object from a HackerRank HTML document.
  * Matches `<script>` tags strictly by decoded/encoded payload content (`"community"` + `"challenges"`),
- * never by positional script index (hackerrank-api-notes.md §3, Decision D29).
+ * never by positional script index.
  */
 export function extractChallengeDetailFromHtml(
   html: string,

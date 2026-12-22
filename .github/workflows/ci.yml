@@ -78,6 +78,6 @@ jobs:
       - name: Production dependency security audit
         run: npm audit --omit=dev
 
-      - name: Full dependency security report (non-blocking per Risk R5)
+      - name: Full dependency security report (non-blocking)
         run: npm audit
         continue-on-error: true

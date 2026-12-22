@@ -1,8 +1,7 @@
 /**
  * src/adapters/hackerrank/verdict.ts
  *
- * HackerRank verdict classification and bounded exponential-backoff polling (P3-T5).
- * Rules per hackerrank-api-notes.md §2 and QUALITY.md §4.4 / §4.5:
+ * HackerRank verdict classification and bounded exponential-backoff polling.
  * - Only status === 'Accepted' AND solved === 1 counts as accepted (never infer from status_code).
  * - 'Processing' / 'Queued' / 'Evaluating' are non-terminal pending states.
  * - Any other verdict (Wrong Answer, Compilation error, Terminated due to timeout, Runtime Error)

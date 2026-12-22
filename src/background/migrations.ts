@@ -1,7 +1,7 @@
 /**
  * src/background/migrations.ts
  *
- * Idempotent storage.local schema migration framework (P7-T5, PLAN §5).
+ * Idempotent storage.local schema migration framework.
  */
 
 import { JobSchema, SyncRecordSchema, defaultSettings, parseSettings } from '../shared/domain.js';

@@ -1,7 +1,7 @@
 /**
  * tests/mocks/hackerrank/index.ts
  *
- * In-memory Mock HackerRank Server for unit, integration, bulk-import, and e2e tests (P3-T8).
+ * In-memory Mock HackerRank Server for unit, integration, bulk-import, and e2e tests.
  * Implements fetch routing and stateful simulation for:
  * - POST /rest/contests/:contest/challenges/:slug/submissions
  * - GET  /rest/contests/:contest/challenges/:slug/submissions/:id

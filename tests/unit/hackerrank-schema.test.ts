@@ -20,7 +20,7 @@ function loadFixtureBody(filename: string): unknown {
   return raw.response.body;
 }
 
-describe('HackerRank Adapter Zod Schemas (P3-T1)', () => {
+describe('HackerRank Adapter Zod Schemas', () => {
   it('validates submission-submit.json (POST submit initial Processing response)', () => {
     const body = loadFixtureBody('submission-submit.json');
     const res = parseHackerRankPayload(

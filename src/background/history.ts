@@ -1,7 +1,7 @@
 /**
  * src/background/history.ts
  *
- * Sync history log persisted in storage.local, capped at MAX_HISTORY_ENTRIES (PLAN §5, P4-T7).
+ * Sync history log persisted in storage.local, capped at MAX_HISTORY_ENTRIES.
  */
 
 import '../shared/zod-config.ts';

@@ -1,9 +1,9 @@
 /**
  * src/adapters/hackerrank/normalize.ts
  *
- * Maps Zod-validated HackerRank adapter payloads into pure domain types (P3-T6).
+ * Maps Zod-validated HackerRank adapter payloads into pure domain types.
  * Resolves HackerRank language IDs through core/languages.ts and keeps raw API shapes
- * strictly encapsulated inside adapters/hackerrank/ (AGENT_SPEC §9, PLAN §4.4).
+ * strictly encapsulated inside adapters/hackerrank/.
  */
 
 import { resolveLanguage } from '../../core/languages.ts';
@@ -104,7 +104,7 @@ export function normalizeSubmission(
 
 /**
  * Normalizes either a REST challenge model or embedded HTML initial-state detail object
- * into the pure NormalizedChallenge domain record (Decision D29).
+ * into the pure NormalizedChallenge domain record.
  */
 export function normalizeChallenge(
   detail: ChallengeDetail

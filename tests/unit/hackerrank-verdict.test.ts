@@ -18,7 +18,7 @@ function loadSubmissionFixture(filename: string): HackerRankSubmissionModel {
   return raw.response.body.model;
 }
 
-describe('HackerRank Verdict Polling with Backoff & Total Cap (P3-T5)', () => {
+describe('HackerRank Verdict Polling with Backoff & Total Cap', () => {
   const ref = { contestSlug: 'master', slug: 'py-hello-world', submissionId: 486422465 };
 
   it('classifies Accepted+solved=1 as accepted, Processing as pending, and requires both Accepted AND solved===1', () => {

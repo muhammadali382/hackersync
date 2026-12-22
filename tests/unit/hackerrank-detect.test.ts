@@ -35,7 +35,7 @@ function splitIntoChunks(bytes: Uint8Array, sizes: number[]): Uint8Array[] {
   return chunks;
 }
 
-describe('HackerRank Submission Detector (P3-T3: webRequest + filterResponseData pass-through)', () => {
+describe('HackerRank Submission Detector', () => {
   const SUBMIT_URL =
     'https://www.hackerrank.com/rest/contests/master/challenges/py-hello-world/submissions';
 
@@ -265,7 +265,7 @@ describe('HackerRank Submission Detector (P3-T3: webRequest + filterResponseData
   });
 });
 
-describe('HackerRank Fallback Detection via Submissions List Polling (P3-T4)', () => {
+describe('HackerRank Fallback Detection via Submissions List Polling', () => {
   function loadListFixture(): { models: Array<Record<string, unknown>>; total: number } {
     const fullPath = path.resolve(process.cwd(), 'tests/fixtures/hackerrank/submissions-list.json');
     const raw = JSON.parse(fs.readFileSync(fullPath, 'utf-8')) as {

@@ -2,7 +2,6 @@
  * src/adapters/github/api.ts
  *
  * Typed GitHub REST API client using fetch and AbortSignal.
- * Strictly adheres to QUALITY.md §4.1, §4.3, §5 and ADR-0002 / ADR-0004:
  * - Accepts absolute URLs only if their origin matches baseUrl.origin.
  * - Standard headers: Accept, X-GitHub-Api-Version, cache: 'no-store', AbortSignal.timeout(20000).
  * - Maps HTTP errors to ErrorCode taxonomy (RATE_LIMITED vs FORBIDDEN vs REF_CONFLICT vs VALIDATION_FAILED).

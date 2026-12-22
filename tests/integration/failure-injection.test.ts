@@ -145,7 +145,7 @@ function createFailureHarness() {
   };
 }
 
-describe('P7-T6 failure injection pass', () => {
+describe('failure injection pass', () => {
   it('1. Offline -> RETRYING with alarm -> succeeds when network returns', async () => {
     const h = createFailureHarness();
     await h.initStorage();

@@ -7,7 +7,7 @@ import { createLogger, type LogEntry } from '../../src/shared/logger.ts';
 import { ErrorCode } from '../../src/shared/errors.ts';
 import { defaultSettings, type Settings } from '../../src/shared/domain.ts';
 
-describe('Background Request Router (PLAN §4.1, P1-T6)', () => {
+describe('Background Request Router', () => {
   let storage: FakeStorage;
   let alarms: FakeAlarms;
   let clock: FakeClock;

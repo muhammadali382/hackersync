@@ -1,13 +1,12 @@
 /**
  * src/adapters/hackerrank/detect.ts
  *
- * Passive observe-and-pass-through submission detector using WebRequestPort + StreamFilter (P3-T3).
- * Follows ADR-001, QUALITY.md §2, §4.1:
+ * Passive observe-and-pass-through submission detector using WebRequestPort + StreamFilter.
  * - Synchronous top-level registration via WebRequestPort (zero browser.* globals in adapters).
  * - Mandatory byte-for-byte pass-through: filter.write(event.data) executes FIRST in ondata.
  * - Supports multi-chunk UTF-8 and gzip-compressed payloads (via DecompressionStream).
  * - On any stream error, decode error, or listener exception: calls filter.disconnect() immediately
- *   and emits a fallback hint for polling detection (P3-T4). Never blocks or mutates page traffic.
+ *   and emits a fallback hint for polling detection. Never blocks or mutates page traffic.
  * - Captures outgoing x-csrf-token ephemerally in memory only (never logged or persisted).
  */
 
@@ -194,7 +193,7 @@ export function attachSubmissionDetector(
         let totalBytes = 0;
         let overflowed = false;
 
-        // MANDATORY GUARDRAIL (ADR-001 / QUALITY §4.1):
+        // MANDATORY GUARDRAIL:
         // Write incoming bytes back to page stream FIRST and unchanged.
         filter.ondata = (event) => {
           try {
@@ -314,7 +313,7 @@ export function attachSubmissionDetector(
 }
 
 // ============================================================================
-// Fallback Submission Detection by Polling Submissions List (P3-T4)
+// Fallback Submission Detection by Polling Submissions List
 // ============================================================================
 
 export interface FallbackSubmissionCandidate {

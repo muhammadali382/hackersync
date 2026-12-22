@@ -1,7 +1,7 @@
 /**
  * src/core/hash.ts
  *
- * Deterministic code normalization and SHA-256 hashing for deduplication (P4-T1, QUALITY §2).
+ * Deterministic code normalization and SHA-256 hashing for deduplication.
  * Pure TypeScript: zero browser, platform, or Node crypto dependencies.
  */
 

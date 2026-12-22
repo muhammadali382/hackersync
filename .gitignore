@@ -13,3 +13,14 @@ private/
 *.key
 *.p12
 *.pfx
+
+# Local development notes and tooling
+/.agents/
+/AGENTS.md
+/docs/AGENT_SPEC.md
+/docs/PLAN.md
+/docs/QUALITY.md
+/docs/TRACKER.md
+/docs/RELEASE.md
+/docs/hackerrank-api-notes.md
+/docs/P*-GATE-CHECKLIST.md

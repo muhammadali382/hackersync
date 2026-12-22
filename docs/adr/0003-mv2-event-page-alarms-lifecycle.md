@@ -3,10 +3,9 @@
 - **Status:** verified
 - **Date:** 2026-10-31
 - **Verified Date:** 2026-11-03 (Firefox 158.0.1, spike-test profile)
-- **Task:** P0-S3
 
 ## Context
-HackerSync runs as a Manifest V2 extension with a non-persistent background script (`"persistent": false`, i.e., an Event Page) as mandated by PLAN §2 (D1). Firefox unloads event pages after inactivity to conserve system memory and CPU.
+HackerSync runs as a Manifest V2 extension with a non-persistent background script (`"persistent": false`, i.e., an Event Page). Firefox unloads event pages after inactivity to conserve system memory and CPU.
 
 HackerRank submission evaluation (queueing, compilation, running test cases) frequently takes between 10 to 60 seconds before reaching a final verdict (`Accepted`, `Wrong Answer`, etc.). Furthermore, GitHub sync retries with exponential backoff may require delays ranging from 15 seconds to several hours.
 
@@ -34,7 +33,6 @@ If standard JavaScript timers (`setTimeout`, `setInterval`) are used, the backgr
 ## Verification & Empirical Evidence (Spike 3)
 
 - **Environment:** Firefox 158.0.1 (spike-test profile, Linux).
-- **Archived prototype:** [`spikes/s3-mv2-event-page-alarms/`](https://github.com/muhammadali382/hackersync/tree/f940a4ac43aea41d25e2b07697eb74910a4b2d37/spikes/s3-mv2-event-page-alarms)
 - **Observed Results:**
   1. Boot count increased by 1 between before and after the test; final value was 12 after repeated testing.
   2. Scheduled alarm (`s3_job_alarm`) fired and revived the background script via the top-level synchronous `browser.alarms.onAlarm` listener.

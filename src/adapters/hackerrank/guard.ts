@@ -1,7 +1,7 @@
 /**
  * src/adapters/hackerrank/guard.ts
  *
- * Fail-closed HackerRank Assessment Guard (P3-T7, PLAN §8, QUALITY §2 & §4.2, hackerrank-api-notes.md §5).
+ * Fail-closed HackerRank Assessment Guard.
  * Default rule: sync ONLY verified practice submissions:
  *   contest_slug === 'master' && company === null && custom === false && is_custom === false
  *   and (when present) source URL matches an observed practice route.

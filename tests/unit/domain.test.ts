@@ -12,7 +12,7 @@ import {
 } from '../../src/shared/domain.ts';
 
 describe('Domain Schemas and Validation', () => {
-  describe('JobState Machine (PLAN §4.2)', () => {
+  describe('JobState Machine', () => {
     it('contains all required states', () => {
       const expectedStates = [
         'DETECTED',
@@ -72,7 +72,7 @@ describe('Domain Schemas and Validation', () => {
     });
   });
 
-  describe('SyncRecord Schema (PLAN §5)', () => {
+  describe('SyncRecord Schema', () => {
     it('validates correct sync and dedupe records', () => {
       const record = {
         solves: {
@@ -110,7 +110,7 @@ describe('Domain Schemas and Validation', () => {
     });
   });
 
-  describe('nameDir Validation (Decision D15)', () => {
+  describe('nameDir Validation', () => {
     it('accepts valid nameDir paths', () => {
       const validCases = [
         '',

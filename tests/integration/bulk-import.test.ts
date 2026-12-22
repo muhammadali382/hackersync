@@ -147,7 +147,7 @@ function createBulkHarness() {
   };
 }
 
-describe('bulk import integration (P6-T3..T5, QUALITY §2)', () => {
+describe('bulk import integration', () => {
   let cleanupDoc: (() => void) | null = null;
 
   afterEach(() => {

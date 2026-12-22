@@ -3,7 +3,7 @@ import * as path from 'node:path';
 
 /**
  * CI-safe security and secret audit: verifies that committed code, tests, scripts,
- * fixtures, documentation, workflows and skills conform to strict privacy and secret-prevention
+ * fixtures, documentation, workflows and contribution guides conform to strict privacy and secret-prevention
  * patterns without requiring raw private HAR files.
  */
 
@@ -28,7 +28,7 @@ export const CI_FORBIDDEN_RULES: Array<{
   {
     name: 'Workstation path in repository guidance',
     test: (c, file) =>
-      /(?:^|[\\/])(?:\.agents|\.github|AGENTS\.md)(?:[\\/]|$)/.test(file) &&
+      /(?:^|[\\/])(?:\.github|CONTRIBUTING\.md)(?:[\\/]|$)/.test(file) &&
       /file:\/\/\/|\/(?:home|Users)\/[^/\s]+\/|[A-Z]:\\Users\\/i.test(c),
   },
   {
@@ -180,7 +180,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const targetDirs = [
     ...fs.readdirSync(process.cwd()).filter((name) => name.endsWith('.md')),
     '.github',
-    '.agents',
     'build',
     path.join(process.cwd(), 'src'),
     path.join(process.cwd(), 'tests'),
@@ -190,7 +189,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 
   const result = runCiSecurityAudit(targetDirs);
   console.log(
-    `Scanned ${result.scannedFiles} file(s) across project code, tests, docs, workflows and skills.`
+    `Scanned ${result.scannedFiles} file(s) across project code, tests, docs, workflows and contribution guides.`
   );
 
   if (!result.success) {

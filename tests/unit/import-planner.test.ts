@@ -27,7 +27,7 @@ function makeCandidate(i: number, slug = `prob-${i}`): NormalizedSubmissionSumma
   };
 }
 
-describe('bulk import planner (P6-T2)', () => {
+describe('bulk import planner', () => {
   it('plans 250 solutions into batches of <= 25 problems/commit', () => {
     const candidates = Array.from({ length: 250 }, (_, i) => makeCandidate(i));
     const synced: SyncRecord = { solves: {}, slugFolders: {} };

@@ -1,7 +1,7 @@
 /**
  * src/core/import-planner.ts
  *
- * Pure Bulk Import planner (P6-T2, PLAN §5, QUALITY §2).
+ * Pure Bulk Import planner.
  * Deduplicates against SyncRecord, validates paths & slug collisions, and chunks into <= 25 problem batches.
  */
 

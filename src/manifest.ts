@@ -39,7 +39,7 @@ export interface ManifestOptions {
 }
 
 /**
- * Pure generator returning the MV2 manifest configuration for HackerSync per PLAN §9.
+ * Pure generator returning the MV2 manifest configuration for HackerSync
  */
 export function generateManifest(options: ManifestOptions = {}): WebExtensionManifestV2 {
   return {

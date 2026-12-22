@@ -3,7 +3,7 @@
  *
  * Background orchestration for GitHub OAuth Device Flow (RFC 8628).
  * Purely driven by injected AlarmsPort and StoragePort; zero setTimeout/setInterval.
- * Conforms to QUALITY.md §4.1: Ephemeral device_code deleted on all terminal states.
+ * Ephemeral device_code deleted on all terminal states.
  */
 
 import { type Result, ok, err } from '../shared/result.ts';

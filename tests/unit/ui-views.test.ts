@@ -24,7 +24,7 @@ function createMockMessaging(
   };
 }
 
-describe('UI Views & Shadow DOM Toast (P5-T3..T6, P5-T8)', () => {
+describe('UI Views & Shadow DOM Toast', () => {
   let env: ReturnType<typeof installFakeDocument>;
 
   beforeEach(() => {

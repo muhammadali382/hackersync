@@ -634,7 +634,7 @@ describe.each([
   });
 });
 
-describe('WebExtMessaging Sender Validation & Async Handling (QUALITY §4.1)', () => {
+describe('WebExtMessaging Sender Validation & Async Handling', () => {
   it('foreign sender never reaches the handler', () => {
     const extensionId = 'hackersync@muhammadali.dev';
     let rawListener: ((msg: any, sender: any, sendResponse: any) => any) | undefined;

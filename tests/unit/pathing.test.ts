@@ -132,7 +132,7 @@ describe('src/core/pathing.ts', () => {
     });
   });
 
-  describe('assertAllowedPath — QUALITY §2 Negative Suite & Positive Paths', () => {
+  describe('assertAllowedPath — Negative Suite & Positive Paths', () => {
     it('accepts valid root problem paths', () => {
       expect(assertAllowedPath('py-hello-world/Solution.py')).toEqual({
         ok: true,
@@ -207,7 +207,7 @@ describe('src/core/pathing.ts', () => {
         ok: false,
         error: ErrorCode.PATH_REJECTED,
       });
-      expect(assertAllowedPath('docs/PLAN.md')).toEqual({
+      expect(assertAllowedPath('docs/architecture.md')).toEqual({
         ok: false,
         error: ErrorCode.PATH_REJECTED,
       });

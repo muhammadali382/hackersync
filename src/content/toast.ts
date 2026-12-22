@@ -1,7 +1,7 @@
 /**
  * src/content/toast.ts
  *
- * Passive Shadow DOM in-page toast notification (P5-T6, PLAN §4.4, QUALITY §4.1 & §4.6).
+ * Passive Shadow DOM in-page toast notification.
  * - Imports strictly from shared/ (no core, adapters, platform, background, ui, browser, fetch).
  * - Renders strictly via textContent inside Shadow DOM.
  * - Uses aria-live="polite" and tabindex="-1"; never steals focus or alters HackerRank DOM.

@@ -8,7 +8,7 @@ import {
 import { defaultSettings } from '../../src/shared/domain.js';
 import { FakeStorage } from '../fakes/index.js';
 
-describe('P7-T5 storage migration framework', () => {
+describe('storage migration framework', () => {
   it('initializes fresh storage from version 0 to CURRENT_SCHEMA_VERSION', async () => {
     const storage = new FakeStorage();
     const res = await runStorageMigrations(storage);

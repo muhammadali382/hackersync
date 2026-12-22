@@ -71,7 +71,7 @@ export interface NotificationsPort {
 // Messaging Port
 // ----------------------------------------------------------------------------
 
-// TODO (P1-T6): Replace unknown payload and response types with typed message contracts validated with zod schemas.
+// TODO: Replace unknown payload and response types with typed message contracts validated with zod schemas.
 export type MessageHandler = (message: unknown, sender?: unknown) => Promise<unknown> | unknown;
 
 export interface MessagingPort {

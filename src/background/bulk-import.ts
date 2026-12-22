@@ -2,7 +2,7 @@
  * src/background/bulk-import.ts
  *
  * Throttled, resumable Bulk Import executor with pause/cancel, batching (<=25 problems/commit),
- * cursor persistence, and per-item failure retry (P6-T3, PLAN §5, QUALITY §2).
+ * cursor persistence, and per-item failure retry.
  */
 
 import '../shared/zod-config.ts';

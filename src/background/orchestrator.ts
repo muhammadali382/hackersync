@@ -1,7 +1,7 @@
 /**
  * src/background/orchestrator.ts
  *
- * Resumable, persist-before-side-effect sync orchestrator (P4-T4, PLAN §4.2–4.3, QUALITY §2).
+ * Resumable, persist-before-side-effect sync orchestrator.
  * - Persists every JobState transition to storage.local BEFORE running network/commit side effects.
  * - Serializes GitHub commits via an in-memory push lock.
  * - Reconciles local dedupe index + remote blob SHAs to guarantee zero duplicate commits.

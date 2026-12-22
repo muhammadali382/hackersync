@@ -2,17 +2,16 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-22
-- **Task:** P1-T6 / Follow-up (Risk R8)
 
 ## Context
 
 Firefox WebExtension security policies and Mozilla Add-on (AMO) review guidelines strictly forbid the execution of `eval()`, `new Function()`, or dynamic code evaluation in shipped extension bundles.
 
-In Phase 1, `zod@4.6.7` was introduced to validate inter-process message contracts (`src/shared/messages.ts`) and domain state models (`src/shared/domain.ts`). While runtime evaluation is forced to run strictly in interpreted mode via `z.config({ jitless: true })` (centralized in `src/shared/zod-config.ts`), two dead-code paths in the compiled bundle `dist/background.js` still referenced the `Function` constructor:
+`zod@4.6.7` was introduced to validate inter-process message contracts (`src/shared/messages.ts`) and domain state models (`src/shared/domain.ts`). While runtime evaluation is forced to run strictly in interpreted mode via `z.config({ jitless: true })` (centralized in `src/shared/zod-config.ts`), two dead-code paths in the compiled bundle `dist/background.js` still referenced the `Function` constructor:
 1. `allowsEval` capability probe in `node_modules/zod/v4/core/util.js` (probing `new Function("")` inside a `try/catch`).
 2. `Doc.prototype.compile` in `node_modules/zod/v4/core/doc.js` (invoking `new Function(...)` to construct JIT-compiled validator functions).
 
-Even though these paths are unreachable at runtime under `jitless: true`, static analysis tools such as `web-ext lint` detect the constructor AST pattern and report warning code `DANGEROUS_EVAL`. This poses an AMO review risk (Risk R8) and creates friction during automated and manual add-on reviews.
+Even though these paths are unreachable at runtime under `jitless: true`, static analysis tools such as `web-ext lint` detect the constructor AST pattern and report warning code `DANGEROUS_EVAL`. This poses an AMO review risk and creates friction during automated and manual add-on reviews.
 
 ## Decision
 
@@ -49,7 +48,7 @@ npm run ext:lint
 
 Expected validation outcome:
 * **Errors:** 0
-* **Warnings:** 1 (`MISSING_DATA_COLLECTION_PERMISSIONS`, tracked in Risk R7 for decision in Phase 8).
+* **Historical warning:** Firefox flagged missing data collection permissions. The current manifest declares the required data categories.
 * **`DANGEROUS_EVAL`:** Completely eliminated (0 occurrences).
 * **Automated test:** `tests/unit/build.test.ts` scans all `.js` files in `dist/` and asserts zero `new Function` / `Function(...)` constructor calls.
 

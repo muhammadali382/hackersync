@@ -35,7 +35,7 @@ function makeJsonResponse(
   return res;
 }
 
-describe('HackerRank HTTP Client (P3-T2, Decision D29)', () => {
+describe('HackerRank HTTP Client', () => {
   it('sends credentials: include, cache: no-store, and omits x-csrf-token when none is provided', async () => {
     const clock = new FakeClock(1700000000000);
     const acceptedBody = loadFixtureBody('submission-accepted.json');
@@ -405,7 +405,7 @@ describe('HackerRank HTTP Client (P3-T2, Decision D29)', () => {
     });
   });
 
-  it('serializes requests (concurrency 1) and honors injected minIntervalMs wait hook (QUALITY §4.5)', async () => {
+  it('serializes requests (concurrency 1) and honors injected minIntervalMs wait hook', async () => {
     let nowMs = 1000;
     const clock = { now: () => nowMs };
     const sleeps: number[] = [];

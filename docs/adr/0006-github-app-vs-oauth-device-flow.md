@@ -1,8 +1,7 @@
-# ADR-0006: GitHub App vs OAuth App Device Flow (P7-T9)
+# ADR-0006: GitHub App vs OAuth App Device Flow
 
-- **Status:** Accepted for v1 (keep OAuth App Device Flow; revisit GitHub App in P9)
+- **Status:** Accepted for v1 (keep OAuth App Device Flow; revisit GitHub App after v1)
 - **Date:** 2026-12-05
-- **Context:** Deferred from P0-S2 / `PLAN.md` §7 / `TRACKER.md` P7-T9.
 
 ## Problem
 
@@ -23,4 +22,4 @@ HackerSync currently authenticates users via GitHub **OAuth App Device Flow** (`
 Keep **OAuth App Device Flow** for **v1.0**:
 1. Zero-backend browser extensions benefit from the single-step Device Flow without managing GitHub App installation webhooks or forcing users to re-configure repository installations when creating a new `hackerrank-solutions` repository.
 2. Users are explicitly informed of the `repo` / `public_repo` scope trade-off in Onboarding and Options, and can choose `public_repo` if they only want public repositories accessible.
-3. Revisit **GitHub App migration** in **P9 (Post-v1)** if users request single-repository installation scoping.
+3. Revisit **GitHub App migration** in **a future release** if users request single-repository installation scoping.

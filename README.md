@@ -144,11 +144,11 @@ The [Firefox workflow](.github/workflows/firefox.yml) runs this scenario nightly
 
 Use `npm run build:dev` for the development harness and `npm run ext:build` for a production ZIP in `web-ext-artifacts/`. The ZIP is unsigned. Run `npm run verify` to check a clean archive of **committed HEAD**. It needs registry access and excludes uncommitted edits. Dependency changes must satisfy the project's 14-day publication cutoff.
 
-Read the [architecture plan](docs/PLAN.md), [quality and manual test checklist](docs/QUALITY.md), [HackerRank API notes](docs/hackerrank-api-notes.md), and [implementation tracker](docs/TRACKER.md) before changing behavior. The [Phase 7 checklist](docs/P7-GATE-CHECKLIST.md) records the completed automated checks and the two Firefox checks carried into release preparation.
+See the [architecture guide](docs/architecture.md) for the data flow, security boundaries and design decisions.
 
 ## Project resources
 
-[Support](SUPPORT.md) · [Security policy](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Release procedure](docs/RELEASE.md)
+[Support](SUPPORT.md) · [Security policy](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Build instructions](BUILD.md)
 
 ## License
 

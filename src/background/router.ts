@@ -168,11 +168,11 @@ export function createRouter(
         const smokeFiles = [
           {
             path: `${smokeSlug}/Solution.py`,
-            content: `# HackerSync Phase 2 Dev Smoke\nprint("Hello from Phase 2 smoke test for ${smokeSlug}")\n`,
+            content: `# HackerSync Dev Smoke\nprint("Hello from smoke test for ${smokeSlug}")\n`,
           },
           {
             path: `${smokeSlug}/README.md`,
-            content: `${OWNERSHIP_MARKER}\n# P2 Smoke Test (${smokeSlug})\n\nVerified push from HackerSync dev harness.\n`,
+            content: `${OWNERSHIP_MARKER}\n# Smoke Test (${smokeSlug})\n\nVerified push from HackerSync dev harness.\n`,
           },
         ];
 
@@ -181,7 +181,7 @@ export function createRouter(
           repo: targetRepo,
           branch: targetBranch,
           files: smokeFiles,
-          message: `test(smoke): phase 2 dev verification for ${smokeSlug}`,
+          message: `test(smoke): dev verification for ${smokeSlug}`,
         });
 
         if (!pushRes.ok) {

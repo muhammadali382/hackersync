@@ -2,7 +2,7 @@
  * src/ui/options/dev-harness.ts
  *
  * Developer smoke harness rendered in Options UI only when HACKERSYNC_DEV=1.
- * Bound by QUALITY §4.3: Enforces sandbox repo check before allowing smoke push.
+ * Enforces sandbox repo check before allowing smoke push.
  */
 
 import { messagingPort } from '../../platform/messaging.ts';

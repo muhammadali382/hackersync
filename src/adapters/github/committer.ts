@@ -1,7 +1,7 @@
 /**
  * src/adapters/github/committer.ts
  *
- * REST Git Data committer implementation conforming to ADR-0004 & QUALITY.md:
+ * REST Git Data committer implementation conforming to ADR-0004:
  * - Atomic commits (all problem files committed together)
  * - Tree-level idempotency (skips commit & ref update if tree sha == base_tree)
  * - Empty repository bootstrap (auto initial commit via Contents API)
@@ -111,7 +111,7 @@ export class GitDataCommitter implements Committer {
     const repo = params.repo;
 
     // ------------------------------------------------------------------------
-    // Guard 2: Unowned Directory Collision Check (QUALITY §4.3 & Item 6)
+    // Guard 2: Unowned Directory Collision Check
     // ------------------------------------------------------------------------
     const problemFolders = new Set<string>();
     for (const file of params.files) {

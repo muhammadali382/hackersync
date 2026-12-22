@@ -11,7 +11,7 @@ export class WebExtMessaging implements MessagingPort {
       sender: browser.runtime.MessageSender,
       _sendResponse: (response?: unknown) => void
     ) => {
-      // Per QUALITY §4.1: validate sender.id matches own extension ID; ignore foreign senders
+      // Validate sender.id matches own extension ID; ignore foreign senders
       if (sender.id !== browser.runtime.id) {
         return undefined;
       }

@@ -1,7 +1,7 @@
 /**
  * src/adapters/github/reconcile.ts
  *
- * Dedupe index persistence + remote folder/blob-SHA reconciliation (P4-T6, PLAN §5, QUALITY §2).
+ * Dedupe index persistence + remote folder/blob-SHA reconciliation.
  * - Reads/writes validated SyncRecord (`synced`) in StoragePort.
  * - Discovers existing Solution.<ext> files and blob SHAs in a remote problem folder so
  *   multi-language READMEs stay complete and re-syncs can reconcile against remote state.

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import * as crypto from 'node:crypto';
 import { computeSolutionHash, normalizeCode, sha256Hex } from '../../src/core/hash.ts';
 
-describe('src/core/hash.ts (P4-T1)', () => {
+describe('src/core/hash.ts', () => {
   it('computes standard NIST SHA-256 digests matching Node crypto', () => {
     for (const sample of ['', 'abc', 'hello world\n', 'def solve():\n    return 42']) {
       const expected = crypto.createHash('sha256').update(sample, 'utf8').digest('hex');
