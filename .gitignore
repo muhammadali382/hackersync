@@ -7,3 +7,9 @@ web-ext-artifacts/
 private/
 .env
 .env.local
+.env.*
+*.xpi
+*.pem
+*.key
+*.p12
+*.pfx

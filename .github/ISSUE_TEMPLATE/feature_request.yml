@@ -1,0 +1,34 @@
+name: Feature request
+description: Propose an improvement to HackerSync
+title: '[Feature] '
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Use fictional examples. Omit private data, credentials, recordings and solution code.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What change would help?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: How should it behave?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context, including any privacy or permission implications

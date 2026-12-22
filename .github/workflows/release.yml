@@ -1,0 +1,124 @@
+name: Release preparation
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Prepare artifacts, submit to Mozilla, or create a GitHub draft
+        type: choice
+        required: true
+        default: package
+        options: [package, sign-unlisted, draft]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hackersync-release
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.manifest.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: node --experimental-strip-types tests/e2e/firefox.mjs
+      - run: node scripts/package-release.mjs
+      - id: manifest
+        run: echo "version=$(node -p "require('./dist/manifest.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: unsigned-${{ github.sha }}
+          path: web-ext-artifacts/
+          if-no-files-found: error
+          retention-days: 7
+
+  protection:
+    if: inputs.operation != 'package'
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require a preconfigured release environment with reviewers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/environments/release" |
+            jq -e 'any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length > 0))'
+
+  sign:
+    if: inputs.operation == 'sign-unlisted'
+    needs: [package, protection]
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: unsigned-${{ github.sha }}
+          path: candidate
+      - name: Check package and extract the extension
+        working-directory: candidate
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          sha256sum -c SHA256SUMS
+          unzip -q "hackersync-$VERSION.zip" -d ../dist
+          cd ..
+          node scripts/assert-prod-dist.mjs
+      - name: Request unlisted Mozilla signing
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.WEB_EXT_API_KEY }}
+          WEB_EXT_API_SECRET: ${{ secrets.WEB_EXT_API_SECRET }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          test -n "$WEB_EXT_API_KEY" && test -n "$WEB_EXT_API_SECRET" || exit 1
+          node node_modules/web-ext/bin/web-ext.js sign --channel unlisted --source-dir dist \
+            --upload-source-code "candidate/hackersync-$VERSION-source.zip"
+
+  draft:
+    if: inputs.operation == 'draft'
+    needs: [package, protection]
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: unsigned-${{ github.sha }}
+      - run: sha256sum -c SHA256SUMS
+      - name: Draft release notes for the reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v$VERSION" --jq .sha)" = "$GITHUB_SHA"
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --generate-notes --title "HackerSync $VERSION" "hackersync-$VERSION-source.zip"

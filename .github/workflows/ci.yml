@@ -1,10 +1,15 @@
 name: CI
 
 on:
+  workflow_call:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -13,10 +18,13 @@ jobs:
   test:
     name: Lint, Test & Build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js 22
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -45,6 +53,11 @@ jobs:
       - name: Build WebExtension
         run: npm run build
 
+      - name: Verify production output and size budgets
+        run: |
+          node scripts/assert-prod-dist.mjs
+          node scripts/check-perf-budgets.mjs
+
       - name: Validate add-on with web-ext lint
         run: npm run ext:lint
 
@@ -66,5 +79,5 @@ jobs:
         run: npm audit --omit=dev
 
       - name: Full dependency security report (non-blocking per Risk R5)
-        run: npm audit || true
+        run: npm audit
         continue-on-error: true

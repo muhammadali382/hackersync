@@ -30,6 +30,19 @@ export const CI_FORBIDDEN_RULES: Array<{
   test: (content: string, filePath: string) => boolean;
 }> = [
   {
+    name: 'Workstation path in repository guidance',
+    test: (c, file) =>
+      /(?:^|[\\/])(?:\.agents|\.github|AGENTS\.md)(?:[\\/]|$)/.test(file) &&
+      /file:\/\/\/|\/(?:home|Users)\/[^/\s]+\/|[A-Z]:\\Users\\/i.test(c),
+  },
+  {
+    name: 'Literal signing credential',
+    test: (c) =>
+      /^\s*(?:WEB_EXT_API_(?:KEY|SECRET)|AMO_JWT_(?:ISSUER|SECRET))\s*[:=]\s*['"]?[a-z0-9._-]{10,}/im.test(
+        c
+      ),
+  },
+  {
     name: 'Bearer Token',
     test: (c) => {
       const matches = c.match(/Bearer\s+[A-Za-z0-9._~+/-]{16,}=*/gi) || [];
@@ -134,7 +147,11 @@ export function runCiSecurityAudit(targetDirs: string[]): {
 
   const walk = (targetPath: string) => {
     if (!fs.existsSync(targetPath)) return;
-    const stat = fs.statSync(targetPath);
+    const stat = fs.lstatSync(targetPath);
+    if (stat.isSymbolicLink()) {
+      violations.push({ file: targetPath, rule: 'Unexpected symlink in audit scope' });
+      return;
+    }
     if (stat.isDirectory()) {
       for (const child of fs.readdirSync(targetPath)) {
         walk(path.join(targetPath, child));
@@ -165,6 +182,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   console.log('Running CI-safe Security and Secret Pattern Audit across repository...\n');
 
   const targetDirs = [
+    ...fs.readdirSync(process.cwd()).filter((name) => name.endsWith('.md')),
+    '.github',
+    '.agents',
+    'build',
     path.join(process.cwd(), 'src'),
     path.join(process.cwd(), 'tests'),
     path.join(process.cwd(), 'scripts'),
@@ -174,7 +195,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 
   const result = runCiSecurityAudit(targetDirs);
   console.log(
-    `Scanned ${result.scannedFiles} file(s) across src/, tests/, scripts/, docs/, and spikes/.`
+    `Scanned ${result.scannedFiles} file(s) across project code, tests, docs, workflows and skills.`
   );
 
   if (!result.success) {

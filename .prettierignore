@@ -7,5 +7,3 @@ private/
 package-lock.json
 tests/fixtures/
 docs/
-.agents/
-AGENTS.md

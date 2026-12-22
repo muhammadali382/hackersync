@@ -12,6 +12,8 @@ HackerSync is an independent, unofficial project. It is not affiliated with or e
 
 [Quick start](#quick-start) · [History import](#import-earlier-solutions) · [Privacy](#privacy-and-permissions) · [Troubleshooting](#troubleshooting) · [Contributing](#contributing)
 
+[Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Support](SUPPORT.md) · [Contributing guide](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)
+
 ## What lands in your repository
 
 Suppose you solve **Simple Array Sum** in Python, then solve it again in C++. With README generation enabled, the problem folder can look like this.

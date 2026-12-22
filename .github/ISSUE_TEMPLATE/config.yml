@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security or privacy issue privately
+    url: https://github.com/muhammadali382/hackersync/blob/main/SECURITY.md
+    about: Follow the private reporting instructions before disclosing any details.
+  - name: Get help
+    url: https://github.com/muhammadali382/hackersync/blob/main/SUPPORT.md
+    about: Troubleshoot sign-in, synchronization and imports.
+  - name: Setup and documentation
+    url: https://github.com/muhammadali382/hackersync#quick-start
+    about: Build, install and configure the extension.

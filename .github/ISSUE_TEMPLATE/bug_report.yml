@@ -1,0 +1,62 @@
+name: Bug report
+description: Report a reproducible problem with HackerSync
+title: '[Bug] '
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Never attach tokens, cookies, device codes, HAR files, account identifiers, private URLs, assessment material or solution code. For potential disclosures or unsafe writes, [report privately](https://github.com/muhammadali382/hackersync/blob/main/SECURITY.md).
+  - type: textarea
+    id: description
+    attributes:
+      label: What went wrong?
+    validations:
+      required: true
+  - type: input
+    id: firefox
+    attributes:
+      label: Firefox version
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and version
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Extension version or commit
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce with synthetic data
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Sanitized diagnostics
+      description: Share only the error code and relevant redacted lines from Diagnostics & data.
+      render: text
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Optional screenshots
+      description: Crop out personal information, tabs, code and account details before uploading.

@@ -45,7 +45,7 @@ We also evaluated scope breadth (`repo` vs `public_repo` vs fine-grained permiss
 ## Verification & Empirical Evidence (Spike 2)
 
 - **Environment:** Firefox 158.0.1 (spike-test profile).
-- **Spike Implementation:** [`spikes/s2-github-device-flow/`](file:///home/aiml/Documents/hackersync/spikes/s2-github-device-flow)
+- **Spike Implementation:** [`spikes/s2-github-device-flow/`](../../spikes/s2-github-device-flow)
 - **Observed Results:**
   1. **Device Flow Execution:** Successfully initiated from background event page and approved by owner on `github.com`.
   2. **Scope Tested:** `read:user`.
