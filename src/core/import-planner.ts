@@ -55,6 +55,7 @@ export function chunkImportItems<T>(items: readonly T[], batchSize = MAX_IMPORT_
 export function planBulkImport(input: {
   readonly candidates: readonly NormalizedSubmissionSummary[];
   readonly synced: SyncRecord;
+  readonly branchFiles?: ReadonlySet<string>;
   readonly nameDir?: string | undefined;
   readonly batchSize?: number | undefined;
   readonly skipLanguages?: readonly string[] | undefined;
@@ -116,6 +117,7 @@ export function planBulkImport(input: {
     const previous = paths.get(pathsRes.value.solutionPath);
     const synced =
       previous &&
+      (!input.branchFiles || input.branchFiles.has(pathsRes.value.solutionPath)) &&
       (previous.submittedAtMs === undefined || previous.submittedAtMs >= cand.submittedAtMs);
     if (synced) alreadySyncedCount++;
 

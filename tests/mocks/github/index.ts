@@ -623,6 +623,15 @@ export function createMockGitHub(options: { clock?: { now: () => number } } = {}
     }
 
     // ------------------------------------------------------------------------
+    if (subPath.startsWith('/git/trees/') && method === 'GET') {
+      const branch = decodeURIComponent(subPath.slice('/git/trees/'.length));
+      if (!repo.branches.has(branch)) return jsonResponse({ message: 'Not Found' }, 404);
+      return jsonResponse({
+        truncated: false,
+        tree: [...repo.files.keys()].map((path) => ({ path, type: 'blob' })),
+      });
+    }
+
     // Route 9: POST /repos/{owner}/{repo}/git/trees
     // Spike 4 evidence (ADR-0004): Merges base_tree and returns deterministic tree SHA
     // ------------------------------------------------------------------------

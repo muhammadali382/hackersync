@@ -92,7 +92,12 @@ export function mountBulkImportPanel(
     });
     render();
     const list = container.querySelector?.('.hs-import-scroll');
-    if (list && id !== 'import-search') {
+    if (
+      list &&
+      (id?.startsWith('import-row-') ||
+        id?.startsWith('import-lang-') ||
+        id === 'import-page-check')
+    ) {
       list.scrollTop = top;
       list.scrollLeft = left;
     }
@@ -204,18 +209,22 @@ export function mountBulkImportPanel(
     const panel = el(
       'div',
       { className: 'hs-settings-block hs-import-panel hs-stack' },
-      target,
-      el('h2', {
-        id: 'import-summary',
-        role: 'status',
-        text: state
-          ? status === 'completed' && state.total === 0
-            ? 'No new solutions found'
-            : statusLabels[status]
-          : error
-            ? 'Import status unavailable'
-            : 'Loading import…',
-      }),
+      el(
+        'div',
+        { className: 'hs-row-between hs-import-heading' },
+        el('h2', {
+          id: 'import-summary',
+          role: 'status',
+          text: state
+            ? status === 'completed' && state.total === 0
+              ? 'No new solutions found'
+              : statusLabels[status]
+            : error
+              ? 'Import status unavailable'
+              : 'Loading import…',
+        }),
+        target
+      ),
       scanning
         ? el('progress', {
             className: 'hs-import-progress',
@@ -227,7 +236,7 @@ export function mountBulkImportPanel(
             },
           })
         : null,
-      state?.scanned !== undefined
+      scanning && state?.scanned !== undefined
         ? el('p', {
             role: 'status',
             text:
@@ -240,19 +249,24 @@ export function mountBulkImportPanel(
       scanning && state?.checking !== undefined
         ? el('p', { text: 'Checking problem difficulty · ' + state.checking + ' checked' })
         : null,
-      (ready || (status === 'completed' && !state?.started)) && state
+      (ready || (status === 'completed' && state?.started === undefined)) && state
         ? el('p', {
-            text:
-              new Set(state.items.map((i) => i.rawSlug)).size +
-              ' problems ready to import · ' +
-              (state.syncedItems?.length ?? 0) +
-              ' solutions already synced on this device',
+            className: 'hs-muted',
+            text: [
+              state.scanned !== undefined ? state.scanned + ' submissions scanned' : '',
+              ready ? new Set(state.items.map((i) => i.rawSlug)).size + ' problems ready' : '',
+              state.syncedItems?.length
+                ? state.syncedItems.length + ' solutions already synced'
+                : '',
+            ]
+              .filter(Boolean)
+              .join(' · '),
           })
         : null,
       (ready || (status === 'completed' && state?.syncedItems?.length)) && state
         ? selection.render(state.items, state.syncedItems ?? [], update)
         : null,
-      state?.started !== undefined
+      running && state?.started !== undefined
         ? el('p', {
             role: 'status',
             text:
@@ -265,7 +279,7 @@ export function mountBulkImportPanel(
                 : ''),
           })
         : null,
-      state?.total && !ready
+      running && state?.total
         ? el('progress', {
             className: 'hs-import-progress',
             attrs: {
@@ -275,28 +289,27 @@ export function mountBulkImportPanel(
             },
           })
         : null,
-      scanning || ready
-        ? null
-        : state && status !== 'idle'
-          ? el(
-              'dl',
-              { className: 'hs-import-stats' },
-              ...[
-                ['Imported', state.done],
-                ['Skipped', state.skipped],
-                ['Failed', state.failed.length],
-              ].map(([label, count]) =>
-                el('div', {}, el('dt', { text: String(label) }), el('dd', { text: String(count) }))
-              )
-            )
-          : el('p', {
+      state?.started !== undefined && !running
+        ? el('p', {
+            role: 'status',
+            text:
+              state.done +
+              ' imported · ' +
+              state.skipped +
+              ' unchanged · ' +
+              state.failed.length +
+              ' failed',
+          })
+        : status === 'idle'
+          ? el('p', {
               className: 'hs-muted',
-              text: 'Scan your accepted HackerRank practice submissions to see what can be imported.',
-            }),
+              text: 'Scan accepted HackerRank practice submissions to choose what to import.',
+            })
+          : null,
       message ? el('p', { className: 'hs-flow-error', role: 'alert', text: message }) : null,
       el(
         'div',
-        { className: 'hs-row' },
+        { className: 'hs-row hs-import-actions' },
         !running && status !== 'scanning' && status !== 'paused'
           ? createButton({
               id: 'import-scan-btn',
@@ -330,7 +343,7 @@ export function mountBulkImportPanel(
               onClick: () => void act('IMPORT_PAUSE'),
             })
           : null,
-        scanning || status === 'running' || status === 'paused' || status === 'ready'
+        scanning || status === 'running' || status === 'paused'
           ? createButton({
               id: 'import-cancel-btn',
               label: scanning ? 'Cancel scan' : 'Cancel import',
@@ -384,12 +397,12 @@ export function mountBulkImportPanel(
     if (history.length && !scanning && !running) {
       container.appendChild(
         el(
-          'section',
-          { className: 'hs-settings-block hs-stack' },
+          'details',
+          { className: 'hs-import-history' },
+          el('summary', { text: 'Recent imports (' + history.length + ')' }),
           el(
             'div',
             { className: 'hs-row-between' },
-            el('h2', { text: 'Recent imports' }),
             createButton({
               label: 'Clear history',
               onClick: () => {

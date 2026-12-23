@@ -52,6 +52,8 @@ A new Python solution updates `Solution.py`. You can still find previous version
 
 Select **Import previous solutions** after setup, or open **Settings → Import history**. Choose **Scan history** to find accepted practice solutions. Check individual problems or select a page, then choose **Select all matching problems** to include every page.
 
+A scan checks previously synced paths against the linked GitHub branch. Synced solutions have no checkbox. If you removed a solution file, choose **Scan again** to make it selectable. Use **Filters** to narrow the list or click a column heading to sort.
+
 **Single** and **Sequential** create one commit per problem. **Bulk** automatically splits the entire selection into commits of up to 10 problems. Review the destination and confirm **Start import**. You can pause and resume, or check **Recent imports** for results and GitHub links. Cancelling leaves existing commits in place. Imported problems don’t increase your dashboard totals.
 
 ## Privacy and permissions

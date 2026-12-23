@@ -199,6 +199,53 @@ describe('bulk import integration', () => {
     expect((await exec.scan()).total).toBe(0);
   });
 
+  it('reopens missing files and excludes confirmed synced rows from selection', async () => {
+    cleanupDoc = installFakeDocument().cleanup;
+    const h = createBulkHarness();
+    await h.initStorage();
+    h.seedDistinctAccepted(2);
+    const exec = h.buildExecutor();
+    await exec.scan();
+    expect((await exec.run()).done).toBe(2);
+    const path = 'problem-0/Solution.py';
+    const head = h.repo.commits.get(h.repo.branches.get('main')!)!;
+    h.repo.files.delete(path);
+    h.repo.trees.set('tree-after-removal', new Map(h.repo.files));
+    h.repo.commits.set('removal', { ...head, sha: 'removal', treeSha: 'tree-after-removal' });
+    h.repo.branches.set('main', 'removal');
+    const plan = await exec.scan();
+    expect(plan).toMatchObject({ state: 'ready', total: 1, skipped: 1 });
+    const selection = new Selection();
+    const view = () =>
+      selection.render(plan.items, plan.syncedItems!, () => {}) as unknown as FakeDomElement;
+    expect(view().findById('import-row-5001')).toBeNull();
+    const box = view().findById('import-row-5000')!;
+    expect(box.disabled).toBe(false);
+    box.checked = true;
+    box.dispatchEvent('change');
+    expect([...selection.ids]).toEqual([5000]);
+    expect(view().findById('import-row-5000')?.checked).toBe(true);
+    const restored = await exec.run({ ids: [...selection.ids], mode: 'single' });
+    expect(restored.done).toBe(1);
+    expect(h.repo.files.get(path)).toBe('print(0)\n');
+    expect((await exec.scan()).total).toBe(0);
+  });
+
+  it('does not treat incomplete GitHub results as missing files', async () => {
+    const h = createBulkHarness();
+    await h.initStorage();
+    h.seedDistinctAccepted(1);
+    const exec = h.buildExecutor();
+    await exec.scan();
+    await exec.run();
+    const fetch = h.mockGh.fetch;
+    h.mockGh.fetch = async (url, init) =>
+      String(url).includes('/git/trees/')
+        ? Response.json({ truncated: true, tree: [] })
+        : fetch(url, init);
+    expect(await exec.scan()).toMatchObject({ state: 'error', total: 0 });
+  });
+
   it('selects every matching page and continues after an alarm and a background restart', async () => {
     cleanupDoc = installFakeDocument().cleanup;
     const h = createBulkHarness();

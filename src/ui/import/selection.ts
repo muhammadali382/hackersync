@@ -23,7 +23,10 @@ export class Selection {
   query = '';
   language = '';
   difficulty = '';
-  sort = 'Newest';
+  sort = '';
+  descending = false;
+  filtersOpen = false;
+  expanded = new Set<string>();
   status = '';
   get mode() {
     return this.ids.size === 1 ? 'single' : this.method;
@@ -32,11 +35,13 @@ export class Selection {
   render(items: Candidate[], synced: Candidate[], update: () => void) {
     const groups = new Map<string, Candidate[]>();
     for (const item of [...items, ...synced]) {
+      if (this.language && item.languageLabel !== this.language) continue;
       const group = groups.get(item.rawSlug) ?? [];
       group.push(item);
       groups.set(item.rawSlug, group);
     }
     const eligible = new Set(items.map((i) => i.submissionId));
+    for (const id of this.ids) if (!eligible.has(id)) this.ids.delete(id);
     const rows = [...groups.values()]
       .map((group) => ({
         ...group[0]!,
@@ -48,15 +53,42 @@ export class Selection {
         (row) =>
           (!this.status || this.status === (row.active.length ? 'Ready' : 'Synced')) &&
           row.title.toLowerCase().includes(this.query.trim().toLowerCase()) &&
-          (!this.language || row.group.some((i) => i.languageLabel === this.language)) &&
           (!this.difficulty || (row.difficulty ?? 'Unknown') === this.difficulty)
       )
-      .sort((a, b) =>
-        this.sort === 'Title'
-          ? a.title.localeCompare(b.title)
-          : this.sort === 'Oldest'
-            ? a.date - b.date
-            : b.date - a.date
+      .sort((a, b) => {
+        const compare =
+          this.sort === 'Problem'
+            ? a.title.localeCompare(b.title)
+            : this.sort === 'Difficulty'
+              ? ['easy', 'medium', 'hard', 'Unknown'].indexOf(a.difficulty ?? 'Unknown') -
+                ['easy', 'medium', 'hard', 'Unknown'].indexOf(b.difficulty ?? 'Unknown')
+              : this.sort === 'Language'
+                ? a.languageLabel.localeCompare(b.languageLabel)
+                : this.sort === 'Status'
+                  ? Number(!a.active.length) - Number(!b.active.length)
+                  : Number(!a.active.length) - Number(!b.active.length) || b.date - a.date;
+        return this.descending ? -compare : compare;
+      });
+    const heading = (text: string) =>
+      el(
+        'th',
+        {
+          attrs: {
+            'aria-sort':
+              this.sort === text ? (this.descending ? 'descending' : 'ascending') : 'none',
+          },
+        },
+        el('button', {
+          type: 'button',
+          id: 'import-sort-' + text,
+          text: text + (this.sort === text ? (this.descending ? ' ↓' : ' ↑') : ''),
+          onClick: () => {
+            this.descending = this.sort === text && !this.descending;
+            this.sort = text;
+            this.page = 0;
+            update();
+          },
+        })
       );
     const start = this.page * 25;
     const visible = rows.slice(start, start + 25);
@@ -90,11 +122,15 @@ export class Selection {
       const input = el(
         'select',
         {
+          id: 'import-' + label.replaceAll(' ', '-'),
           className: 'hs-select',
           attrs: { 'aria-label': label },
           onChange: (e) => {
             choose((e.target as HTMLSelectElement).value);
-            this.page = 0;
+            if (label !== 'Commit method') {
+              this.page = 0;
+              this.filtersOpen = false;
+            }
             update();
           },
         },
@@ -117,7 +153,7 @@ export class Selection {
       opt.textContent = methods[opt.value as Method];
     return el(
       'div',
-      { className: 'hs-stack' },
+      { className: 'hs-stack hs-import-selection' },
       el(
         'div',
         { className: 'hs-import-filters' },
@@ -134,56 +170,86 @@ export class Selection {
             update();
           },
         }),
-        select(
-          'All languages',
-          ['', ...new Set([...items, ...synced].map((i) => i.languageLabel))],
-          this.language,
-          (v) => (this.language = v)
-        ),
-        select(
-          'All difficulties',
-          ['', 'easy', 'medium', 'hard', 'Unknown'],
-          this.difficulty,
-          (v) => (this.difficulty = v)
-        ),
-        select('All statuses', ['', 'Ready', 'Synced'], this.status, (v) => (this.status = v)),
-        select('Sort by', ['Newest', 'Oldest', 'Title'], this.sort, (v) => (this.sort = v))
+        el(
+          'details',
+          { className: 'hs-import-menu', attrs: this.filtersOpen ? { open: '' } : {} },
+          el('summary', {
+            id: 'import-filters',
+            text:
+              'Filters' +
+              ([this.language, this.difficulty, this.status].filter(Boolean).length ? ' •' : ''),
+            onClick: () => {
+              this.filtersOpen = !this.filtersOpen;
+            },
+          }),
+          el(
+            'div',
+            { className: 'hs-stack' },
+            select(
+              'All languages',
+              ['', ...new Set([...items, ...synced].map((i) => i.languageLabel))],
+              this.language,
+              (v) => (this.language = v)
+            ),
+            select(
+              'All difficulties',
+              ['', 'easy', 'medium', 'hard', 'Unknown'],
+              this.difficulty,
+              (v) => (this.difficulty = v)
+            ),
+            select('All statuses', ['', 'Ready', 'Synced'], this.status, (v) => (this.status = v)),
+            createButton({
+              label: 'Reset filters',
+              onClick: () => {
+                this.language = this.difficulty = this.status = '';
+                this.page = 0;
+                this.filtersOpen = false;
+                update();
+              },
+            })
+          )
+        )
       ),
       el(
         'div',
         { className: 'hs-import-toolbar hs-row' },
-        el('strong', { text: picked + ' selected', role: 'status' }),
-        createButton({
-          label: 'Clear',
-          disabled: !picked,
-          onClick: () => {
-            this.ids.clear();
-            update();
-          },
-        }),
+        items.length ? el('strong', { text: picked + ' selected', role: 'status' }) : null,
+        picked
+          ? createButton({
+              label: 'Clear',
+              onClick: () => {
+                this.ids.clear();
+                update();
+              },
+            })
+          : null,
         el('span', {
           text: (count ? start + 1 : 0) + '–' + (start + visible.length) + ' of ' + count,
         }),
-        createButton({
-          label: '‹',
-          ariaLabel: 'Previous page',
-          disabled: !start,
-          onClick: () => {
-            this.page--;
-            update();
-          },
-        }),
-        createButton({
-          label: '›',
-          ariaLabel: 'Next page',
-          disabled: start + 25 >= count,
-          onClick: () => {
-            this.page++;
-            update();
-          },
-        })
+        count > 25
+          ? createButton({
+              label: '‹',
+              ariaLabel: 'Previous page',
+              disabled: !start,
+              onClick: () => {
+                this.page--;
+                update();
+              },
+            })
+          : null,
+        count > 25
+          ? createButton({
+              label: '›',
+              ariaLabel: 'Next page',
+              disabled: start + 25 >= count,
+              onClick: () => {
+                this.page++;
+                update();
+              },
+            })
+          : null
       ),
-      allPage && matching.some((i) => !this.ids.has(i.submissionId))
+      (allPage || !current.length) && matching.some((i) => !this.ids.has(i.submissionId))
         ? createButton({
             id: 'import-select-all',
             label:
@@ -206,9 +272,11 @@ export class Selection {
               el(
                 'th',
                 {},
-                checkbox(current, 'Select eligible problems on this page', 'import-page-check')
+                current.length
+                  ? checkbox(current, 'Select eligible problems on this page', 'import-page-check')
+                  : null
               ),
-              ...['Problem', 'Difficulty', 'Language', 'Status'].map((text) => el('th', { text }))
+              ...['Problem', 'Difficulty', 'Language', 'Status'].map(heading)
             )
           ),
           el(
@@ -218,7 +286,13 @@ export class Selection {
               el(
                 'tr',
                 {},
-                el('td', {}, checkbox(row.active, row.title, 'import-row-' + row.submissionId)),
+                el(
+                  'td',
+                  {},
+                  row.active.length
+                    ? checkbox(row.active, row.title, 'import-row-' + row.submissionId)
+                    : null
+                ),
                 el(
                   'td',
                   {},
@@ -244,17 +318,25 @@ export class Selection {
                     ? row.languageLabel
                     : el(
                         'details',
-                        {},
-                        el('summary', { text: row.group.length + ' languages' }),
+                        { attrs: this.expanded.has(row.rawSlug) ? { open: '' } : {} },
+                        el('summary', {
+                          text: row.group.length + ' languages',
+                          onClick: () => {
+                            if (this.expanded.has(row.rawSlug)) this.expanded.delete(row.rawSlug);
+                            else this.expanded.add(row.rawSlug);
+                          },
+                        }),
                         ...row.group.map((i) =>
                           el(
                             'label',
                             {},
-                            checkbox(
-                              eligible.has(i.submissionId) ? [i] : [],
-                              row.title + ' ' + i.languageLabel,
-                              'import-lang-' + i.submissionId
-                            ),
+                            eligible.has(i.submissionId)
+                              ? checkbox(
+                                  [i],
+                                  row.title + ' ' + i.languageLabel,
+                                  'import-lang-' + i.submissionId
+                                )
+                              : null,
                             i.languageLabel + (eligible.has(i.submissionId) ? '' : ' · Synced')
                           )
                         )
@@ -267,20 +349,12 @@ export class Selection {
         )
       ),
       !count ? el('p', { text: 'No problems match these filters.' }) : null,
-      el('label', { htmlFor: 'import-method', text: 'Commit method' }),
-      method,
-      el('p', {
-        className: 'hs-muted',
-        text:
-          this.mode === 'bulk'
-            ? 'All selected problems will be processed in groups of up to 10.'
-            : 'Each selected problem gets its own commit using your automatic sync template.',
-      }),
-      this.mode !== 'sequential'
+      picked ? method : null,
+      picked && this.mode !== 'sequential'
         ? el(
             'details',
             { attrs: this.custom ? { open: '' } : {} },
-            el('summary', { text: 'Customize commit message' }),
+            el('summary', { text: 'Advanced · commit message' }),
             el('input', {
               className: 'hs-input',
               attrs: { maxlength: '72', 'aria-label': 'Custom commit summary' },

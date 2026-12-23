@@ -10,6 +10,7 @@ import { z } from 'zod';
 import type { GitHubClient } from '../adapters/github/api.js';
 import {
   inspectRemoteProblemFolder,
+  readBranchFiles,
   ownedFoldersInDirectory,
   readSyncRecord,
   recordSyncedSolve,
@@ -447,12 +448,32 @@ export function createBulkImportExecutor(deps: BulkImportDeps): BulkImportExecut
       }
 
       const synced = await readSyncRecord(deps.storage);
-      const plan = planBulkImport({
+      const inputs = {
         candidates: historyRes.value.candidates,
         synced,
-
         skipLanguages: settings.skipLanguages,
-      });
+      };
+      let plan = planBulkImport(inputs);
+      if (plan.syncedItems.length) {
+        const clients = await deps.createGitHubClients((ms) => {
+          retry = ms;
+        });
+        const files =
+          clients && settings.repo ? await readBranchFiles(clients.client, settings.repo) : null;
+        const current = await readBulkImportState(deps.storage, deps.clock.now());
+        if (current.state !== 'scanning' || current.scanId !== scanning.scanId) return current;
+        if (!files?.ok) {
+          if (retry || files?.error.code === ErrorCode.RATE_LIMITED)
+            return save({ ...scanning, retryAt: deps.clock.now() + (retry || 60000) });
+          return save({
+            ...scanning,
+            state: 'error',
+            lastError:
+              'Could not verify the linked GitHub branch. Check repository access and scan again.',
+          });
+        }
+        plan = planBulkImport({ ...inputs, branchFiles: files.value });
+      }
 
       const groups = new Map<string, PlannedImportItem[]>();
       for (const item of plan.toImport) {

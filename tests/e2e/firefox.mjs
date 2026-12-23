@@ -119,7 +119,24 @@ async function scenario(endpoint) {
     await wait('onboarding-complete', "You're all set!");
     await wait('onboarding-sync-state', 'Enabled');
     (await wait('onboarding-import')).click();
-    (await wait('import-scan-btn')).click();
+    frame.width = '1040';
+    frame.height = '720';
+    const scan = await wait('import-scan-btn');
+    const shellHeight = () =>
+      frame.contentDocument.querySelector('.hs-settings-shell').offsetHeight;
+    const initialHeight = shellHeight();
+    scan.click();
+    const page = await wait('import-page-check');
+    const importDoc = page.ownerDocument;
+    (await wait('import-filters')).click();
+    if (!importDoc.querySelector('.hs-import-menu').open) throw new Error('filters closed');
+    (await wait('import-filters')).click();
+    (await wait('import-sort-Problem')).click();
+    const row = importDoc.querySelector('[id^="import-row-"]');
+    row.click();
+    if (shellHeight() !== initialHeight) throw new Error('settings height changed');
+    if (!importDoc.getElementById(row.id).checked) throw new Error('row selection');
+    importDoc.getElementById(row.id).click();
     (await wait('import-page-check')).click();
     (await wait('import-start-btn')).click();
     (await wait('import-confirm-dialog-confirm')).click();
@@ -127,6 +144,8 @@ async function scenario(endpoint) {
     await report('committed');
     (await wait('import-scan-btn')).click();
     await wait('import-summary', 'No new solutions found');
+    if (importDoc.querySelector('.hs-import-table input, #import-start-btn, #import-method'))
+      throw new Error('synced solutions selectable');
     await report('deduplicated');
     // Simulate persisted work after detection. Firefox delivers the real alarm.
     const now = Date.now();

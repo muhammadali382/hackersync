@@ -230,3 +230,8 @@ export const RepositoryValidationErrorSchema = z.object({
     )
     .optional(),
 });
+
+export const CompleteTreeSchema = z.object({
+  truncated: z.literal(false),
+  tree: z.array(z.object({ path: z.string().min(1), type: z.enum(['blob', 'tree', 'commit']) })),
+});

@@ -15,7 +15,11 @@ import { ErrorCode } from '../../shared/errors.js';
 import type { StoragePort } from '../../shared/ports.js';
 import { err, ok, type Result } from '../../shared/result.js';
 import type { GitHubClient } from './api.js';
-import { ContentResponseSchema, FolderContentResponseSchema } from './schemas.js';
+import {
+  CompleteTreeSchema,
+  ContentResponseSchema,
+  FolderContentResponseSchema,
+} from './schemas.js';
 
 export const SYNCED_STORAGE_KEY = 'synced';
 
@@ -346,4 +350,24 @@ export async function inspectRemoteProblemFolder(
     existingSolutions,
     remoteBlobs,
   });
+}
+
+// One branch snapshot per scan. Never infer absence from a partial listing.
+export async function readBranchFiles(
+  client: GitHubClient,
+  repo: { owner: string; name: string; branch: string }
+) {
+  const path =
+    '/repos/' +
+    encodeURIComponent(repo.owner) +
+    '/' +
+    encodeURIComponent(repo.name) +
+    '/git/trees/' +
+    encodeURIComponent(repo.branch) +
+    '?recursive=1';
+  const result = await client.get(path, { cache: 'no-store' }, CompleteTreeSchema);
+  if (!result.ok) return result;
+  return ok(
+    new Set(result.value.tree.filter((entry) => entry.type === 'blob').map((entry) => entry.path))
+  );
 }
