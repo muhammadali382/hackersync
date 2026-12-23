@@ -1,21 +1,24 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (unreleased)
 
-The current development manifest is version 0.1.0. A signed release has not been verified.
+HackerSync’s first release lets you save accepted HackerRank practice solutions to a GitHub repository you choose.
 
-### Added
+### Sync and organize solutions
 
-- Firefox submission detection, assessment filtering and automatic GitHub sync for accepted practice solutions.
-- Device authorization, private repository setup, per-problem README generation and configurable commit messages.
-- A resumable history import, retry queue, diagnostics and local data controls.
-- Automated Firefox testing with local mock services, dependency checks and release preparation.
+- Connect GitHub through device authorization. Create a private repository or link an existing one. Public repositories require confirmation.
+- Save solutions by problem and language. HackerSync skips identical submissions and preserves existing folder paths.
+- Generate a README with a link to the challenge. Customize commit messages and control when problem statements are included.
+- Track sync activity in the Firefox popup and open the corresponding GitHub commit.
 
-### Fixed
+### Import earlier work
 
-- Public destinations require explicit confirmation. Folder ownership checks use the exact destination directory.
-- Previously synced challenges keep their saved paths when titles or import prefixes change.
+- Scan accepted practice submissions and filter by language, difficulty or sync status.
+- Select individual problems or all matching results. Create one commit per problem or group up to 10 problems per commit.
+- Pause and resume an import, retry failed items and review recent imports. Scan again to restore eligibility for missing files.
 
-### Compatibility
+### Privacy and compatibility
 
-Desktop Firefox 140 or later is required for built-in data consent. Live-account and signed-build checks remain pending.
+- Assessment protection is enabled by default. HackerSync skips submissions it cannot verify as practice while this protection is on.
+- Settings, credentials and sync history stay in your Firefox profile. HackerSync uses no analytics service.
+- Desktop Firefox 140 or later is required. HackerSync relies on unofficial HackerRank endpoints that can change.

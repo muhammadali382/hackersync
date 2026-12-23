@@ -70,6 +70,13 @@ function extensionBuildPlugin(options: { outDir: string; isDev: boolean }): Plug
           'utf-8'
         );
 
+        const projectLicense = fs.readFileSync(resolve('LICENSE'), 'utf8');
+        const zodLicense = fs.readFileSync(resolve('node_modules/zod/LICENSE'), 'utf8');
+        fs.writeFileSync(
+          resolve(distDir, 'LICENSES.txt'),
+          `HackerSync\n\n${projectLicense.trim()}\n\nZod\n\n${zodLicense.trim()}\n`
+        );
+
         // 4. In dev mode, write DEV_BUILD marker
         const devBuildPath = resolve(distDir, 'DEV_BUILD');
         if (isDev) {

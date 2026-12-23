@@ -1,3 +1,5 @@
+import { EXTENSION_VERSION } from './shared/constants.ts';
+
 export interface WebExtensionManifestV2 {
   manifest_version: 2;
   name: string;
@@ -45,7 +47,7 @@ export function generateManifest(options: ManifestOptions = {}): WebExtensionMan
   return {
     manifest_version: 2,
     name: options.isDev ? 'HackerSync (DEV)' : 'HackerSync',
-    version: '0.1.0',
+    version: EXTENSION_VERSION,
     description: 'Sync accepted HackerRank solutions directly to your GitHub repository.',
     browser_specific_settings: {
       gecko_android: { strict_min_version: '142.0' },

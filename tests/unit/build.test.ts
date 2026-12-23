@@ -33,6 +33,13 @@ describe('Vite Multi-Entry Build Output Invariants', () => {
     }
   });
 
+  it('ships the project and Zod licenses with the extension', () => {
+    const notices = fs.readFileSync(path.join(distDir, 'LICENSES.txt'), 'utf8');
+    for (const file of ['LICENSE', 'node_modules/zod/LICENSE']) {
+      expect(notices).toContain(fs.readFileSync(file, 'utf8').trim());
+    }
+  });
+
   it('ensures background.js and content.js contain no top-level import or export statements', () => {
     const scripts = ['background.js', 'content.js'];
 

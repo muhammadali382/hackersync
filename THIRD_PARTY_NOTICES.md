@@ -4,11 +4,13 @@ HackerSync bundles minimal third-party software. Runtime extension code has **on
 
 ## Production Dependencies (Bundled in Extension)
 
+The extension package includes the full HackerSync and Zod license texts in `LICENSES.txt`.
+
 - **zod** (`4.6.7`) — MIT License — TypeScript-first schema validation (`https://zod.dev`).
 
 ## Development & Build Tooling (Not Bundled)
 
-- **vite** (`8.3.5`) — MIT License — Module bundler
+- **vite** (`8.3.8`) — MIT License — Module bundler
 - **typescript** (`6.0.3`) — Apache-2.0 License — Static type checker
 - **vitest** (`4.1.12`) — MIT License — Unit and integration test runner
 - **eslint** (`10.13.0`), **@eslint/js** (`10.0.1`), **typescript-eslint** (`8.72.0`) — MIT License — Linting and layer boundary enforcement

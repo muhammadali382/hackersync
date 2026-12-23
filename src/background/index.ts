@@ -10,7 +10,7 @@ import { notificationsPort } from '../platform/notifications.ts';
 import { systemRandom as randomPort } from '../platform/random.ts';
 import { storagePort } from '../platform/storage.ts';
 import { webRequestPort } from '../platform/webRequest.ts';
-import { GITHUB_AUTH_ALARM_NAME } from '../shared/constants.ts';
+import { EXTENSION_VERSION, GITHUB_AUTH_ALARM_NAME } from '../shared/constants.ts';
 import { DiagnosticsRingBuffer } from '../shared/diagnostics.ts';
 import { createLogger, type LogEntry } from '../shared/logger.ts';
 import { getAuthState, handleAuthAlarm } from './auth-flow.ts';
@@ -21,7 +21,7 @@ import { createSyncOrchestrator } from './orchestrator.ts';
 import { createRouter } from './router.ts';
 import { createSyncScheduler } from './scheduler.ts';
 
-export const EXTENSION_VERSION = '0.1.0';
+export { EXTENSION_VERSION };
 
 // Diagnostics & Logging infrastructure
 const diagnosticsBuffer = new DiagnosticsRingBuffer(500);
