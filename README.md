@@ -2,18 +2,17 @@
 
 **HackerSync is a Firefox extension that automatically saves accepted HackerRank practice solutions to GitHub.** Each problem gets its own folder. You can also import earlier solutions and choose how to group them into commits.
 
-[Quick start](#quick-start) · [Example](#what-gets-saved) · [Import history](#import-earlier-solutions) · [Privacy](#privacy-and-permissions) · [FAQ](#faq)
+[Product overview](#product-overview) · [Quick start](#quick-start) · [Example](#what-gets-saved) · [Import history](#import-earlier-solutions) · [Privacy](#privacy-and-permissions) · [FAQ](#faq)
 
 **Development preview.** HackerSync is available to try locally. Start with a private test repository while the Firefox listing is in preparation.
 
-![HackerSync shows a successful GitHub commit and the two files saved for Simple Array Sum](docs/images/automatic-sync.png)
+## Product overview
 
-## Features
+![HackerSync in Firefox showing automatic sync, repository setup, history imports, commit templates, sync preferences and four popup themes](docs/images/overview.png)
 
-- Sync accepted solutions and skip identical submissions.
-- Generate a README for each problem with a link to the challenge.
-- Preview earlier solutions before importing them.
-- Pause automatic sync, filter languages and customize commit messages in Settings.
+Open the popup to see whether your solution reached GitHub and follow the link to its commit. HackerSync skips identical submissions. You can pause automatic sync or exclude languages in **Settings → Sync behavior**.
+
+[Sync preview](docs/images/automatic-sync.png) · [Repository setup](docs/images/onboarding.png) · [Import selection](docs/images/import.png) · [Commit templates](docs/images/output.png) · [Themes](docs/images/themes.png)
 
 ## Quick start
 
@@ -38,16 +37,9 @@ Keep the terminal open while you use the new Firefox window. **Sign in to Hacker
 3. After approval, return to HackerSync if setup hasn’t reopened. Create a private repository or choose one you can write to. Confirm the repository name, visibility and whether automatic sync is enabled.
 4. Select **Open HackerRank** and submit a practice solution. Once it’s **Accepted**, check the HackerSync popup for sync status and open your repository to see the files.
 
-<details>
-<summary>See the connected repository and automatic sync status</summary>
-
-![Setup complete with a private example repository and automatic sync enabled](docs/images/onboarding.png)
-
-</details>
-
 ## What gets saved
 
-With README generation enabled, a Python solution for **Simple Array Sum** creates one folder.
+With README generation enabled, HackerSync includes a link to the challenge. A Python solution for **Simple Array Sum** creates one folder.
 
 ```text
 simple-array-sum/
@@ -65,22 +57,11 @@ A new Python solution updates `Solution.py`. You can still find previous version
 4. Choose **Single** or **Sequential** for one commit per problem. **Bulk** groups up to 10 problems per commit and continues until it processes your full selection.
 5. Select **Import selected**, review the destination and confirm **Start import**.
 
-![HackerSync import screen with two HackerRank problems selected for separate GitHub commits](docs/images/import.png)
-
 You can pause and resume an import. **Recent imports** shows results and links to GitHub. Cancelling leaves completed commits in place.
 
 ## Customize HackerSync
 
 Open **Settings → Output & templates** to preview commit messages and choose when to include problem statements. Under **Theme**, choose a popup layout and save it.
-
-<details>
-<summary>Preview commit settings and all four themes</summary>
-
-![Commit message previews for first and updated solutions, with problem statements restricted to private repositories](docs/images/output.png)
-
-![Lilac Link, Mint Console, Apricot Timeline and Cobalt Status popup layouts using sample data](docs/images/themes.png)
-
-</details>
 
 ## Privacy and permissions
 
