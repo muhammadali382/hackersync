@@ -18,7 +18,7 @@ import {
   writeSyncRecord,
 } from '../adapters/github/reconcile.js';
 import type { HackerRankClient } from '../adapters/hackerrank/client.js';
-import { evaluateAssessmentGuard } from '../adapters/hackerrank/guard.js';
+import { evaluateAssessmentGuard, classifyChallenge } from '../adapters/hackerrank/guard.js';
 import {
   buildProblemUrl,
   normalizeChallenge,
@@ -272,6 +272,17 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
       };
     }
 
+    if (
+      String(subRes.value.id) !== job.submissionId ||
+      (subRes.value.challenge_slug ?? subRes.value.slug) !== job.slug ||
+      subRes.value.contest_slug !== contestSlug
+    ) {
+      return {
+        kind: 'err',
+        code: ErrorCode.VALIDATION_FAILED,
+        message: 'Submission does not match the requested problem.',
+      };
+    }
     const verdict = classifySubmissionVerdict(subRes.value);
     if (verdict === 'pending') {
       return {
@@ -563,10 +574,29 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
 
       const challengeRes = await hrClient.getChallenge(normalized.contestSlug, normalized.slug);
       if (challengeRes.ok) {
+        const decision = classifyChallenge(challengeRes.value);
+        if (settings.assessmentGuard && !decision.allowed)
+          return handleStepFailure(job, decision.code, decision.reason);
+        if (
+          challengeRes.value.slug !== normalized.slug ||
+          challengeRes.value.contest_slug !== normalized.contestSlug
+        )
+          return handleStepFailure(
+            job,
+            ErrorCode.VALIDATION_FAILED,
+            'Challenge does not match submission.'
+          );
         const normChallenge = normalizeChallenge(challengeRes.value);
         if (normChallenge.ok) {
           ctx.challenge = normChallenge.value;
         }
+      } else if (settings.assessmentGuard) {
+        return handleStepFailure(
+          job,
+          challengeRes.error.code,
+          challengeRes.error.message,
+          challengeRes.error.retryAfterMs
+        );
       } else if (needStatement && challengeRes.error.code !== ErrorCode.REPO_MISSING) {
         // Non-404 transient failure when statement is explicitly required -> retryable
         if (shouldRetry({ attempts: job.attempts, errorCode: challengeRes.error.code })) {

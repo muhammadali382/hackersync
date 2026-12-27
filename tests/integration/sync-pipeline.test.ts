@@ -564,6 +564,31 @@ describe('sync pipeline integration', () => {
   });
 });
 
+it.each(['company challenge', 'wrong submission ID', 'wrong slug', 'custom submission'])(
+  'blocks %s before writing',
+  async (scenario) => {
+    const h = createTestHarness();
+    await h.initStorage();
+    h.seedSubmission({
+      id: 101,
+      slug: 'two-sum',
+      name: 'Two Sum',
+      language: 'python3',
+      code: 'print(1)',
+    });
+    const model = h.mockHr.state.submissions.get(101)!.model;
+    if (scenario === 'company challenge')
+      Object.assign(h.mockHr.state.challenges.get('master/two-sum')!.detail, { company_id: 42 });
+    if (scenario === 'wrong submission ID') Object.assign(model, { id: 999 });
+    if (scenario === 'wrong slug') Object.assign(model, { slug: 'different' });
+    if (scenario === 'custom submission') Object.assign(model, { custom: true });
+    await h
+      .buildOrchestrator()
+      .scheduler.enqueueAndRun({ submissionId: '101', slug: 'two-sum', contestSlug: 'master' });
+    expect(h.repo.commits.size).toBe(1);
+  }
+);
+
 it('tracks the current file across runtime aliases', async () => {
   const h = createTestHarness();
   await h.initStorage();

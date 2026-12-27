@@ -348,35 +348,59 @@ export function createBulkImportExecutor(deps: BulkImportDeps): BulkImportExecut
     ];
 
     let difficulty: string | null = item.difficulty ?? null;
-    if (options.includeReadme) {
-      let statementHtml: string | null = null;
-      let domain: string | null = normalized.domain;
-
-      if (shouldIncludeStatement(options.includeStatement, options.isPrivateRepo)) {
-        const chRes = await hrClient.getChallenge(item.contestSlug, item.rawSlug);
-        if (!chRes.ok && chRes.error.code === ErrorCode.RATE_LIMITED)
+    let statementHtml: string | null = null;
+    let domain: string | null = normalized.domain;
+    const includeStatement =
+      options.includeReadme &&
+      shouldIncludeStatement(options.includeStatement, options.isPrivateRepo);
+    if (options.assessmentGuard || includeStatement) {
+      const chRes = await hrClient.getChallenge(item.contestSlug, item.rawSlug);
+      if (!chRes.ok && (options.assessmentGuard || chRes.error.code === ErrorCode.RATE_LIMITED))
+        return {
+          ok: false,
+          retryAfterMs: chRes.error.retryAfterMs,
+          failure: {
+            submissionId: item.submissionId,
+            slug: item.rawSlug,
+            title: item.title,
+            languageId: item.languageId,
+            errorCode: chRes.error.code,
+            message: chRes.error.message,
+          },
+        };
+      if (chRes.ok) {
+        const decision = evaluateAssessmentGuard({
+          submission: subRes.value,
+          challenge: chRes.value,
+          assessmentGuardEnabled: options.assessmentGuard,
+        });
+        if (
+          !decision.ok ||
+          chRes.value.slug !== item.rawSlug ||
+          chRes.value.contest_slug !== item.contestSlug
+        ) {
           return {
             ok: false,
-            retryAfterMs: chRes.error.retryAfterMs,
             failure: {
               submissionId: item.submissionId,
               slug: item.rawSlug,
               title: item.title,
               languageId: item.languageId,
-              errorCode: chRes.error.code,
-              message: chRes.error.message,
+              errorCode: decision.ok ? ErrorCode.VALIDATION_FAILED : decision.error.code,
+              message: decision.ok ? 'Challenge does not match submission.' : decision.error.reason,
             },
           };
-        if (chRes.ok) {
-          const normCh = normalizeChallenge(chRes.value);
-          if (normCh.ok) {
-            statementHtml = normCh.value.statementHtml;
-            difficulty = normCh.value.difficulty;
-            domain = normCh.value.domain ?? domain;
-          }
+        }
+        const normCh = normalizeChallenge(chRes.value);
+        if (normCh.ok) {
+          if (includeStatement) statementHtml = normCh.value.statementHtml;
+          difficulty = normCh.value.difficulty;
+          domain = normCh.value.domain ?? domain;
         }
       }
+    }
 
+    if (options.includeReadme) {
       const readme = renderReadme({
         title: normalized.title || item.title,
         difficulty,
