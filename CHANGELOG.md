@@ -1,6 +1,13 @@
 # Changelog
 
-## 1.0.0 (unreleased)
+## 1.0.1 (unreleased)
+
+- Queued syncs check the original GitHub account, repository, visibility and branch. Recover pending work from earlier versions through **Settings → Import history**.
+- Automatic sync and imports check challenge details for assessment indicators. Automatic sync also checks the returned submission identity.
+- A delayed retry can no longer replace a newer synced solution. Runtime variants sharing one file use the latest synced submission for duplicate checks.
+- Imports honour a saved folder prefix for new problems.
+
+## 1.0.0
 
 HackerSync’s first release lets you save accepted HackerRank practice solutions to a GitHub repository you choose.
 
