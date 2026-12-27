@@ -60,6 +60,7 @@ export const JobSchema = z
     submissionId: z.string().min(1).max(128),
     slug: z.string().min(1).max(128),
     contestSlug: z.string().max(128).optional(),
+    destination: z.string().length(64).optional(),
     state: JobStateSchema,
     createdAt: z.number().int().nonnegative(),
     updatedAt: z.number().int().nonnegative(),
@@ -86,6 +87,7 @@ export function normalizeDifficulty(value: string | null | undefined): Difficult
 export const SolveRecordSchema = z
   .object({
     imported: z.boolean().optional(),
+    submissionId: z.number().int().nonnegative().optional(),
     submittedAtMs: z.number().nonnegative().optional(),
     hash: z.string().min(1).max(128),
     commitSha: z.string().min(1).max(128),

@@ -31,7 +31,12 @@ const ALLOWED_TRANSITIONS: Readonly<Record<JobState, readonly JobState[]>> = {
     JobState.RETRYING,
     JobState.FAILED,
   ],
-  [JobState.FETCHING_STATEMENT]: [JobState.RENDERING, JobState.RETRYING, JobState.FAILED],
+  [JobState.FETCHING_STATEMENT]: [
+    JobState.COMPLETED,
+    JobState.RENDERING,
+    JobState.RETRYING,
+    JobState.FAILED,
+  ],
   [JobState.RENDERING]: [
     JobState.COMMITTING,
     JobState.COMPLETED,
@@ -93,6 +98,7 @@ export function transitionJob(
 
   const updated: Job = {
     id: job.id,
+    ...(job.destination ? { destination: job.destination } : {}),
     submissionId: job.submissionId,
     slug: job.slug,
     ...(job.contestSlug !== undefined ? { contestSlug: job.contestSlug } : {}),

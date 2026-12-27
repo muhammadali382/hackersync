@@ -437,21 +437,12 @@ describe('sync pipeline integration', () => {
       });
 
       // Seed an interrupted job frozen at `state` before background restart
-      const jobId = `job-resume-${i}`;
-      await h.storage.set({
-        [JOBS_STORAGE_KEY]: {
-          [jobId]: {
-            id: jobId,
-            submissionId: String(subId),
-            slug,
-            contestSlug: 'master',
-            state,
-            createdAt: h.clock.now(),
-            updatedAt: h.clock.now(),
-            attempts: 0,
-          },
-        },
+      const pending = await h.buildOrchestrator().orchestrator.enqueueSubmission({
+        submissionId: String(subId),
+        slug,
+        contestSlug: 'master',
       });
+      await h.storage.set({ [JOBS_STORAGE_KEY]: { [pending.id]: { ...pending, state } } });
 
       // Fresh orchestrator + scheduler simulating background restart
       const { orchestrator, scheduler } = h.buildOrchestrator();
@@ -571,4 +562,117 @@ describe('sync pipeline integration', () => {
     expect(h.repo.files.get('concurrent-a/Solution.py')).toBe('print("a")\n');
     expect(h.repo.files.get('concurrent-b/Solution.py')).toBe('print("b")\n');
   });
+});
+
+it('tracks the current file across runtime aliases', async () => {
+  const h = createTestHarness();
+  await h.initStorage();
+  const { scheduler } = h.buildOrchestrator();
+  for (const id of [101, 102, 103]) {
+    h.seedSubmission({
+      id,
+      slug: 'two-sum',
+      name: 'Two Sum',
+      language: id === 102 ? 'pypy3' : 'python3',
+      code: id === 102 ? 'print(2)' : 'print(1)',
+    });
+    await scheduler.enqueueAndRun({ submissionId: String(id), slug: 'two-sum' });
+  }
+  expect(h.repo.files.get('two-sum/Solution.py')).toBe('print(1)');
+});
+
+it('holds legacy jobs without an original destination', async () => {
+  const h = createTestHarness();
+  await h.initStorage();
+  h.seedSubmission({ id: 101, slug: 'sum', name: 'Sum', language: 'python3', code: 'print(1)' });
+  await h.storage.set({
+    [JOBS_STORAGE_KEY]: {
+      old: {
+        id: 'old',
+        submissionId: '101',
+        slug: 'sum',
+        state: JobState.ENQUEUED,
+        createdAt: 1,
+        updatedAt: 1,
+        attempts: 0,
+      },
+    },
+  });
+  await h.buildOrchestrator().scheduler.resumePending();
+  expect(h.repo.commits.size).toBe(1);
+});
+it('keeps private retries out of a new public repository', async () => {
+  const h = createTestHarness();
+  await h.initStorage();
+  const { scheduler } = h.buildOrchestrator();
+  h.mockGh.inject.throwNextNetworkError('offline');
+  h.seedSubmission({ id: 801, slug: 'sum', name: 'Sum', language: 'python3', code: 'print(801)' });
+  await scheduler.enqueueAndRun({ submissionId: '801', slug: 'sum' });
+  const publicRepo = { ...structuredClone(h.repo), name: 'public', private: false };
+  h.mockGh.state.repos.set('octocat/public', publicRepo);
+  const { createRouter } = await import('../../src/background/router.ts');
+  const router = createRouter({
+    ...h,
+    diagnostics: new DiagnosticsRingBuffer(20),
+    logger: createLogger({ clock: h.clock, sink: () => {} }),
+    fetch: h.mockGh.fetch,
+    version: '1.0.0',
+  });
+  expect(
+    (
+      await router({
+        v: 1,
+        id: 'switch',
+        type: 'SELECT_REPO',
+        payload: { owner: 'octocat', name: 'public', expectedPrivate: false },
+      })
+    ).ok
+  ).toBe(true);
+  h.clock.advance(20000);
+  await scheduler.resumePending();
+  expect(publicRepo.files.get('sum/Solution.py')).toBeUndefined();
+});
+it('preserves newer solutions when a delayed retry runs', async () => {
+  const h = createTestHarness();
+  await h.initStorage();
+  const { scheduler } = h.buildOrchestrator();
+  h.mockGh.inject.throwNextNetworkError('offline');
+  for (const id of [801, 802]) {
+    h.seedSubmission({
+      id,
+      slug: 'sum',
+      name: 'Sum',
+      language: 'python3',
+      code: 'print(' + id + ')',
+    });
+    await scheduler.enqueueAndRun({ submissionId: String(id), slug: 'sum' });
+    h.clock.advance(2000);
+  }
+  expect(h.repo.files.get('sum/Solution.py')).toBe('print(802)');
+  h.clock.advance(20000);
+  await scheduler.resumePending();
+  expect(h.repo.files.get('sum/Solution.py')).toBe('print(802)');
+});
+
+it('keeps an in-flight commit out of the replacement repository index', async () => {
+  const h = createTestHarness();
+  await h.initStorage();
+  h.seedSubmission({ id: 201, slug: 'sum', name: 'Sum', language: 'python3', code: 'print(1)' });
+  const send = h.mockGh.fetch;
+  h.mockGh.fetch = async (url, init) => {
+    const response = await send(url, init);
+    if (init?.method === 'PATCH') {
+      await h.storage.set({
+        settings: {
+          ...defaultSettings(),
+          repo: { owner: 'octocat', name: 'other', branch: 'main', private: true },
+        },
+        synced: { solves: {}, slugFolders: {} },
+      });
+    }
+    return response;
+  };
+  await h.buildOrchestrator().scheduler.enqueueAndRun({ submissionId: '201', slug: 'sum' });
+  expect(h.repo.files.get('sum/Solution.py')).toBe('print(1)');
+  expect((await h.storage.get('synced')).synced).toEqual({ solves: {}, slugFolders: {} });
 });

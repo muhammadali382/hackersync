@@ -762,6 +762,7 @@ export function createBulkImportExecutor(deps: BulkImportDeps): BulkImportExecut
               languageId: meta.item.languageId,
               solve: {
                 hash: meta.hash,
+                submissionId: meta.item.submissionId,
                 submittedAtMs: meta.item.submittedAtMs,
                 imported: !Object.hasOwn(synced.slugFolders, meta.item.rawSlug),
                 commitSha,
