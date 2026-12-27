@@ -169,6 +169,10 @@ export async function verifyLockfile(lockfile, options = {}) {
 
   const packages = extractPackagesFromLockfile(lockfile);
   const errors = packages.flatMap(validatePackageOrigin);
+  for (const [path, entry] of Object.entries(lockfile.packages ?? {})) {
+    if (path && (entry.link || !entry.version || (!entry.name && !path.includes('node_modules/'))))
+      errors.push('Cannot verify dependency origin and version for ' + path);
+  }
   const uniqueNames = [...new Set(packages.map((pkg) => pkg.name))];
   const result = {
     ok: false,

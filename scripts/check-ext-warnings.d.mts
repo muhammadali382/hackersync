@@ -6,4 +6,5 @@ export interface VerifyExtWarningsResult {
   warningsCount: number;
 }
 
+export declare function validateLintReport(result: unknown): VerifyExtWarningsResult;
 export declare function verifyExtWarnings(distDir?: string): VerifyExtWarningsResult;

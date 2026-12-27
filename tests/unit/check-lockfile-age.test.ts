@@ -29,13 +29,10 @@ describe('scripts/check-lockfile-age.mjs', () => {
         resolved: 'https://registry.npmjs.org/delta/-/delta-3.0.0.tgz',
         integrity: 'sha512-delta-hash',
       },
-      'node_modules/symlinked-pkg': {
-        link: true,
-      },
     },
   };
 
-  it('extracts packages from lockfile skipping root and symlinks', () => {
+  it('extracts packages from lockfile skipping the root', () => {
     const packages = extractPackagesFromLockfile(sampleLockfile);
     expect(packages.length).toBe(3);
 
@@ -218,4 +215,15 @@ describe('scripts/check-lockfile-age.mjs', () => {
     expect(result.ok).toBe(false);
     expect(result.errors).toHaveLength(3);
   });
+});
+
+it('rejects local links and unversioned targets', async () => {
+  const result = await verifyLockfile({
+    packages: {
+      '': {},
+      local: { name: 'sample' },
+      'node_modules/sample': { link: true, resolved: 'local' },
+    },
+  });
+  expect(result.ok).toBe(false);
 });
