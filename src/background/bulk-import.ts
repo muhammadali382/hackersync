@@ -475,6 +475,7 @@ export function createBulkImportExecutor(deps: BulkImportDeps): BulkImportExecut
       const inputs = {
         candidates: historyRes.value.candidates,
         synced,
+        nameDir: settings.nameDir,
         skipLanguages: settings.skipLanguages,
       };
       let plan = planBulkImport(inputs);

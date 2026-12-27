@@ -510,6 +510,18 @@ describe('bulk import integration', () => {
     dispose();
   });
 });
+it('honours the saved import directory', async () => {
+  const h = createBulkHarness();
+  await h.initStorage();
+  h.seedDistinctAccepted(1);
+  await h.storage.set({
+    settings: { ...((await h.storage.get('settings')).settings as Settings), nameDir: 'practice' },
+  });
+  const executor = h.buildExecutor();
+  const scan = await executor.scan();
+  await executor.run({ scanId: scan.scanId!, ids: [5000], mode: 'single' });
+  expect([...h.repo.files.keys()]).toContain('practice/problem-0/Solution.py');
+});
 it('rejects company challenges during import', async () => {
   const h = createBulkHarness();
   await h.initStorage();
