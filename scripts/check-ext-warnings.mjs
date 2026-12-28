@@ -36,16 +36,25 @@ export function verifyExtWarnings(distDir = resolve(process.cwd(), 'dist')) {
     rmSync(directory, { recursive: true, force: true });
   }
 
-  const errorCount = result.summary?.errors ?? result.errors?.length ?? 0;
+  if (lint.status !== 0) throw new Error('web-ext lint did not exit successfully.');
+  return validateLintReport(result);
+}
+
+export function validateLintReport(result) {
+  if (
+    !Array.isArray(result?.errors) ||
+    !Array.isArray(result?.warnings) ||
+    result.summary?.warnings !== result.warnings.length ||
+    result.summary?.errors !== result.errors.length
+  ) {
+    throw new Error('Incomplete or inconsistent web-ext lint report.');
+  }
+  const errorCount = result.errors.length;
   if (errorCount > 0) {
     throw new Error(`web-ext lint reported ${errorCount} error(s).`);
   }
 
-  if (lint.status !== 0) {
-    throw new Error('web-ext lint did not exit successfully.');
-  }
-
-  const warnings = result.warnings || [];
+  const warnings = result.warnings;
   const actualCodes = warnings.map((w) => w.code);
   const unexpected = actualCodes.filter((c) => !ALLOWED_WARNING_CODES.has(c));
 

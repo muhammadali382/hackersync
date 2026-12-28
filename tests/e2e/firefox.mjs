@@ -149,6 +149,15 @@ async function scenario(endpoint) {
     await report('deduplicated');
     // Simulate persisted work after detection. Firefox delivers the real alarm.
     const now = Date.now();
+    const { settings, auth } = await browser.storage.local.get(['settings', 'auth']);
+    const repo = settings.repo;
+    const keyBytes = new globalThis.TextEncoder().encode(
+      JSON.stringify([auth.username, repo.owner, repo.name, repo.branch, repo.private])
+    );
+    const digest = await globalThis.crypto.subtle.digest('SHA-256', keyBytes);
+    const destination = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, '0')
+    ).join('');
     const jobs = {};
     for (const [id, slug] of [
       ['600000001', 'py-if-else'],
@@ -157,6 +166,7 @@ async function scenario(endpoint) {
       jobs[id] = {
         id,
         submissionId: id,
+        destination,
         slug,
         contestSlug: 'master',
         state: 'DETECTED',

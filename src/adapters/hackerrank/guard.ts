@@ -184,14 +184,7 @@ export function classifySubmissionContext(input: {
   }
 
   if (input.challenge) {
-    const chalCheck = classifyModelFields({
-      contestSlug: input.challenge.contest_slug,
-      company: input.challenge.company,
-      companyId: input.challenge.company_id ?? null,
-      custom: input.challenge.custom,
-      isCustom: input.challenge.is_custom,
-      contextLabel: 'challenge',
-    });
+    const chalCheck = classifyChallenge(input.challenge);
     if (!chalCheck.allowed) {
       return chalCheck;
     }
@@ -288,5 +281,16 @@ export function evaluateAssessmentGuard(input: {
     code: decision.code,
     classification: decision.classification,
     reason: decision.reason,
+  });
+}
+
+export function classifyChallenge(challenge: ChallengeDetail): GuardDecision {
+  return classifyModelFields({
+    contestSlug: challenge.contest_slug,
+    company: challenge.company,
+    companyId: challenge.company_id ?? null,
+    custom: challenge.custom,
+    isCustom: challenge.is_custom,
+    contextLabel: 'challenge',
   });
 }

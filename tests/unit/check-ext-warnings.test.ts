@@ -32,3 +32,12 @@ describe('scripts/check-ext-warnings.mjs', () => {
     }
   }, 30000);
 });
+
+it('rejects a warning count without corresponding details', async () => {
+  const { validateLintReport } = await import('../../scripts/check-ext-warnings.mjs');
+  expect(validateLintReport).toBeTypeOf('function');
+  expect(() =>
+    validateLintReport({ summary: { errors: 0, warnings: 1 }, errors: [], warnings: [] })
+  ).toThrow();
+  expect(() => validateLintReport({})).toThrow();
+});

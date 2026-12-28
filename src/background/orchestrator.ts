@@ -10,9 +10,7 @@
 import '../shared/zod-config.ts';
 import type { GitHubClient } from '../adapters/github/api.js';
 import {
-  buildSolveKey,
   computeGitBlobShaHex,
-  hasMatchingLocalSolve,
   inspectRemoteProblemFolder,
   ownedFoldersInDirectory,
   readSyncRecord,
@@ -20,14 +18,14 @@ import {
   writeSyncRecord,
 } from '../adapters/github/reconcile.js';
 import type { HackerRankClient } from '../adapters/hackerrank/client.js';
-import { evaluateAssessmentGuard } from '../adapters/hackerrank/guard.js';
+import { evaluateAssessmentGuard, classifyChallenge } from '../adapters/hackerrank/guard.js';
 import {
   buildProblemUrl,
   normalizeChallenge,
   normalizeSubmission,
 } from '../adapters/hackerrank/normalize.js';
 import { classifySubmissionVerdict } from '../adapters/hackerrank/verdict.js';
-import { computeSolutionHash } from '../core/hash.js';
+import { computeSolutionHash, sha256Hex } from '../core/hash.js';
 import { createJob, isRunnableJob, isTerminalJobState, transitionJob } from '../core/jobs.js';
 import { buildPaths, detectSlugCollision } from '../core/pathing.js';
 import {
@@ -128,6 +126,16 @@ async function saveJob(storage: StoragePort, job: Job): Promise<void> {
   const map = await readJobsMap(storage);
   map[job.id] = job;
   await storage.set({ [JOBS_STORAGE_KEY]: map });
+}
+
+// A job needs to compare its destination across restarts without duplicating account data.
+function destinationKey(
+  settings: Settings,
+  username: string | null | undefined
+): string | undefined {
+  const repo = settings.repo;
+  if (!repo || !username) return undefined;
+  return sha256Hex(JSON.stringify([username, repo.owner, repo.name, repo.branch, repo.private]));
 }
 
 function formatUtcDate(ms: number): string {
@@ -264,6 +272,17 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
       };
     }
 
+    if (
+      String(subRes.value.id) !== job.submissionId ||
+      (subRes.value.challenge_slug ?? subRes.value.slug) !== job.slug ||
+      subRes.value.contest_slug !== contestSlug
+    ) {
+      return {
+        kind: 'err',
+        code: ErrorCode.VALIDATION_FAILED,
+        message: 'Submission does not match the requested problem.',
+      };
+    }
     const verdict = classifySubmissionVerdict(subRes.value);
     if (verdict === 'pending') {
       return {
@@ -329,6 +348,14 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
     return { kind: 'ok', normalized: normRes.value };
   }
 
+  async function matchesDestination(job: Job): Promise<boolean> {
+    const [settings, auth] = await Promise.all([
+      getSettingsFromStorage(deps.storage),
+      getAuthState(deps.storage),
+    ]);
+    return !!job.destination && job.destination === destinationKey(settings, auth?.username);
+  }
+
   async function processJobInternal(jobId: string): Promise<Job | null> {
     const jobsMap = await readJobsMap(deps.storage);
     let job = jobsMap[jobId];
@@ -354,6 +381,13 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
       return handleStepFailure(job, ErrorCode.NEEDS_AUTH, 'GitHub sign-in required');
     }
 
+    if (!job.destination || job.destination !== destinationKey(settings, auth.username)) {
+      return handleStepFailure(
+        job,
+        ErrorCode.VALIDATION_FAILED,
+        'Sync destination changed or could not be verified. Use Import history to select this solution again.'
+      );
+    }
     const ghClients = await deps.createGitHubClients();
     if (!ghClients) {
       return handleStepFailure(job, ErrorCode.NEEDS_AUTH, 'GitHub token unavailable');
@@ -471,11 +505,36 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
       });
       ctx.solutionHash = solutionHash;
 
-      const solveKey = buildSolveKey(pathsRes.value.folder, normalized.languageId);
-      if (
-        job.state === JobState.FETCHING_SUBMISSION &&
-        hasMatchingLocalSolve(syncRecord, solveKey, solutionHash)
-      ) {
+      // Multiple runtime IDs can target the same file. Legacy records lack a submission ID.
+      const previous = Object.values(syncRecord.solves)
+        .filter((s) => s.path === ctx.solutionPath)
+        .sort(
+          (a, b) =>
+            (b.submittedAtMs ?? 0) - (a.submittedAtMs ?? 0) ||
+            (b.submissionId ?? 0) - (a.submissionId ?? 0) ||
+            b.at - a.at
+        )[0];
+      const obsolete =
+        previous?.submittedAtMs !== undefined &&
+        (previous.submittedAtMs > normalized.submittedAtMs ||
+          (previous.submittedAtMs === normalized.submittedAtMs &&
+            (previous.submissionId ?? 0) > normalized.submissionId));
+      if (obsolete || (previous?.hash === solutionHash && previous.submissionId !== undefined)) {
+        if (!obsolete && previous && (await matchesDestination(job))) {
+          await writeSyncRecord(
+            deps.storage,
+            recordSyncedSolve(syncRecord, {
+              rawSlug: normalized.slug,
+              folder: pathsRes.value.folder,
+              languageId: normalized.languageId,
+              solve: {
+                ...previous,
+                submittedAtMs: normalized.submittedAtMs,
+                submissionId: normalized.submissionId,
+              },
+            })
+          );
+        }
         const done = await transitionAndPersist(job, JobState.COMPLETED);
         await appendHistoryEntry(deps.storage, {
           id: deps.random.randomId(),
@@ -484,7 +543,9 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
           title: normalized.title,
           languageLabel: normalized.languageLabel,
           status: 'noop',
-          message: 'Solution already synced (local dedupe match)',
+          message: obsolete
+            ? 'A newer solution is already synced.'
+            : 'Solution already synced (local dedupe match)',
           at: deps.clock.now(),
         });
         await applySyncFeedback(deps.notifications, deps.badge, { kind: 'noop' });
@@ -513,10 +574,29 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
 
       const challengeRes = await hrClient.getChallenge(normalized.contestSlug, normalized.slug);
       if (challengeRes.ok) {
+        const decision = classifyChallenge(challengeRes.value);
+        if (settings.assessmentGuard && !decision.allowed)
+          return handleStepFailure(job, decision.code, decision.reason);
+        if (
+          challengeRes.value.slug !== normalized.slug ||
+          challengeRes.value.contest_slug !== normalized.contestSlug
+        )
+          return handleStepFailure(
+            job,
+            ErrorCode.VALIDATION_FAILED,
+            'Challenge does not match submission.'
+          );
         const normChallenge = normalizeChallenge(challengeRes.value);
         if (normChallenge.ok) {
           ctx.challenge = normChallenge.value;
         }
+      } else if (settings.assessmentGuard) {
+        return handleStepFailure(
+          job,
+          challengeRes.error.code,
+          challengeRes.error.message,
+          challengeRes.error.retryAfterMs
+        );
       } else if (needStatement && challengeRes.error.code !== ErrorCode.REPO_MISSING) {
         // Non-404 transient failure when statement is explicitly required -> retryable
         if (shouldRetry({ attempts: job.attempts, errorCode: challengeRes.error.code })) {
@@ -614,6 +694,7 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
           languageId: normalized.languageId,
           solve: {
             hash: solutionHash,
+            submissionId: normalized.submissionId,
             submittedAtMs: normalized.submittedAtMs,
             commitSha: 'remote-reconciled',
             commitUrl: `https://github.com/${settings.repo.owner}/${settings.repo.name}`,
@@ -622,7 +703,7 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
             at: deps.clock.now(),
           },
         });
-        await writeSyncRecord(deps.storage, updatedRecord);
+        if (await matchesDestination(job)) await writeSyncRecord(deps.storage, updatedRecord);
         const done = await transitionAndPersist(job, JobState.COMPLETED);
         await appendHistoryEntry(deps.storage, {
           id: deps.random.randomId(),
@@ -668,6 +749,13 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
         return handleStepFailure(job, ErrorCode.INTERNAL_ERROR, 'Missing commit payload');
       }
 
+      if (!(await matchesDestination(job))) {
+        return handleStepFailure(
+          job,
+          ErrorCode.VALIDATION_FAILED,
+          'Destination changed during sync. Select the solution in Import history.'
+        );
+      }
       const repoSettings = settings.repo;
       const commitRes = await withPushLock(async () =>
         ghClients.committer.commit({
@@ -696,6 +784,7 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
         languageId: normalized.languageId,
         solve: {
           hash: solutionHash,
+          submissionId: normalized.submissionId,
           submittedAtMs: normalized.submittedAtMs,
           commitSha,
           commitUrl,
@@ -704,7 +793,7 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
           at: deps.clock.now(),
         },
       });
-      await writeSyncRecord(deps.storage, updatedRecord);
+      if (await matchesDestination(job)) await writeSyncRecord(deps.storage, updatedRecord);
 
       const done = await transitionAndPersist(job, JobState.COMPLETED);
       await appendHistoryEntry(deps.storage, {
@@ -745,6 +834,8 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
           }
         }
 
+        const settings = await getSettingsFromStorage(deps.storage);
+        const auth = await getAuthState(deps.storage);
         const detected = createJob({
           id: deps.random.randomId(),
           submissionId: input.submissionId,
@@ -752,6 +843,7 @@ export function createSyncOrchestrator(deps: OrchestratorDeps): SyncOrchestrator
           contestSlug: input.contestSlug,
           nowMs: deps.clock.now(),
         });
+        detected.destination = destinationKey(settings, auth?.username);
         await saveJob(deps.storage, detected);
         return transitionAndPersist(detected, JobState.ENQUEUED);
       });

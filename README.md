@@ -4,7 +4,7 @@
 
 [Product overview](#product-overview) · [Quick start](#quick-start) · [Example](#what-gets-saved) · [Import history](#import-earlier-solutions) · [Privacy](#privacy-and-permissions) · [FAQ](#faq)
 
-**Development preview.** HackerSync is available to try locally. Start with a private test repository while the Firefox listing is in preparation.
+**[Install HackerSync for Firefox](https://addons.mozilla.org/firefox/addon/hackersync/)**
 
 ## Product overview
 
@@ -16,19 +16,9 @@ Open the popup to see whether your solution reached GitHub and follow the link t
 
 ## Quick start
 
-### Install the preview
+### Install HackerSync
 
-You’ll need desktop Firefox 140 or later, Git, Node.js 22 and npm. Run these commands in a terminal.
-
-```sh
-git clone https://github.com/muhammadali382/hackersync.git
-cd hackersync
-npm ci --ignore-scripts
-npm run build
-npm run ext:run
-```
-
-Keep the terminal open while you use the new Firefox window. **Sign in to HackerRank in that window.** The temporary installation ends when Firefox restarts. You can also [use an existing Firefox profile](BUILD.md#load-the-build-in-an-existing-firefox-profile).
+Open [HackerSync on Firefox Add-ons](https://addons.mozilla.org/firefox/addon/hackersync/) in desktop Firefox 140 or later and choose **Add to Firefox**. Sign in to HackerRank in the same Firefox profile. For a local build, see the [build guide](BUILD.md).
 
 ### Connect GitHub and sync your first solution
 
