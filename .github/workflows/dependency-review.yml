@@ -18,7 +18,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+      - id: dependencies
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: moderate
           fail-on-scopes: runtime,development,unknown
+
+      - name: Diagnose dependency graph access
+        if: failure() && steps.dependencies.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Only report access status. The original review failure remains blocking.
+          status=$(curl --silent --show-error --max-time 20 --output /dev/null \
+            --write-out '%{http_code}' --header "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/dependency-graph/compare/$BASE...$HEAD_SHA")
+          echo "Dependency comparison returned HTTP $status"
+          case "$status" in
+            403|404) echo "::warning::Check dependency graph access in Settings > Advanced Security, token permissions and API limits." ;;
+            429|5??) echo "::warning::Retry dependency review after GitHub API service recovers or rate limits reset." ;;
+          esac
