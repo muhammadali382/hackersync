@@ -1,11 +1,10 @@
 name: Firefox end-to-end
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/firefox.yml'
-      - 'tests/e2e/**'
   schedule:
     - cron: '23 4 * * *'
   workflow_dispatch:
